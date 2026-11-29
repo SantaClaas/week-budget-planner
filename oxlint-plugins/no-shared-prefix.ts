@@ -32,16 +32,40 @@ const isNode = (value: unknown): value is Named =>
 /** The words that start a boolean or an event handler, not a group. */
 const SKIPPED_WORDS: ReadonlySet<string> = new Set(["is", "has", "can", "on"]);
 
-/** A camelCase name's first word: up to the first capital, `budget` of `budgetMinutes`. */
-const readFirstWord = (name: string): string => /^[^A-Z]+/u.exec(name)?.[0] ?? name;
+/**
+ * A camelCase name's first word: up to its first capital, digit or underscore, as
+ * function-starts-with-verb splits a name. `budget` of `budgetMinutes`, and `control` of `control0`,
+ * so numbered siblings are a group too.
+ */
+const readFirstWord = (name: string): string => /^[a-z]+/u.exec(name)?.[0] ?? name;
 
-/** Whether a member is a method, or a property whose type or value is a function. */
+/**
+ * Whether a written type is a function: a function type, in parentheses or not, also as one side of
+ * a union with `undefined` or `null`, as an optional function is written for
+ * `exactOptionalPropertyTypes`.
+ */
+function isFunctionType(written: unknown): boolean {
+  if (!isNode(written)) return false;
+
+  if (written.type === "TSFunctionType") return true;
+
+  if (written.type === "TSParenthesizedType") return isFunctionType(written["typeAnnotation"]);
+
+  const types = written["types"];
+  return written.type === "TSUnionType" && Array.isArray(types) && types.some(isFunctionType);
+}
+
+/**
+ * Whether a member is a method, or a property whose type or value is a function. A class's getter
+ * and setter are a property, not a method.
+ */
 function isFunction(member: Named): boolean {
-  if (member.type === "TSMethodSignature" || member.type === "MethodDefinition") return true;
+  if (member.type === "TSMethodSignature") return true;
+
+  if (member.type === "MethodDefinition") return member["kind"] === "method";
 
   const annotation = member["typeAnnotation"];
-  const written = isNode(annotation) ? annotation["typeAnnotation"] : undefined;
-  if (isNode(written) && written.type === "TSFunctionType") return true;
+  if (isFunctionType(isNode(annotation) ? annotation["typeAnnotation"] : undefined)) return true;
 
   const value = member["value"];
   return (
@@ -73,9 +97,13 @@ export default defineRule({
       if (!Array.isArray(members)) return;
 
       const groups = new Map<string, { name: string; key: Named }[]>();
+      // A getter and its setter are one property.
+      const seen = new Set<string>();
       for (const member of members) {
         const named = readName(member);
-        if (named === undefined) continue;
+        if (named === undefined || seen.has(named.name)) continue;
+
+        seen.add(named.name);
 
         const word = readFirstWord(named.name);
         if (SKIPPED_WORDS.has(word)) continue;

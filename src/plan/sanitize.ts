@@ -119,7 +119,9 @@ function sanitizeBlocks(
  */
 function sanitizeDayHours(input: Record<string, unknown>): DayHours {
   const stored =
-    input["version"] === 2 ? input["dayHours"] : { start: input["dayStart"], end: input["dayEnd"] };
+    typeof input["version"] === "number" && input["version"] >= 2
+      ? input["dayHours"]
+      : { start: input["dayStart"], end: input["dayEnd"] };
   const hours = isRecord(stored) ? stored : {};
   return {
     start: sanitizeDayStart(readNumber(hours["start"])),

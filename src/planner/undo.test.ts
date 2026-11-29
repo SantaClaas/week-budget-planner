@@ -136,10 +136,25 @@ describe("an undo step", () => {
     expect(revert({ ...after, activities: [work, lecture, gym] }, step)).toBe("conflict");
   });
 
+  it("sets one end of the day hours back and keeps the other, which another tab set since", () => {
+    const before = createPlan(createDayHours(7, 22));
+    const { after, step } = change(before, (plan) => ({
+      ...plan,
+      dayHours: { ...plan.dayHours, start: createDayHours(8, 22).dayHours.start },
+    }));
+    const elsewhere: Plan = {
+      ...after,
+      dayHours: { ...after.dayHours, end: createDayHours(8, 20).dayHours.end },
+    };
+    expect(revert(elsewhere, step)).toEqual({ ...elsewhere, ...createDayHours(7, 20) });
+  });
+
   it("is empty when nothing changed", () => {
     const plan = createPlan();
     expect(isEmpty(record(plan, { ...plan }))).toBe(true);
     expect(isEmpty(record(plan, { ...plan, blocks: [evening] }))).toBe(false);
+    expect(isEmpty(record(plan, { ...plan, ...createDayHours(7, 20) }))).toBe(false);
+    expect(isEmpty(record(plan, { ...plan, exampleLoadedAt: "2026-11-01T10:00:00Z" }))).toBe(false);
   });
 });
 
