@@ -9,13 +9,18 @@ describe("metrics script CLI and history", () => {
   it("parses record, render and backfill flags", () => {
     expect(parseArguments([])).toEqual({
       type: "record",
-      includeCoverage: true,
-      includeBundle: true,
+      coverage: true,
+      bundle: true,
+      catchUp: false,
     });
-    expect(parseArguments(["--no-coverage", "--no-bundle"])).toEqual({
+    expect(
+      parseArguments(["--no-coverage", "--no-bundle", "--catch-up", "--write-new", "out.jsonl"]),
+    ).toEqual({
       type: "record",
-      includeCoverage: false,
-      includeBundle: false,
+      coverage: false,
+      bundle: false,
+      catchUp: true,
+      writeNewPath: "out.jsonl",
     });
     expect(parseArguments(["--render"])).toEqual({ type: "render" });
     expect(
@@ -47,6 +52,7 @@ describe("metrics script CLI and history", () => {
     expect(() => parseArguments(["--bundle-every", "0"])).toThrow(
       "--bundle-every expects a positive integer.",
     );
+    expect(() => parseArguments(["--write-new"])).toThrow("--write-new expects a file path.");
   });
 
   it("keeps docs/metrics/history.jsonl valid JSONL", () => {

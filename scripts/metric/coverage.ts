@@ -9,12 +9,10 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
+import { isRecord } from "./history.ts";
 import type { LineRange } from "./rust.ts";
 import { COVERED_SEGMENTS, findTypeScriptSegment, type Segment } from "./segment.ts";
 import type { CoverageRatio, CoverageTotals } from "./statistics.ts";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 function readCoverageRatio(value: unknown): CoverageRatio | undefined {
   if (!isRecord(value)) return undefined;
@@ -177,7 +175,7 @@ export function parseRustLcov(
 /** Runs Vitest with V8 coverage and returns per-segment TypeScript coverage counts. */
 export function collectTypeScriptCoverage(
   folder: string,
-  vitestBin: string,
+  vitestBinary: string,
 ): Partial<Record<Segment, CoverageTotals>> {
   using cleanup = new DisposableStack();
   const reportDirectory = mkdtempSync(join(tmpdir(), "metrics-ts-coverage-"));
@@ -188,7 +186,7 @@ export function collectTypeScriptCoverage(
   execFileSync(
     process.execPath,
     [
-      vitestBin,
+      vitestBinary,
       "run",
       "--configLoader",
       "native",
@@ -220,7 +218,7 @@ export function collectTypeScriptCoverage(
 }
 
 /** Finds the directory holding `llvm-profdata` and `llvm-cov` in the active Rust toolchain. */
-function findLlvmBinDirectory(folder: string): string {
+function findLlvmBinaryDirectory(folder: string): string {
   const sysroot = execFileSync("rustc", ["--print", "sysroot"], {
     cwd: folder,
     encoding: "utf8",
@@ -244,12 +242,12 @@ function findLlvmBinDirectory(folder: string): string {
 function listRustTestExecutables(
   folder: string,
   targetDirectory: string,
-  env: NodeJS.ProcessEnv,
+  environment: NodeJS.ProcessEnv,
 ): string[] {
   const output = execFileSync(
     "cargo",
     ["test", "--locked", "--no-run", "--message-format=json", "--target-dir", targetDirectory],
-    { cwd: folder, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+    { cwd: folder, env: environment, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
   const executables: string[] = [];
   for (const line of output.split("\n")) {
@@ -289,14 +287,14 @@ export function collectRustCoverage(
 ): CoverageTotals | undefined {
   if (shippedRustFiles.length === 0 || !existsSync(join(folder, "Cargo.toml"))) return undefined;
 
-  const llvmBin = findLlvmBinDirectory(folder);
+  const llvmBinaryDirectory = findLlvmBinaryDirectory(folder);
   using cleanup = new DisposableStack();
   const profileDirectory = mkdtempSync(join(tmpdir(), "metrics-rust-profile-"));
   cleanup.defer(() => {
     rmSync(profileDirectory, { recursive: true, force: true });
   });
 
-  const env: NodeJS.ProcessEnv = {
+  const environment: NodeJS.ProcessEnv = {
     ...process.env,
     RUSTFLAGS: "-C instrument-coverage",
     LLVM_PROFILE_FILE: join(profileDirectory, "cargo-%p-%m.profraw"),
@@ -304,7 +302,7 @@ export function collectRustCoverage(
 
   execFileSync("cargo", ["test", "--locked", "--target-dir", targetDirectory], {
     cwd: folder,
-    env,
+    env: environment,
     stdio: ["ignore", "pipe", "pipe"],
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -318,18 +316,18 @@ export function collectRustCoverage(
 
   const mergedProfile = join(profileDirectory, "merged.profdata");
   execFileSync(
-    join(llvmBin, "llvm-profdata"),
+    join(llvmBinaryDirectory, "llvm-profdata"),
     ["merge", "-sparse", ...profileFiles, "-o", mergedProfile],
     { cwd: folder, stdio: ["ignore", "pipe", "pipe"] },
   );
 
-  const executables = listRustTestExecutables(folder, targetDirectory, env);
+  const executables = listRustTestExecutables(folder, targetDirectory, environment);
   const [firstExecutable, ...otherExecutables] = executables;
   if (firstExecutable === undefined) return undefined;
 
   const objectFlags = otherExecutables.flatMap((binary) => ["--object", binary]);
   const lcov = execFileSync(
-    join(llvmBin, "llvm-cov"),
+    join(llvmBinaryDirectory, "llvm-cov"),
     [
       "export",
       "--format=lcov",

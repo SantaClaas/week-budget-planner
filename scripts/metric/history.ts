@@ -15,8 +15,9 @@ import type {
   Summary,
 } from "./statistics.ts";
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
+/** Whether an unknown JSON value is a plain non-array object. */
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function readNumber(record: Record<string, unknown>, key: string): number {
   const value = record[key];
@@ -209,6 +210,78 @@ export function readHistoryFile(path: string): Snapshot[] {
   if (!existsSync(path)) return [];
 
   return parseHistory(readFileSync(path, "utf8"));
+}
+
+/** Previously recorded coverage and bundle measurements keyed by full commit hash. */
+export type PreservedMeasurements = {
+  coverage: Map<string, Partial<Record<Segment, CoverageTotals>>>;
+  bundle: Map<string, BundleMetrics>;
+};
+
+function parseJsonLine(line: string): unknown {
+  try {
+    return JSON.parse(line);
+  } catch {
+    return undefined;
+  }
+}
+
+function readOptionalCoverageTotals(value: unknown): CoverageTotals | undefined {
+  try {
+    return parseCoverageTotals(value);
+  } catch {
+    return undefined;
+  }
+}
+
+function readOptionalBundleMetrics(value: unknown): BundleMetrics | undefined {
+  try {
+    return parseBundleMetrics(value);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Extracts previously recorded coverage and bundle metrics by commit hash from `history.jsonl`.
+ * Reads raw JSONL lines so expensive measurements survive schema additions on static fields.
+ */
+export function readExistingMeasurements(path: string): PreservedMeasurements {
+  const coverage = new Map<string, Partial<Record<Segment, CoverageTotals>>>();
+  const bundle = new Map<string, BundleMetrics>();
+  if (!existsSync(path)) return { coverage, bundle };
+
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed === "") continue;
+
+    const parsed = parseJsonLine(trimmed);
+    if (!isRecord(parsed)) continue;
+
+    const commit = parsed["commit"];
+    if (typeof commit !== "string") continue;
+
+    const segments = parsed["segments"];
+    if (isRecord(segments)) {
+      const commitCoverage: Partial<Record<Segment, CoverageTotals>> = {};
+      for (const segment of SEGMENTS) {
+        const summary = segments[segment];
+        if (!isRecord(summary) || summary["coverage"] === undefined) continue;
+
+        const parsedCoverage = readOptionalCoverageTotals(summary["coverage"]);
+        if (parsedCoverage !== undefined) commitCoverage[segment] = parsedCoverage;
+      }
+
+      if (Object.keys(commitCoverage).length > 0) coverage.set(commit, commitCoverage);
+    }
+
+    if (parsed["bundle"] !== undefined) {
+      const parsedBundle = readOptionalBundleMetrics(parsed["bundle"]);
+      if (parsedBundle !== undefined) bundle.set(commit, parsedBundle);
+    }
+  }
+
+  return { coverage, bundle };
 }
 
 /** Writes snapshots to history.jsonl, creating parent directories if needed. */

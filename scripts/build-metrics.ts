@@ -4,6 +4,8 @@
 //
 // Usage:
 //   node scripts/build-metrics.ts                      Measure HEAD (with coverage + bundle)
+//   node scripts/build-metrics.ts --catch-up           Also backfill any skipped commits since last
+//   node scripts/build-metrics.ts --write-new <file>   Write newly recorded snapshots as JSONL
 //   node scripts/build-metrics.ts --no-coverage        Skip test coverage collection on HEAD
 //   node scripts/build-metrics.ts --no-bundle          Skip production bundle build on HEAD
 //   node scripts/build-metrics.ts --render             Re-render docs/METRICS.md and SVGs
@@ -14,30 +16,28 @@
 //     [--bundle-every 15]                              Run bundle build on every Nth commit + ends
 
 import { execFileSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { collectBundleMetrics } from "./metric/bundle.ts";
 import { renderAllCharts } from "./metric/chart.ts";
 import { collectRustCoverage, collectTypeScriptCoverage } from "./metric/coverage.ts";
-import { mergeHistory, readHistoryFile, writeHistoryFile } from "./metric/history.ts";
+import {
+  formatHistory,
+  mergeHistory,
+  readExistingMeasurements,
+  readHistoryFile,
+  writeHistoryFile,
+  type PreservedMeasurements,
+} from "./metric/history.ts";
 import { renderReport } from "./metric/report.ts";
 import { measureRust, type RustMetrics } from "./metric/rust.ts";
 import { SEGMENTS, type Segment } from "./metric/segment.ts";
 import {
   createSnapshot,
   type BundleMetrics,
-  type ByteSize,
   type CoverageTotals,
   type Snapshot,
 } from "./metric/statistics.ts";
@@ -47,8 +47,8 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const metricsDirectory = join(root, "docs/metrics");
 const historyPath = join(metricsDirectory, "history.jsonl");
 const reportPath = join(root, "docs/METRICS.md");
-const vitestBin = join(root, "node_modules/vitest/vitest.mjs");
-const viteBin = join(root, "node_modules/vite/bin/vite.js");
+const vitestBinary = join(root, "node_modules/vitest/vitest.mjs");
+const viteBinary = join(root, "node_modules/vite/bin/vite.js");
 
 type CommitMetadata = {
   commit: string;
@@ -58,7 +58,13 @@ type CommitMetadata = {
 
 type ParsedArguments =
   | { type: "render" }
-  | { type: "record"; includeCoverage: boolean; includeBundle: boolean }
+  | {
+      type: "record";
+      coverage: boolean;
+      bundle: boolean;
+      catchUp: boolean;
+      writeNewPath?: string;
+    }
   | {
       type: "backfill";
       count: number | "all";
@@ -66,11 +72,6 @@ type ParsedArguments =
       coverageEvery: number;
       bundleEvery: number;
     };
-
-type PreservedMeasurements = {
-  coverage: Map<string, Partial<Record<Segment, CoverageTotals>>>;
-  bundle: Map<string, BundleMetrics>;
-};
 
 function parsePositiveInteger(value: string | undefined, flag: string): number {
   if (value === undefined || !/^[1-9]\d*$/u.test(value)) {
@@ -86,11 +87,19 @@ function parseBackfillCount(value: string | undefined): number | "all" {
   return parsePositiveInteger(value, "--backfill");
 }
 
+function readRequiredOptionValue(value: string | undefined, flag: string, label: string): string {
+  if (value === undefined || value === "") throw new Error(`${flag} expects ${label}.`);
+
+  return value;
+}
+
 /** Parses CLI flags into the requested metrics action. */
 export function parseArguments(argv: readonly string[]): ParsedArguments {
   let isRenderOnly = false;
-  let includeCoverage = true;
-  let includeBundle = true;
+  let coverage = true;
+  let bundle = true;
+  let catchUp = false;
+  let writeNewPath: string | undefined;
   let backfillCount: number | "all" | undefined;
   let revision = "HEAD";
   let coverageEvery = 0;
@@ -104,12 +113,23 @@ export function parseArguments(argv: readonly string[]): ParsedArguments {
     }
 
     if (argument === "--no-coverage") {
-      includeCoverage = false;
+      coverage = false;
       continue;
     }
 
     if (argument === "--no-bundle") {
-      includeBundle = false;
+      bundle = false;
+      continue;
+    }
+
+    if (argument === "--catch-up") {
+      catchUp = true;
+      continue;
+    }
+
+    if (argument === "--write-new") {
+      writeNewPath = readRequiredOptionValue(argv[index + 1], "--write-new", "a file path");
+      index += 1;
       continue;
     }
 
@@ -133,10 +153,7 @@ export function parseArguments(argv: readonly string[]): ParsedArguments {
 
     if (argument !== "--from") throw new Error(`Unknown option: ${argument ?? ""}`);
 
-    const next = argv[index + 1];
-    if (next === undefined || next === "") throw new Error("--from expects a revision.");
-
-    revision = next;
+    revision = readRequiredOptionValue(argv[index + 1], "--from", "a revision");
     index += 1;
   }
 
@@ -146,7 +163,10 @@ export function parseArguments(argv: readonly string[]): ParsedArguments {
     return { type: "backfill", count: backfillCount, revision, coverageEvery, bundleEvery };
   }
 
-  return { type: "record", includeCoverage, includeBundle };
+  const recordAction: ParsedArguments = { type: "record", coverage, bundle, catchUp };
+  if (writeNewPath !== undefined) recordAction.writeNewPath = writeNewPath;
+
+  return recordAction;
 }
 
 function readCommitMetadata(folder: string, revision = "HEAD"): CommitMetadata {
@@ -158,19 +178,90 @@ function readCommitMetadata(folder: string, revision = "HEAD"): CommitMetadata {
   return { commit, date, subject };
 }
 
-function listCommits(folder: string, count: number | "all", revision: string): CommitMetadata[] {
-  const countArgs = count === "all" ? [] : ["-n", count.toString()];
-  const raw = execFileSync(
-    "git",
-    ["log", "--first-parent", ...countArgs, "--reverse", "--format=%H%x1f%cI%x1f%s", revision],
-    { cwd: folder, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-  ).trimEnd();
+function parseCommitLogOutput(raw: string): CommitMetadata[] {
   if (raw === "") return [];
 
   return raw.split("\n").map((line) => {
     const [commit = "", date = "", subject = ""] = line.split("\u001F");
     return { commit, date, subject };
   });
+}
+
+function listCommits(folder: string, count: number | "all", revision: string): CommitMetadata[] {
+  const countArguments = count === "all" ? [] : ["-n", count.toString()];
+  const raw = execFileSync(
+    "git",
+    ["log", "--first-parent", ...countArguments, "--reverse", "--format=%H%x1f%cI%x1f%s", revision],
+    { cwd: folder, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  ).trimEnd();
+  return parseCommitLogOutput(raw);
+}
+
+function isAncestor(folder: string, ancestor: string, descendant: string): boolean {
+  try {
+    execFileSync("git", ["merge-base", "--is-ancestor", ancestor, descendant], {
+      cwd: folder,
+      stdio: ["ignore", "ignore", "ignore"],
+    });
+  } catch {
+    return false;
+  }
+
+  return true;
+}
+
+const isMetricsOutputPath = (path: string): boolean =>
+  path === "docs/METRICS.md" || path.startsWith("docs/metrics/");
+
+function isMetricsOnlyCommit(folder: string, commit: string): boolean {
+  const raw = execFileSync("git", ["diff-tree", "--no-commit-id", "--name-only", "-r", commit], {
+    cwd: folder,
+    encoding: "utf8",
+  }).trimEnd();
+  if (raw === "") return false;
+
+  return raw.split("\n").every((path) => isMetricsOutputPath(path));
+}
+
+/**
+ * Lists unrecorded intermediate first-parent commits between the newest recorded ancestor and
+ * `headCommit`, skipping automated metrics-only commits.
+ */
+function listSkippedCommits(
+  folder: string,
+  existing: readonly Snapshot[],
+  headCommit: string,
+): CommitMetadata[] {
+  let latestAncestor: string | undefined;
+  for (let index = existing.length - 1; index >= 0; index -= 1) {
+    const candidate = existing[index]?.commit;
+    if (candidate !== undefined && isAncestor(folder, candidate, headCommit)) {
+      latestAncestor = candidate;
+      break;
+    }
+  }
+
+  if (latestAncestor === undefined || latestAncestor === headCommit) return [];
+
+  const recorded = new Set(existing.values().map((snapshot) => snapshot.commit));
+  const raw = execFileSync(
+    "git",
+    [
+      "log",
+      "--first-parent",
+      "--reverse",
+      "--format=%H%x1f%cI%x1f%s",
+      `${latestAncestor}..${headCommit}`,
+    ],
+    { cwd: folder, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  ).trimEnd();
+
+  return parseCommitLogOutput(raw).filter(
+    (metadata) =>
+      metadata.commit !== headCommit &&
+      !recorded.has(metadata.commit) &&
+      !isMetricsOnlyCommit(folder, metadata.commit),
+  );
 }
 
 function listChangedFiles(folder: string, previousCommit: string, currentCommit: string): string[] {
@@ -209,7 +300,7 @@ function collectCoverage(
   rustTargetDirectory: string,
 ): Partial<Record<Segment, CoverageTotals>> {
   const coverageBySegment: Partial<Record<Segment, CoverageTotals>> = {};
-  const typescriptCoverage = collectTypeScriptCoverage(folder, vitestBin);
+  const typescriptCoverage = collectTypeScriptCoverage(folder, vitestBinary);
   for (const segment of SEGMENTS) {
     const value = typescriptCoverage[segment];
     if (value !== undefined) coverageBySegment[segment] = value;
@@ -224,13 +315,41 @@ function collectCoverage(
   const rustCoverage = collectRustCoverage(
     folder,
     [...shippedRustFiles].toSorted(),
-    rust.testLineRanges,
-    rust.testOnlyFiles,
+    rust.tests.lineRanges,
+    rust.tests.onlyFiles,
     rustTargetDirectory,
   );
   if (rustCoverage !== undefined) coverageBySegment["rust-crates"] = rustCoverage;
 
   return coverageBySegment;
+}
+
+const formatFirstErrorLine = (error: unknown): string => {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.split("\n")[0] ?? "";
+};
+
+function collectOptionalCoverage(
+  folder: string,
+  commit: string,
+  rust: RustMetrics,
+  rustTargetDirectory: string,
+): Partial<Record<Segment, CoverageTotals>> {
+  try {
+    return collectCoverage(folder, rust, rustTargetDirectory);
+  } catch (error: unknown) {
+    console.warn(`Coverage skipped for ${commit.slice(0, 7)}: ${formatFirstErrorLine(error)}`);
+    return {};
+  }
+}
+
+function collectOptionalBundle(folder: string, commit: string): BundleMetrics | undefined {
+  try {
+    return collectBundleMetrics(folder, viteBinary);
+  } catch (error: unknown) {
+    console.warn(`Bundle skipped for ${commit.slice(0, 7)}: ${formatFirstErrorLine(error)}`);
+    return undefined;
+  }
 }
 
 /** Measures one checked-out repository folder and returns its Snapshot. */
@@ -244,9 +363,9 @@ function measureFolder(
   const typescript = measureTypeScript(folder);
   const rust = measureRust(folder);
   const coverageBySegment = includeCoverage
-    ? collectCoverage(folder, rust, rustTargetDirectory)
+    ? collectOptionalCoverage(folder, metadata.commit, rust, rustTargetDirectory)
     : {};
-  const bundle = includeBundle ? collectBundleMetrics(folder, viteBin) : undefined;
+  const bundle = includeBundle ? collectOptionalBundle(folder, metadata.commit) : undefined;
 
   return createSnapshot({
     commit: metadata.commit,
@@ -259,116 +378,6 @@ function measureFolder(
     coverageBySegment,
     bundle,
   });
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-function parseCoverageRatio(value: unknown): { covered: number; total: number } | undefined {
-  if (!isRecord(value)) return undefined;
-
-  const covered = value["covered"];
-  const total = value["total"];
-  if (typeof covered !== "number" || typeof total !== "number") return undefined;
-
-  if (!Number.isFinite(covered) || !Number.isFinite(total)) return undefined;
-
-  return { covered, total };
-}
-
-function parseCoverageTotals(value: unknown): CoverageTotals | undefined {
-  if (!isRecord(value)) return undefined;
-
-  const lines = parseCoverageRatio(value["lines"]);
-  const functions = parseCoverageRatio(value["functions"]);
-  if (lines === undefined || functions === undefined) return undefined;
-
-  return { lines, functions };
-}
-
-function parseByteSize(value: unknown): ByteSize | undefined {
-  if (!isRecord(value)) return undefined;
-
-  const raw = value["raw"];
-  const gzip = value["gzip"];
-  if (typeof raw !== "number" || typeof gzip !== "number") return undefined;
-
-  if (!Number.isFinite(raw) || !Number.isFinite(gzip)) return undefined;
-
-  return { raw, gzip };
-}
-
-function parseBundleMetrics(value: unknown): BundleMetrics | undefined {
-  if (!isRecord(value)) return undefined;
-
-  const initial = parseByteSize(value["initial"]);
-  const app = parseByteSize(value["app"]);
-  const javascript = parseByteSize(value["javascript"]);
-  const css = parseByteSize(value["css"]);
-  const fonts = parseByteSize(value["fonts"]);
-  const wasm = parseByteSize(value["wasm"]);
-  const total = parseByteSize(value["total"]);
-  if (
-    initial === undefined ||
-    app === undefined ||
-    javascript === undefined ||
-    css === undefined ||
-    fonts === undefined ||
-    wasm === undefined ||
-    total === undefined
-  ) {
-    return undefined;
-  }
-
-  return { initial, app, javascript, css, fonts, wasm, total };
-}
-
-function parseJsonLine(line: string): unknown {
-  try {
-    return JSON.parse(line);
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * Extracts previously recorded coverage and bundle metrics by commit hash, if history.jsonl exists.
- * Parses raw JSONL lines so expensive measurements survive schema additions on static fields.
- */
-function readExistingMeasurements(path: string): PreservedMeasurements {
-  const coverage = new Map<string, Partial<Record<Segment, CoverageTotals>>>();
-  const bundle = new Map<string, BundleMetrics>();
-  if (!existsSync(path)) return { coverage, bundle };
-
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed === "") continue;
-
-    const parsed = parseJsonLine(trimmed);
-    if (!isRecord(parsed)) continue;
-
-    const commit = parsed["commit"];
-    if (typeof commit !== "string") continue;
-
-    const segments = parsed["segments"];
-    if (isRecord(segments)) {
-      const commitCoverage: Partial<Record<Segment, CoverageTotals>> = {};
-      for (const segment of SEGMENTS) {
-        const summary = segments[segment];
-        if (!isRecord(summary)) continue;
-
-        const parsedCoverage = parseCoverageTotals(summary["coverage"]);
-        if (parsedCoverage !== undefined) commitCoverage[segment] = parsedCoverage;
-      }
-
-      if (Object.keys(commitCoverage).length > 0) coverage.set(commit, commitCoverage);
-    }
-
-    const parsedBundle = parseBundleMetrics(parsed["bundle"]);
-    if (parsedBundle !== undefined) bundle.set(commit, parsedBundle);
-  }
-
-  return { coverage, bundle };
 }
 
 /** Writes docs/metrics/*.svg and docs/METRICS.md from the current history. */
@@ -388,16 +397,15 @@ function writeDashboard(snapshots: readonly Snapshot[]): void {
   );
 }
 
-/** Runs backfill across historical commits in an isolated temporary git worktree. */
-function runBackfill(
-  count: number | "all",
-  revision: string,
+/** Measures a list of historical commits inside an isolated temporary git worktree. */
+function measureCommitList(
+  commits: readonly CommitMetadata[],
   coverageEvery: number,
   bundleEvery: number,
   preserved: PreservedMeasurements,
 ): Snapshot[] {
-  const commits = listCommits(root, count, revision);
-  if (commits.length === 0) return [];
+  const firstCommit = commits[0];
+  if (firstCommit === undefined) return [];
 
   using cleanup = new DisposableStack();
   const temporaryBase = mkdtempSync(join(tmpdir(), "metrics-backfill-"));
@@ -416,9 +424,6 @@ function runBackfill(
     rmSync(temporaryBase, { recursive: true, force: true });
   });
 
-  const firstCommit = commits[0];
-  if (firstCommit === undefined) return [];
-
   execFileSync("git", ["worktree", "add", "--detach", worktree, firstCommit.commit], {
     cwd: root,
     stdio: ["ignore", "pipe", "pipe"],
@@ -434,7 +439,7 @@ function runBackfill(
       previousCommit === undefined
         ? undefined
         : listChangedFiles(root, previousCommit, metadata.commit);
-    const shouldMeasureTs =
+    const shouldMeasureTypeScript =
       cachedTypeScript === undefined ||
       changedFiles === undefined ||
       changedFiles.some((file) => isTypeScriptRelevantPath(file));
@@ -455,7 +460,10 @@ function runBackfill(
       bundleEvery > 0 &&
       (index === 0 || isLast || index % bundleEvery === 0);
 
-    if (index > 0 && (shouldMeasureTs || shouldMeasureRust || shouldCover || shouldMeasureBundle)) {
+    if (
+      index > 0 &&
+      (shouldMeasureTypeScript || shouldMeasureRust || shouldCover || shouldMeasureBundle)
+    ) {
       execFileSync("git", ["checkout", "--detach", "--force", metadata.commit], {
         cwd: worktree,
         stdio: ["ignore", "pipe", "pipe"],
@@ -468,7 +476,7 @@ function runBackfill(
     }
 
     const typescript =
-      cachedTypeScript === undefined || shouldMeasureTs
+      cachedTypeScript === undefined || shouldMeasureTypeScript
         ? measureTypeScript(worktree)
         : cachedTypeScript;
     cachedTypeScript = typescript;
@@ -479,29 +487,18 @@ function runBackfill(
     let coverageBySegment: Partial<Record<Segment, CoverageTotals>> = preservedCoverage ?? {};
     if (shouldCover) {
       rmSync(join(worktree, "node_modules/.vite"), { recursive: true, force: true });
-      try {
-        coverageBySegment = collectCoverage(worktree, rust, rustTargetDirectory);
-      } catch (error: unknown) {
-        // Older commits may not match the current lockfile or test setup; keep static metrics.
-        const reason = error instanceof Error ? error.message : String(error);
-        console.warn(
-          `Coverage skipped for ${metadata.commit.slice(0, 7)}: ${reason.split("\n")[0] ?? ""}`,
-        );
-      }
+      coverageBySegment = collectOptionalCoverage(
+        worktree,
+        metadata.commit,
+        rust,
+        rustTargetDirectory,
+      );
     }
 
     let bundle: BundleMetrics | undefined = preservedBundle;
     if (shouldMeasureBundle) {
       rmSync(join(worktree, "node_modules/.vite"), { recursive: true, force: true });
-      try {
-        bundle = collectBundleMetrics(worktree, viteBin);
-      } catch (error: unknown) {
-        // Older commits may not build with the current Vite/dependency versions; keep static metrics.
-        const reason = error instanceof Error ? error.message : String(error);
-        console.warn(
-          `Bundle skipped for ${metadata.commit.slice(0, 7)}: ${reason.split("\n")[0] ?? ""}`,
-        );
-      }
+      bundle = collectOptionalBundle(worktree, metadata.commit);
     }
 
     snapshots.push(
@@ -544,35 +541,50 @@ function runMain(argv: readonly string[]): void {
     return;
   }
 
-  if (action.type === "record") {
-    const metadata = readCommitMetadata(root);
-    const rustTargetDirectory = join(root, "target/metrics-coverage");
-    const snapshot = measureFolder(
-      root,
-      metadata,
-      action.includeCoverage,
-      action.includeBundle,
-      rustTargetDirectory,
+  if (action.type === "backfill") {
+    const commits = listCommits(root, action.count, action.revision);
+    const preserved = readExistingMeasurements(historyPath);
+    const backfilled = measureCommitList(
+      commits,
+      action.coverageEvery,
+      action.bundleEvery,
+      preserved,
     );
-    const merged = mergeHistory(readHistoryFile(historyPath), [snapshot]);
+    // Replace history cleanly when backfilling `all`, otherwise merge into existing history.
+    const merged =
+      action.count === "all"
+        ? mergeHistory([], backfilled)
+        : mergeHistory(readHistoryFile(historyPath), backfilled);
     writeHistoryFile(historyPath, merged);
     writeDashboard(merged);
     return;
   }
 
-  const preserved = readExistingMeasurements(historyPath);
-  const backfilled = runBackfill(
-    action.count,
-    action.revision,
-    action.coverageEvery,
-    action.bundleEvery,
-    preserved,
+  const existing = readHistoryFile(historyPath);
+  const metadata = readCommitMetadata(root);
+  const skippedSnapshots = action.catchUp
+    ? measureCommitList(
+        listSkippedCommits(root, existing, metadata.commit),
+        0,
+        0,
+        readExistingMeasurements(historyPath),
+      )
+    : [];
+  const rustTargetDirectory = join(root, "target/metrics-coverage");
+  const headSnapshot = measureFolder(
+    root,
+    metadata,
+    action.coverage,
+    action.bundle,
+    rustTargetDirectory,
   );
-  // Replace history cleanly when backfilling `all`, otherwise merge into existing history.
-  const merged =
-    action.count === "all"
-      ? mergeHistory([], backfilled)
-      : mergeHistory(readHistoryFile(historyPath), backfilled);
+  const incoming = [...skippedSnapshots, headSnapshot];
+  if (action.writeNewPath !== undefined) {
+    mkdirSync(dirname(action.writeNewPath), { recursive: true });
+    writeFileSync(action.writeNewPath, formatHistory(incoming));
+  }
+
+  const merged = mergeHistory(existing, incoming);
   writeHistoryFile(historyPath, merged);
   writeDashboard(merged);
 }
