@@ -6,7 +6,7 @@ A timeline of lines of code, comment lines, bundle size, function length, comple
 
 **These numbers are observations, not targets.** As [`docs/guidelines/tests.md`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [`docs/guidelines/principles.md`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
-Latest recorded commit: `7062b5c` (2026-11-29) — Refuse three functions that share a noun, and split the modules it finds (468 commits tracked).
+Latest recorded commit: `d399803` (2026-11-29) — Drop History from the history module's functions, which no-shared-noun asks (469 commits tracked).
 
 ## Current snapshot
 
@@ -16,32 +16,32 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Rollup | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All code** | All TypeScript + Rust segments | 309 | 30549 (+251) | 4950 (+80) | 2532 (+18) | 7 / 23 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 61.1% (+0.4%) (4298/7040) | 59.1% (+0.3%) (1158/1959) |
-| **Shipped** | App (`src/`, service worker) + Rust crates | 139 | 11282 (+18) | 3107 (+34) | 1049 (+3) | 5 / 22 / 265 | 1 / 3 / 15 | 2 / 4.2 (-0.3) / 13 | 51.7% (2275/4398) | 50.0% (+0.1%) (694/1389) |
-| **TypeScript** | App + Tooling + TS tests | 284 | 29031 (+251) | 4659 (+80) | 2429 (+18) | 6 / 23 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 61.1% (+0.4%) (3959/6479) | 59.0% (+0.4%) (1083/1835) |
+| **All code** | All TypeScript + Rust segments | 309 | 30551 (+2) | 4950 | 2532 | 7 / 23 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 61.1% (4298/7040) | 59.1% (1158/1959) |
+| **Shipped** | App (`src/`, service worker) + Rust crates | 139 | 11282 | 3107 | 1049 | 5 / 22 / 265 | 1 / 3 / 15 | 2 / 4.2 / 13 | 51.7% (2275/4398) | 50.0% (694/1389) |
+| **TypeScript** | App + Tooling + TS tests | 284 | 29033 (+2) | 4659 | 2429 | 6 / 23 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 61.1% (3959/6479) | 59.0% (1083/1835) |
 | **Rust** | Rust crates + Rust tests | 25 | 1518 | 291 | 103 | 8 / 20.8 / 44 | 0 / 2 / 5 | 1 / 4 / 11 | 60.4% (339/561) | 60.5% (75/124) |
 
 ### By segment
 
 | Segment | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 126 | 10365 (+18) | 2830 (+34) | 990 (+3) | 5 / 22 / 265 | 1 / 3.1 (-0.3) / 15 | 2 / 4 / 13 | 50.5% (+0.1%) (1936/3837) | 48.9% (+0.1%) (619/1265) |
+| **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 126 | 10365 | 2830 | 990 | 5 / 22 / 265 | 1 / 3.1 / 15 | 2 / 4 / 13 | 50.5% (1936/3837) | 48.9% (619/1265) |
 | **Rust crates (shipped)** | `crates/` non-test functions | 13 | 917 | 277 | 59 | 8 / 20.2 / 44 | 0 / 2 / 5 | 2 / 5 / 11 | 60.4% (339/561) | 60.5% (75/124) |
-| **Tooling** | `scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs | 47 | 6068 (+123) | 983 (+31) | 403 (+13) | 8 / 30.8 (-0.3) / 172 | 1 / 8 / 85 | 2 / 8 / 45 | 76.6% (+0.6%) (2023/2642) | 81.4% (+0.5%) (464/570) |
-| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 111 | 12598 (+110) | 846 (+15) | 1036 (+2) | 7 / 21 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
+| **Tooling** | `scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs | 47 | 6065 (-3) | 983 | 403 | 8 / 30.8 / 172 | 1 / 8 / 85 | 2 / 8 / 45 | 76.6% (2023/2642) | 81.4% (464/570) |
+| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 111 | 12603 (+5) | 846 | 1036 | 7 / 21 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
 | **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 12 | 601 | 14 | 44 | 9 / 20.7 / 38 | 0 / 1 / 3 | 1 / 2 / 6 | — | — |
 
 ### Bundle size
 
 | Bucket | Scope | Uncompressed | Gzip |
 | --- | --- | ---: | ---: |
-| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 390.8 KB (+49 B) | 127.9 KB (+73 B) |
-| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.22 MB (+179 B) | 409.6 KB (+127 B) |
-| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 952.3 KB (+179 B) | 256.1 KB (+126 B) |
+| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 390.8 KB | 127.9 KB (-2 B) |
+| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.22 MB | 409.6 KB (-2 B) |
+| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 952.3 KB | 256.1 KB |
 | **CSS** | Stylesheets (`assets/*.css`) | 137.9 KB | 30.7 KB |
 | **Fonts** | Web fonts (`assets/*.woff2`) | 120.9 KB | 120.9 KB |
 | **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB | 3.96 MB |
-| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.83 MB (+179 B) | 4.36 MB (+127 B) |
+| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.83 MB | 4.36 MB (-2 B) |
 
 ## Timelines
 
@@ -63,6 +63,7 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Commit | Date | Lines (shipped) | Comments | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Initial bundle (raw / gzip) | Subject |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `d399803` | 2026-11-29 | 30551 (11282) | 4950 | 2532 (1049) | 5 / 22 | 1 / 3 | 2 / 4.2 | 51.7% | 390.8 KB / 127.9 KB | Drop History from the history module's functions, which no-shared-noun … |
 | `7062b5c` | 2026-11-29 | 30549 (11282) | 4950 | 2532 (1049) | 5 / 22 | 1 / 3 | 2 / 4.2 | 51.7% | 390.8 KB / 127.9 KB | Refuse three functions that share a noun, and split the modules it finds |
 | `8dafab0` | 2026-11-29 | 30298 (11264) | 4870 | 2514 (1046) | 5 / 22 | 1 / 3 | 2 / 4.5 | 51.7% | 390.8 KB / 127.8 KB | Address PR #160 review: fix Rust scanner, harden metrics workflow, dedu… |
 | `42dd025` | 2026-11-29 | 30002 (11264) | 4853 | 2505 (1046) | 5 / 22 | 1 / 3 | 2 / 4.5 | — | — | Track comment lines and uncompressed/gzipped bundle size over commits |
@@ -77,7 +78,6 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 | `cd26a39` | 2026-11-29 | 25746 (11214) | 4510 | 2286 (1042) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Take curve25519-dalek 5.1.0 for RUSTSEC-2026-0620, before the week is up |
 | `0b76c86` | 2026-11-29 | 25746 (11214) | 4510 | 2286 (1042) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Point the template's review order at the issue for a review tool |
 | `47bcd7a` | 2026-11-29 | 25746 (11214) | 4510 | 2286 (1042) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Add a pull request template with a bottom-up and a top-down review order |
-| `33d80a9` | 2026-11-29 | 25746 (11214) | 4510 | 2286 (1042) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Keep the chrono ignore, which Windows-only crates under iroh still need |
 
 ## How each metric is counted
 
