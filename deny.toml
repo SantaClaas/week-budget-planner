@@ -8,14 +8,9 @@ yanked = "deny"
 # An ignore for an advisory no crate in the tree has any more fails, so it's removed once it's
 # not needed.
 unused-ignored-advisory = "deny"
-ignore = [
-  # chrono is marked unmaintained. iroh-relay's ACME support (tokio-rustls-acme) and a Windows-only
-  # crate under iroh use it; neither reports a vulnerability. Drop this once iroh moves off it.
-  { id = "RUSTSEC-2026-0543", reason = "unmaintained, not vulnerable; only through iroh" },
-  # paste is unmaintained: a procedural macro under iroh's network watcher (netlink on Linux), with
-  # no vulnerability reported. Drop this once iroh moves off it.
-  { id = "RUSTSEC-2024-0436", reason = "unmaintained, not vulnerable; only through iroh" },
-]
+# None today: iroh 1.5.0 dropped paste, and chrono is left only under Windows-only crates, which
+# the check doesn't reach.
+ignore = []
 
 [licenses]
 # Licenses that let the project use, change and ship the code without conditions it can't meet. A
