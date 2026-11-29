@@ -12,7 +12,13 @@ declare global {
     // import.meta.glob among them, into the tests' own TypeScript project.
     weekBudgetPlanner?: {
       store: PlanStore;
-      planner: { plan(): { activities: readonly unknown[]; blocks: readonly unknown[] } };
+      planner: {
+        plan(): {
+          activities: readonly unknown[];
+          blocks: readonly unknown[];
+          dayHours: { start: number; end: number };
+        };
+      };
     };
   }
 }

@@ -82,10 +82,6 @@ export const createBlock = (values: BlockValues = {}): Block => ({
   length: sanitizeLength(values.length ?? 90),
 });
 
-export const createDayHours = (
-  dayStart: number,
-  dayEnd: number,
-): Pick<Plan, "dayStart" | "dayEnd"> => ({
-  dayStart: sanitizeDayStart(dayStart),
-  dayEnd: sanitizeDayEnd(dayEnd),
+export const createDayHours = (start: number, end: number): Pick<Plan, "dayHours"> => ({
+  dayHours: { start: sanitizeDayStart(start), end: sanitizeDayEnd(end) },
 });

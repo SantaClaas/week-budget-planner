@@ -1,8 +1,10 @@
 {
-  "version": 1,
+  "version": 2,
   "exampleLoadedAt": null,
-  "dayStart": 7,
-  "dayEnd": 22,
+  "dayHours": {
+    "start": 7,
+    "end": 22
+  },
   "activities": [
     {
       "id": "stats",

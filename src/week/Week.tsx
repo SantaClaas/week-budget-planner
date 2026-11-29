@@ -508,7 +508,7 @@ export function Week(properties: {
   };
 
   createEffect(
-    () => [properties.plan.dayStart, properties.plan.dayEnd],
+    () => [properties.plan.dayHours.start, properties.plan.dayHours.end],
     () => {
       const column = scroller?.querySelector<HTMLElement>(".day-column");
       if (scroller === undefined || column === null || column === undefined) return;
@@ -566,7 +566,10 @@ export function Week(properties: {
       </p>
       <div
         class="week"
-        style={{ "--day-start": properties.plan.dayStart, "--day-end": properties.plan.dayEnd }}
+        style={{
+          "--day-start": properties.plan.dayHours.start,
+          "--day-end": properties.plan.dayHours.end,
+        }}
       >
         <div class="gutter" aria-hidden="true">
           <For each={listHours()}>

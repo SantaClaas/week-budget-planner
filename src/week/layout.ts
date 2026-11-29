@@ -262,7 +262,7 @@ export function listHours(format: Format = {}): HourLabel[] {
  * start in the week, rounded down to the full hour. The second part of an overnight block always
  * starts at midnight, so only starts on a block's own day count (see docs/spec/grid-geometry.md).
  */
-export function findOpeningHour(plan: Pick<Plan, "blocks" | "dayStart">): Hour {
+export function findOpeningHour(plan: Pick<Plan, "blocks" | "dayHours">): Hour {
   const earliest = plan.blocks.values().reduce((first, block) => Math.min(first, block.start), DAY);
-  return sanitizeHour(Math.min(plan.dayStart, Math.floor(earliest / 60)));
+  return sanitizeHour(Math.min(plan.dayHours.start, Math.floor(earliest / 60)));
 }

@@ -393,10 +393,10 @@ describe("rebuilding an imported database", () => {
     const targetDatabase = wrapDatabase(targetConnection);
     await saveAction(
       targetDatabase,
-      (plan) => ({ ...plan, dayStart: sanitizeDayStart(6) }),
+      (plan) => ({ ...plan, dayHours: { ...plan.dayHours, start: sanitizeDayStart(6) } }),
       NOW.add({ seconds: 10 }),
       () => TARGET_NODE,
     );
-    expect((await loadPlan(targetDatabase, createPredictableIds())).plan.dayStart).toBe(6);
+    expect((await loadPlan(targetDatabase, createPredictableIds())).plan.dayHours.start).toBe(6);
   });
 });

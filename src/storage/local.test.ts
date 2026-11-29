@@ -88,7 +88,7 @@ describe("localStorage store", () => {
       "invalid-file",
     );
     expect(await store.importFile(createFile("{broken", "broken.json"))).toBe("invalid-file");
-    expect(await store.importFile(createFile('{"version": 2}', "newer.json"))).toBe(
+    expect(await store.importFile(createFile('{"version": 3}', "newer.json"))).toBe(
       "newer-version",
     );
     expect(readValue(await store.load()).plan).toEqual(createExample());
@@ -96,7 +96,7 @@ describe("localStorage store", () => {
 
   it("leaves a plan saved by a newer version alone", async () => {
     const storage = new MemoryStorage();
-    const newer = JSON.stringify({ version: 2, activities: [{ id: "a", name: "Unknown to us" }] });
+    const newer = JSON.stringify({ version: 3, activities: [{ id: "a", name: "Unknown to us" }] });
     storage.setItem(PLAN_KEY, newer);
     const store = local.create(storage, createEventTarget());
     expect(await store.load()).toBe("newer-version");
@@ -109,7 +109,7 @@ describe("localStorage store", () => {
     const storage = new MemoryStorage();
     const store = local.create(storage, createEventTarget());
     expect(await store.save(undefined, createExample(), NOW)).toBe("saved");
-    const newer = JSON.stringify({ version: 2 });
+    const newer = JSON.stringify({ version: 3 });
     storage.setItem(PLAN_KEY, newer);
     expect(await store.save(createExample(), createExample(), NOW)).toBe("newer-version");
     expect(storage.getItem(PLAN_KEY)).toBe(newer);

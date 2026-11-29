@@ -25,8 +25,8 @@ function useFirstFreeSlot(plan: Plan, planner: Planner, activity: Activity): voi
   const length = pickDefaultLength(activity, plan.blocks);
   const slot = findFirstFreeSlot(plan, activity, length);
   if (slot === undefined) {
-    const from = formatClock(plan.dayStart * 60);
-    const to = formatClock(plan.dayEnd * 60);
+    const from = formatClock(plan.dayHours.start * 60);
+    const to = formatClock(plan.dayHours.end * 60);
     snackbar.show({ message: `No free ${formatLength(length)} slot between ${from} and ${to}.` });
     return;
   }

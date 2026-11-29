@@ -59,7 +59,7 @@ describe("example week", () => {
   it("starts empty with the same day hours", () => {
     const example = { ...createExampleWeek(now, createPredictableIds()), ...createDayHours(6, 23) };
     expect(startEmpty(example)).toEqual({
-      version: 1,
+      version: 2,
       activities: [],
       blocks: [],
       ...createDayHours(6, 23),

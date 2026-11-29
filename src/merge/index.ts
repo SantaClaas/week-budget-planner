@@ -114,8 +114,8 @@ function* listStamps(change: Change): Generator<Stamp> {
 
   if (change.settings === null) return;
 
-  yield change.settings.dayStart.stamp;
-  yield change.settings.dayEnd.stamp;
+  yield change.settings.dayHours.start.stamp;
+  yield change.settings.dayHours.end.stamp;
   yield change.settings.exampleLoadedAt.stamp;
 }
 
@@ -149,7 +149,7 @@ export function readPlan(rows: Rows): Plan {
     .toArray()
     .toSorted(compareIds);
   return {
-    version: 1,
+    version: 2,
     activities: activities.map((row) => ({
       id: row.id,
       name: row.name.value,
@@ -166,8 +166,10 @@ export function readPlan(rows: Rows): Plan {
       start: row.time.value.start,
       length: row.time.value.length,
     })),
-    dayStart: rows.settings.dayStart.value,
-    dayEnd: rows.settings.dayEnd.value,
+    dayHours: {
+      start: rows.settings.dayHours.start.value,
+      end: rows.settings.dayHours.end.value,
+    },
     exampleLoadedAt: rows.settings.exampleLoadedAt.value,
   };
 }
@@ -220,8 +222,10 @@ export function convertPlan(plan: Plan): Rows {
     activities,
     blocks,
     settings: {
-      dayStart: createUnstamped(plan.dayStart),
-      dayEnd: createUnstamped(plan.dayEnd),
+      dayHours: {
+        start: createUnstamped(plan.dayHours.start),
+        end: createUnstamped(plan.dayHours.end),
+      },
       exampleLoadedAt: createUnstamped(plan.exampleLoadedAt),
     },
     devices: new Map(),

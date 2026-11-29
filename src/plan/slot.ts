@@ -37,7 +37,7 @@ const DAYS = [0, 1, 2, 3, 4, 5, 6].map((day) => sanitizeDayIndex(day));
  * hours. For per-day activities, days that don't have the activity yet come first.
  */
 export function findFirstFreeSlot(
-  plan: Pick<Plan, "blocks" | "dayStart" | "dayEnd">,
+  plan: Pick<Plan, "blocks" | "dayHours">,
   activity: Activity,
   length: Length,
 ): Slot | undefined {
@@ -51,9 +51,9 @@ export function findFirstFreeSlot(
     activity.mode === "day"
       ? [...DAYS.filter((day) => !taken.has(day)), ...DAYS.filter((day) => taken.has(day))]
       : DAYS;
-  const to = plan.dayEnd * 60;
+  const to = plan.dayHours.end * 60;
   for (const day of order) {
-    for (let minute = plan.dayStart * 60; minute + length <= to; minute += SLOT) {
+    for (let minute = plan.dayHours.start * 60; minute + length <= to; minute += SLOT) {
       const start = sanitizeDayMinute(minute);
       if (isFree(plan.blocks, day, start, length)) return { day, start };
     }
@@ -67,8 +67,8 @@ export function findFirstFreeSlot(
  * down to the hour, in minutes. Only block starts count, so the second part of an overnight block
  * (which always begins at 00:00) never pins the view to midnight.
  */
-export function findOpeningMinute(plan: Pick<Plan, "blocks" | "dayStart">): number {
-  let earliest = plan.dayStart * 60;
+export function findOpeningMinute(plan: Pick<Plan, "blocks" | "dayHours">): number {
+  let earliest = plan.dayHours.start * 60;
   for (const block of plan.blocks) earliest = Math.min(earliest, block.start);
 
   return Math.floor(earliest / 60) * 60;
@@ -89,7 +89,7 @@ const isEmpty = (blocks: readonly Block[], minute: number): boolean => {
  * first one of the week. Nothing when every slot is covered.
  */
 export function findEmptySlot(
-  plan: Pick<Plan, "blocks" | "dayStart" | "dayEnd">,
+  plan: Pick<Plan, "blocks" | "dayHours">,
   from?: Slot,
 ): Slot | undefined {
   if (from !== undefined) {
@@ -103,7 +103,7 @@ export function findEmptySlot(
   }
 
   for (const day of DAYS) {
-    for (let minute = plan.dayStart * 60; minute < plan.dayEnd * 60; minute += SLOT) {
+    for (let minute = plan.dayHours.start * 60; minute < plan.dayHours.end * 60; minute += SLOT) {
       if (isEmpty(plan.blocks, day * DAY + minute))
         return convertFromWeekMinutes(day * DAY + minute);
     }

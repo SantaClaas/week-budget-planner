@@ -4,12 +4,16 @@ One plan document per user. The stored shape is the same as [`examples/example-w
 
 ```ts
 type Plan = {
-  version: 1;
+  version: 2;
   activities: Activity[];
   blocks: Block[];        // the blocks on the week
-  dayStart: number;       // first of the day hours, 0..12 (default 7)
-  dayEnd: number;         // end of the day hours, 13..24 (default 22)
+  dayHours: DayHours;
   exampleLoadedAt: string | null; // when the example week was loaded (ISO 8601, UTC); null once it's kept or replaced
+};
+
+type DayHours = {
+  start: number;          // first of the day hours, 0..12 (default 7)
+  end: number;            // end of the day hours, 13..24 (default 22)
 };
 
 type Activity = {
@@ -37,10 +41,12 @@ How the three relate, with the branded types the code gives each field (see belo
 classDiagram
   direction LR
   class Plan {
-    version: 1
-    dayStart: Hour
-    dayEnd: Hour
+    version: 2
     exampleLoadedAt: string or null
+  }
+  class DayHours {
+    start: Hour
+    end: Hour
   }
   class Activity {
     id: ActivityId
@@ -58,12 +64,15 @@ classDiagram
     start: DayMinute
     length: Length
   }
+  Plan "1" *-- "1" DayHours : dayHours
   Plan "1" *-- "0..*" Activity : activities, in list order
   Plan "1" *-- "0..*" Block : blocks
   Block "0..*" --> "1" Activity : activityId
 ```
 
 A plan owns its activities and blocks, and every block belongs to exactly one activity of the same plan. Removing an activity removes its blocks.
+
+**The stored format has a version.** Version 2 groups the day hours as `dayHours`, where version 1 had `dayStart` and `dayEnd` beside each other. This version still reads version 1, from an import or from `localStorage`, and writes version 2; a plan of a version above 2 is from a newer version of the app and is refused (see [Export, import and reset](persistence.md#export-import-and-reset-required) in [Persistence](persistence.md)). An app from before version 2 takes a version 2 plan for a newer one in the same way, so it never reads the day hours as missing.
 
 **At the full storage level, the plan is read from rows** (see [Storage](merge.md#storage) in [Merging changes](merge.md)): each activity, block and the settings is a row whose values carry stamps, and removing an activity or a block marks its row deleted instead of deleting it. The plan is the rows that aren't deleted, the blocks whose activity isn't either, and the activities in their order. The shape above is what that reading gives, and what files and the limited storage levels hold.
 

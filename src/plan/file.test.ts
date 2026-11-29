@@ -29,8 +29,23 @@ describe("plan file", () => {
     expect(planFile.read('{"version": 0}', createPredictableIds())).toBe("not-a-plan");
   });
 
+  it("writes the day hours as version 2 does, and reads version 1's", () => {
+    const written: unknown = JSON.parse(planFile.serialize(createExample()));
+    expect(written).toMatchObject({ version: 2, dayHours: { start: 7, end: 22 } });
+    expect(written).not.toHaveProperty("dayStart");
+
+    const versionOne =
+      '{"version": 1, "dayStart": 6, "dayEnd": 23, "activities": [], "blocks": []}';
+    for (const read of [planFile.read, planFile.parse]) {
+      expect(read(versionOne, createPredictableIds())).toMatchObject({
+        version: 2,
+        dayHours: { start: 6, end: 23 },
+      });
+    }
+  });
+
   it("recognizes a plan file from a newer version", () => {
-    const newer = '{"version": 2, "activities": []}';
+    const newer = '{"version": 3, "activities": []}';
     expect(planFile.read(newer, createPredictableIds())).toBe("newer-version");
     expect(planFile.parse(newer, createPredictableIds())).toBe("newer-version");
     expect(planFile.isWrittenByNewerVersion(newer)).toBe(true);

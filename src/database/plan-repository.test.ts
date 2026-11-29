@@ -163,7 +163,7 @@ describe("plan repository", () => {
     const { plan, isStored } = await loadPlan(database, createPredictableIds());
     expect(isStored).toBe(false);
     expect(plan.activities).toEqual([]);
-    expect(plan.dayStart).toBe(7);
+    expect(plan.dayHours.start).toBe(7);
   });
 
   it("round-trips a plan", async () => {
@@ -190,7 +190,11 @@ describe("plan repository", () => {
     await save(database, createExample);
     const first = requireValue((await loadRows(database)).node, "node");
     expect(first.nodeId).toBe("testNode");
-    await save(database, (plan) => ({ ...plan, dayStart: sanitizeDayStart(6) }), NOW);
+    await save(
+      database,
+      (plan) => ({ ...plan, dayHours: { ...plan.dayHours, start: sanitizeDayStart(6) } }),
+      NOW,
+    );
     const second = requireValue((await loadRows(database)).node, "node");
     expect(second.clock > first.clock).toBe(true);
     expect(second.clock.endsWith("-testNode")).toBe(true);
@@ -201,13 +205,16 @@ describe("plan repository", () => {
     await save(database, createExample);
     const first = await loadRows(database);
     expect(first.node?.counter).toBe(1);
-    expect(first.origins.settings).toEqual({ changedAt: 1, changedBy: null });
-    await save(database, (plan) => ({ ...plan, dayStart: sanitizeDayStart(6) }));
+    expect(first.origins.settings).toEqual({ counter: 1, sender: null });
+    await save(database, (plan) => ({
+      ...plan,
+      dayHours: { ...plan.dayHours, start: sanitizeDayStart(6) },
+    }));
     const second = await loadRows(database);
     expect(second.node?.counter).toBe(2);
-    expect(second.origins.settings).toEqual({ changedAt: 2, changedBy: null });
+    expect(second.origins.settings).toEqual({ counter: 2, sender: null });
     // The activities weren't touched, so they keep the first save's number.
-    expect(new Set(second.origins.activities.values().map((origin) => origin.changedAt))).toEqual(
+    expect(new Set(second.origins.activities.values().map((origin) => origin.counter))).toEqual(
       new Set([1]),
     );
   });
@@ -280,11 +287,17 @@ describe("plan repository", () => {
   it("keeps what an earlier save wrote, since each action is applied to the rows as they are", async () => {
     const { database } = await openTestDatabase();
     await save(database, createExample);
-    await save(database, (plan) => ({ ...plan, dayStart: sanitizeDayStart(6) }));
+    await save(database, (plan) => ({
+      ...plan,
+      dayHours: { ...plan.dayHours, start: sanitizeDayStart(6) },
+    }));
     const { plan } = await loadPlan(database, createPredictableIds());
-    expect(plan.dayStart).toBe(6);
-    await save(database, (shown) => ({ ...shown, dayEnd: plan.dayEnd }));
-    expect((await loadPlan(database, createPredictableIds())).plan.dayStart).toBe(6);
+    expect(plan.dayHours.start).toBe(6);
+    await save(database, (shown) => ({
+      ...shown,
+      dayHours: { ...shown.dayHours, end: plan.dayHours.end },
+    }));
+    expect((await loadPlan(database, createPredictableIds())).plan.dayHours.start).toBe(6);
   });
 
   it("rolls the whole action back when one statement fails", async () => {
@@ -297,7 +310,10 @@ describe("plan repository", () => {
       blocks: [],
       settings: {
         ...rows.settings,
-        dayStart: { ...rows.settings.dayStart, value: sanitizeDayStart(6) },
+        dayHours: {
+          ...rows.settings.dayHours,
+          start: { ...rows.settings.dayHours.start, value: sanitizeDayStart(6) },
+        },
       },
       devices: [],
     };
@@ -323,10 +339,13 @@ describe("plan repository", () => {
     await expect(
       database.batch([requireValue(settingsUpdate, "settings update"), duplicate]),
     ).rejects.toThrow(/UNIQUE|constraint/iu);
-    expect((await loadPlan(database, createPredictableIds())).plan.dayStart).toBe(7);
+    expect((await loadPlan(database, createPredictableIds())).plan.dayHours.start).toBe(7);
     // The rollback ended the transaction, so the next action starts one of its own and is saved.
-    await save(database, (plan) => ({ ...plan, dayStart: sanitizeDayStart(6) }));
-    expect((await loadPlan(database, createPredictableIds())).plan.dayStart).toBe(6);
+    await save(database, (plan) => ({
+      ...plan,
+      dayHours: { ...plan.dayHours, start: sanitizeDayStart(6) },
+    }));
+    expect((await loadPlan(database, createPredictableIds())).plan.dayHours.start).toBe(6);
   });
 
   it("refuses values that break the rules, even past the types", async () => {
@@ -417,7 +436,7 @@ describe("the device list's table", () => {
       name: { value: "Firefox on Linux", stamp: LOWEST },
       membership: { value: { status: "member", proof: null }, stamp: LOWEST },
     });
-    expect(origins.devices.get(device.id)).toEqual({ changedAt: 1, changedBy: null });
+    expect(origins.devices.get(device.id)).toEqual({ counter: 1, sender: null });
   });
 
   it("writes a device through a change, and updates it with a later one", async () => {
@@ -431,7 +450,7 @@ describe("the device list's table", () => {
       await database.batch([requireValue(first, "statement"), ...rest]);
     };
     const laptop = requireValue(parseDeviceKey("b".repeat(64)), "device key");
-    await write(device, { changedAt: createChangeNumber(2), changedBy: laptop });
+    await write(device, { counter: createChangeNumber(2), sender: laptop });
     expect((await loadRows(database)).rows.devices.get(device.id)).toEqual(device);
     const renamed: DeviceRow = {
       ...device,
@@ -440,10 +459,10 @@ describe("the device list's table", () => {
         stamp: createStamp(1_763_200_000_001, 0, "phone"),
       },
     };
-    await write(renamed, { changedAt: createChangeNumber(3), changedBy: null });
+    await write(renamed, { counter: createChangeNumber(3), sender: null });
     const { rows, origins } = await loadRows(database);
     expect(rows.devices.get(device.id)).toEqual(renamed);
-    expect(origins.devices.get(device.id)).toEqual({ changedAt: 3, changedBy: null });
+    expect(origins.devices.get(device.id)).toEqual({ counter: 3, sender: null });
   });
 
   it("refuses to build a write for a row without its origin", async () => {
@@ -506,15 +525,18 @@ describe("the migration to the device list", () => {
     const work = requireValue(sanitizeActivityId("work"), "activity id");
     expect(rows.activities.get(work)?.name.value).toBe("Work");
     expect(rows.devices.size).toBe(0);
-    const changeOne = { changedAt: 1, changedBy: null };
+    const changeOne = { counter: 1, sender: null };
     expect(origins.activities.get(work)).toEqual(changeOne);
     expect(origins.blocks.values().toArray()).toEqual([changeOne]);
     expect(origins.settings).toEqual(changeOne);
     expect(node).toEqual({ nodeId: "oldNode", clock: LOWEST, counter: 1 });
 
     // The next save numbers its write after them.
-    await save(database, (shown) => ({ ...shown, dayStart: sanitizeDayStart(8) }));
-    expect((await loadRows(database)).origins.settings).toEqual({ changedAt: 2, changedBy: null });
+    await save(database, (shown) => ({
+      ...shown,
+      dayHours: { ...shown.dayHours, start: sanitizeDayStart(8) },
+    }));
+    expect((await loadRows(database)).origins.settings).toEqual({ counter: 2, sender: null });
   });
 });
 
@@ -540,7 +562,7 @@ describe("the migration to stamps", () => {
       ["b1", "work", 600],
       ["b2", "gym", 420],
     ]);
-    expect(plan).toMatchObject({ dayStart: 6, dayEnd: 23, exampleLoadedAt: null });
+    expect(plan).toMatchObject({ dayHours: { start: 6, end: 23 }, exampleLoadedAt: null });
     const { rows, node, counter } = await loadRows(database);
     expect(node).toBeUndefined();
     // Without a node, the counter is the rows' latest change, which the migration made 1.
@@ -551,14 +573,14 @@ describe("the migration to stamps", () => {
     // The next save works on the migrated rows, and numbers its write after theirs.
     await saveAction(
       database,
-      (shown) => ({ ...shown, dayStart: sanitizeDayStart(8) }),
+      (shown) => ({ ...shown, dayHours: { ...shown.dayHours, start: sanitizeDayStart(8) } }),
       NOW,
       createNodeId,
     );
-    expect((await loadPlan(database, createPredictableIds())).plan.dayStart).toBe(8);
+    expect((await loadPlan(database, createPredictableIds())).plan.dayHours.start).toBe(8);
     const saved = await loadRows(database);
     expect(saved.node?.counter).toBe(2);
-    expect(saved.origins.settings).toEqual({ changedAt: 2, changedBy: null });
+    expect(saved.origins.settings).toEqual({ counter: 2, sender: null });
   });
 });
 
@@ -617,7 +639,7 @@ describe("the node after an import", () => {
     await connection.exec(`UPDATE blocks SET changed_by = '${"b".repeat(64)}'`);
     await renewNode(database, undefined, imported);
     const { origins } = await loadRows(database);
-    expect(new Set(origins.blocks.values().map((origin) => origin.changedBy))).toEqual(
+    expect(new Set(origins.blocks.values().map((origin) => origin.sender))).toEqual(
       new Set([null]),
     );
     const statement = await connection.prepare("SELECT count(*) AS count FROM progress");
@@ -627,12 +649,15 @@ describe("the node after an import", () => {
   it("counts every row as changed here at the new counter, and drops the file's progress", async () => {
     const { database, connection } = await openTestDatabase();
     await save(database, createExample);
-    await save(database, (plan) => ({ ...plan, dayStart: sanitizeDayStart(6) }));
+    await save(database, (plan) => ({
+      ...plan,
+      dayHours: { ...plan.dayHours, start: sanitizeDayStart(6) },
+    }));
     await connection.exec(`INSERT INTO progress VALUES ('${"b".repeat(64)}', 3, 2)`);
     await connection.exec(`UPDATE blocks SET changed_by = '${"b".repeat(64)}'`);
     await renewNode(database, laterNode, imported);
     const { origins } = await loadRows(database);
-    const renewed = { changedAt: 6, changedBy: null };
+    const renewed = { counter: 6, sender: null };
     expect(new Set(origins.blocks.values().map((origin) => JSON.stringify(origin)))).toEqual(
       new Set([JSON.stringify(renewed)]),
     );
@@ -645,10 +670,13 @@ describe("the node after an import", () => {
     const { database } = await openTestDatabase();
     await save(database, createExample);
     await renewNode(database, laterNode, imported);
-    await save(database, (plan) => ({ ...plan, dayStart: sanitizeDayStart(6) }));
+    await save(database, (plan) => ({
+      ...plan,
+      dayHours: { ...plan.dayHours, start: sanitizeDayStart(6) },
+    }));
     const { rows, node } = await loadRows(database);
-    expect(rows.settings.dayStart.stamp.endsWith("-newNode")).toBe(true);
-    expect(rows.settings.dayStart.stamp > later).toBe(true);
-    expect(node?.clock).toBe(rows.settings.dayStart.stamp);
+    expect(rows.settings.dayHours.start.stamp.endsWith("-newNode")).toBe(true);
+    expect(rows.settings.dayHours.start.stamp > later).toBe(true);
+    expect(node?.clock).toBe(rows.settings.dayHours.start.stamp);
   });
 });

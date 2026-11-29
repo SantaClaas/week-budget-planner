@@ -24,13 +24,9 @@ export function pickDefaultLength(activity: Activity, blocks: readonly Block[]):
  * Caps a new block's length so that a block starting inside the day hours ends by their end.
  * Blocks starting outside the day hours keep their length.
  */
-export function fitToDayHours(
-  start: number,
-  length: Length,
-  plan: Pick<Plan, "dayStart" | "dayEnd">,
-): Length {
-  const dayStart = plan.dayStart * 60;
-  const dayEnd = plan.dayEnd * 60;
+export function fitToDayHours(start: number, length: Length, plan: Pick<Plan, "dayHours">): Length {
+  const dayStart = plan.dayHours.start * 60;
+  const dayEnd = plan.dayHours.end * 60;
   if (start < dayStart || start >= dayEnd) return length;
 
   return sanitizeLength(clamp(Math.min(length, dayEnd - start), SLOT, DAY));

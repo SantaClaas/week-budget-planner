@@ -113,7 +113,10 @@ describe("making a change", () => {
       ...rows,
       activities: new Map([...rows.activities, [gym.id, { ...gymRow, order: workRow.order }]]),
     };
-    const made = act(tied, (shown) => ({ ...shown, dayStart: sanitizeDayStart(6) }));
+    const made = act(tied, (shown) => ({
+      ...shown,
+      dayHours: { ...shown.dayHours, start: sanitizeDayStart(6) },
+    }));
     expect(made.change.activities).toEqual([]);
     const deleted = act(tied, (shown) => activityList.remove(shown, yoga.id).plan);
     expect(deleted.change.activities.map((row) => row.id)).toEqual(["yoga"]);
@@ -200,13 +203,14 @@ describe("making a change", () => {
   });
 
   it("stamps only the settings that changed, and sends no activities", () => {
-    const made = act(rows, (shown) => ({ ...shown, dayStart: sanitizeDayStart(6) }));
+    const made = act(rows, (shown) => ({
+      ...shown,
+      dayHours: { ...shown.dayHours, start: sanitizeDayStart(6) },
+    }));
     expect(made.change.activities).toEqual([]);
-    expect(listStamps(requireValue(made.change.settings, "settings"))).toEqual({
-      dayStart: stamp,
-      dayEnd: LOWEST,
-      exampleLoadedAt: LOWEST,
-    });
+    const settings = requireValue(made.change.settings, "settings");
+    expect(listStamps(settings.dayHours)).toEqual({ start: stamp, end: LOWEST });
+    expect(settings.exampleLoadedAt.stamp).toBe(LOWEST);
   });
 
   it("gives back the rows its change merges into", () => {

@@ -28,8 +28,7 @@ export type ActivityRow = {
   /** Under the figure: "left to place", the weekly budget when all placed, or "over budget". */
   caption: string;
   /** The weekly budget and what's placed, in minutes, for the progress indicator. */
-  weeklyBudget: WeeklyBudget;
-  placedMinutes: Placed;
+  progress: { budget: WeeklyBudget; placed: Placed };
   /** The total length of its blocks, for the form's "4 hr, 30 min placed". */
   placed: string;
 };
@@ -63,8 +62,7 @@ function drawRow(activity: Activity, placed: Placed, format: Format): ActivityRo
       "all-placed": formatLength(budget, "short", format),
       "over-budget": "over budget",
     }[state],
-    weeklyBudget: budget,
-    placedMinutes: placed,
+    progress: { budget, placed },
     placed: `${formatLength(placed, "short", format)} placed`,
   };
 }

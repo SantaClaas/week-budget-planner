@@ -75,8 +75,7 @@ export type BlockRow = {
 
 /** The plan's one row of settings. The ends of the day hours never conflict, so each is its own. */
 export type SettingsRow = {
-  readonly dayStart: Register<Hour>;
-  readonly dayEnd: Register<Hour>;
+  readonly dayHours: { readonly start: Register<Hour>; readonly end: Register<Hour> };
   /** When the example week was loaded, as an ISO 8601 time in UTC, or null (see `Plan`). */
   readonly exampleLoadedAt: Register<string | null>;
 };
@@ -129,8 +128,10 @@ export const mergeBlock = (first: BlockRow, second: BlockRow): BlockRow =>
 /** Two versions of the settings row, merged register by register. */
 export const mergeSettings = (first: SettingsRow, second: SettingsRow): SettingsRow =>
   keepUnchanged(first, {
-    dayStart: mergeRegisters(first.dayStart, second.dayStart),
-    dayEnd: mergeRegisters(first.dayEnd, second.dayEnd),
+    dayHours: keepUnchanged(first.dayHours, {
+      start: mergeRegisters(first.dayHours.start, second.dayHours.start),
+      end: mergeRegisters(first.dayHours.end, second.dayHours.end),
+    }),
     exampleLoadedAt: mergeRegisters(first.exampleLoadedAt, second.exampleLoadedAt),
   });
 
@@ -304,14 +305,17 @@ function parseExampleLoadedAt(value: unknown): string | null | undefined {
 
 /** A received settings row, parsed strictly. */
 export function parseSettings(value: unknown): Result<SettingsRow, Problem> {
-  const fields = readExact(value, ["dayStart", "dayEnd", "exampleLoadedAt"]);
+  const fields = readExact(value, ["dayHours", "exampleLoadedAt"]);
   if (fields === undefined) return "not-a-change";
 
-  const dayStart = parseRegister(fields["dayStart"], parseHour(parseDayStart), "invalid-value");
-  if (typeof dayStart === "string") return dayStart;
+  const dayHours = readExact(fields["dayHours"], ["start", "end"]);
+  if (dayHours === undefined) return "not-a-change";
 
-  const dayEnd = parseRegister(fields["dayEnd"], parseHour(parseDayEnd), "invalid-value");
-  if (typeof dayEnd === "string") return dayEnd;
+  const start = parseRegister(dayHours["start"], parseHour(parseDayStart), "invalid-value");
+  if (typeof start === "string") return start;
+
+  const end = parseRegister(dayHours["end"], parseHour(parseDayEnd), "invalid-value");
+  if (typeof end === "string") return end;
 
   const exampleLoadedAt = parseRegister(
     fields["exampleLoadedAt"],
@@ -320,7 +324,7 @@ export function parseSettings(value: unknown): Result<SettingsRow, Problem> {
   );
   if (typeof exampleLoadedAt === "string") return exampleLoadedAt;
 
-  return { dayStart, dayEnd, exampleLoadedAt };
+  return { dayHours: { start, end }, exampleLoadedAt };
 }
 
 function parseDeviceIdentity(value: unknown): DeviceIdentity | undefined {

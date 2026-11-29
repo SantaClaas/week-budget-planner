@@ -24,8 +24,7 @@ describe("activity rows", () => {
       state: "all-placed",
       figure: "All placed",
       caption: "3 hr",
-      weeklyBudget: 180,
-      placedMinutes: 180,
+      progress: { budget: 180, placed: 180 },
       placed: "3 hr placed",
     });
     expect(gymRow).toMatchObject({
@@ -38,8 +37,7 @@ describe("activity rows", () => {
       state: "over-budget",
       figure: "30 min",
       caption: "over budget",
-      weeklyBudget: 720,
-      placedMinutes: 750,
+      progress: { budget: 720, placed: 750 },
     });
   });
 

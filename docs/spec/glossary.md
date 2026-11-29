@@ -24,7 +24,7 @@ Use one name per thing, the same way in the UI copy, this spec and the code.
 | **Reorder** | Move an activity to another position in the Activities list, with its drag handle or the arrow keys on it. The order is the same everywhere the list shows. | sort, rearrange, rank, move up / move down | Code: `list.move` in `src/plan/activity/list.ts` |
 | **Add block** | Click or tap an empty slot when you are not placing, then choose the activity. | quick add, new block, slot menu | Phone: a bottom sheet. Desktop: a menu |
 | **First free slot** | The earliest gap that fits the default length, scanning Monday to Sunday. | next free slot, auto-place, auto-fill | |
-| **Day hours** | The hours you are usually awake and planning, by default 07:00 to 22:00. The week opens scrolled to them, and "First free slot" only looks inside them. The week always shows all 24 hours. | hours shown, visible hours, waking hours, working hours | Code: `dayStart`, `dayEnd` |
+| **Day hours** | The hours you are usually awake and planning, by default 07:00 to 22:00. The week opens scrolled to them, and "First free slot" only looks inside them. The week always shows all 24 hours. | hours shown, visible hours, waking hours, working hours | Code: `dayHours`, type `DayHours`, with `start` and `end` |
 | **Example week** | Sample activities and blocks shown on first run, until you keep them or start empty. | sample week, demo, sample data, example plan | |
 | **Export / Import** | Save the whole database as a `.db` file, or replace this browser's data with one. | backup / restore, download / upload, save file / load file | Settings › Your data |
 

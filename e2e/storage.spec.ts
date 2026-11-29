@@ -162,7 +162,7 @@ test.describe("a newer version of the app", () => {
     await expectStatus(page, "full");
     expect(await importFile(page, "newer.db", newerDatabase)).toBe("newer-version");
     expect(
-      await importFile(page, "newer.json", encodeText('{"version": 2}'), "application/json"),
+      await importFile(page, "newer.json", encodeText('{"version": 3}'), "application/json"),
     ).toBe("newer-version");
     await page.reload();
     await expectStatus(page, "full");

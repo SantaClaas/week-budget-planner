@@ -244,8 +244,14 @@ const bringBackBlock: Perform = (shown, { random, node }) => {
 
 const setDayHours: Perform = (shown, { random }) =>
   random.isChance(0.5)
-    ? { ...shown, dayStart: sanitizeDayStart(random.pickInteger(0, 12)) }
-    : { ...shown, dayEnd: sanitizeDayEnd(random.pickInteger(13, 24)) };
+    ? {
+        ...shown,
+        dayHours: { ...shown.dayHours, start: sanitizeDayStart(random.pickInteger(0, 12)) },
+      }
+    : {
+        ...shown,
+        dayHours: { ...shown.dayHours, end: sanitizeDayEnd(random.pickInteger(13, 24)) },
+      };
 
 /** Loads the example week again, or keeps it: only its time, which is what the merge sees. */
 const setExampleLoadedAt: Perform = (shown, { random }) => ({
