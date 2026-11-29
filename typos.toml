@@ -5,6 +5,10 @@
 extend-exclude = [
   # Integrity hashes are random letters, so sooner or later one spells a typo.
   "pnpm-lock.yaml",
+  # Generated from git history: commit hashes (e.g. d467ba3) and past commit subjects can trip typos.
+  "docs/METRICS.md",
+  "docs/metrics/history.jsonl",
+  "docs/metrics/*.svg",
 ]
 
 [default.extend-words]

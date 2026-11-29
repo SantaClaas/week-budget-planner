@@ -1,0 +1,35 @@
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+import { parseArguments } from "./build-metrics.ts";
+import { parseHistory } from "./metric/history.ts";
+
+describe("metrics script CLI and history", () => {
+  it("parses record, render and backfill flags", () => {
+    expect(parseArguments([])).toEqual({ type: "record", includeCoverage: true });
+    expect(parseArguments(["--no-coverage"])).toEqual({ type: "record", includeCoverage: false });
+    expect(parseArguments(["--render"])).toEqual({ type: "render" });
+    expect(parseArguments(["--backfill", "25", "--coverage-every", "5"])).toEqual({
+      type: "backfill",
+      count: 25,
+      coverageEvery: 5,
+    });
+  });
+
+  it("rejects unknown flags and non-positive counts", () => {
+    expect(() => parseArguments(["--unknown"])).toThrow("Unknown option: --unknown");
+    expect(() => parseArguments(["--backfill", "0"])).toThrow(
+      "--backfill expects a positive integer.",
+    );
+    expect(() => parseArguments(["--coverage-every", "abc"])).toThrow(
+      "--coverage-every expects a positive integer.",
+    );
+  });
+
+  it("keeps docs/metrics/history.jsonl valid JSONL", () => {
+    const historyUrl = new URL("../docs/metrics/history.jsonl", import.meta.url);
+    const entries = parseHistory(readFileSync(historyUrl, "utf8"));
+    expect(entries.length).toBeGreaterThan(0);
+  });
+});
