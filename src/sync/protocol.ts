@@ -11,7 +11,7 @@ import {
   type Change,
   type Rows,
 } from "../merge/index.ts";
-import type { Stamp } from "../merge/stamp.ts";
+import type { Stamp } from "../merge/stamp/index.ts";
 import type { GroupId } from "./group.ts";
 import {
   PROTOCOL_VERSION,

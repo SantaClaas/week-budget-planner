@@ -1,27 +1,24 @@
-import {
-  formatClock,
-  formatClockRange,
-  formatLength,
-  formatWeekday,
-  type Format,
-} from "./format.ts";
+import { formatLength, formatWeekday, type Format } from "./format/index.ts";
 import {
   DAY,
   MAX_LENGTH,
   SLOT,
   WEEK,
   clamp,
-  sanitizeDayIndex,
-  sanitizeDayMinute,
   sanitizeLength,
-  wrapDayIndex,
   wrapWeekMinute,
-  type DayIndex,
-  type DayMinute,
   type Length,
   type WeekMinute,
 } from "./time.ts";
 import type { Block } from "./block/index.ts";
+import { format as formatClock, formatRange as formatClockRange } from "./format/clock.ts";
+import {
+  sanitizeIndex as sanitizeDayIndex,
+  sanitizeMinute as sanitizeDayMinute,
+  wrapIndex as wrapDayIndex,
+  type DayIndex,
+  type DayMinute,
+} from "./day.ts";
 
 /**
  * Where a block shows on one day. An overnight block has two parts: the end of its own day and the

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { layoutLanes } from "./lane.ts";
-import { sanitizeDayIndex } from "./time.ts";
 import { findPartsOnDay, splitIntoParts } from "./week.ts";
 import { createBlockId, createBlock } from "./test-data.ts";
+import { sanitizeIndex as sanitizeDayIndex } from "./day.ts";
 
 describe("lanes", () => {
   it("puts overlapping parts side by side and shares the lane count", () => {

@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { createEmptyPlan, type Plan } from "../plan/index.ts";
 import * as activityList from "../plan/activity/list.ts";
 import { createActivity, createBlock } from "../plan/test-data.ts";
-import { sanitizeDayStart } from "../plan/time.ts";
 import { make } from "./change.ts";
 import { convertPlan, merge, readPlan, takeSnapshot, type Rows } from "./index.ts";
-import { LOWEST } from "./stamp.ts";
+import { LOWEST } from "./stamp/index.ts";
 import { createStamp, requireValue } from "./test-data.ts";
+import { sanitizeStart as sanitizeDayStart } from "../plan/day-hours.ts";
 
 const work = createActivity({ id: "work", name: "Work" });
 const gym = createActivity({ id: "gym", name: "Gym", hue: 152, shape: "arch" });

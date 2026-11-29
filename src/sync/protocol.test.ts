@@ -7,7 +7,6 @@ import type { DeviceRow } from "../merge/row.ts";
 import { createDevice, createStamp, requireValue } from "../merge/test-data.ts";
 import { createEmptyPlan, type Plan } from "../plan/index.ts";
 import { createActivity, createBlock } from "../plan/test-data.ts";
-import { sanitizeDayStart } from "../plan/time.ts";
 import { parseGroupId } from "./group.ts";
 import { PROTOCOL_VERSION, type Message } from "./message.ts";
 import {
@@ -24,6 +23,7 @@ import {
   type ProtocolEffect,
   type ProtocolState,
 } from "./protocol.ts";
+import { sanitizeStart as sanitizeDayStart } from "../plan/day-hours.ts";
 
 const groupId = requireValue(parseGroupId("0123456789abcdef0123456789abcdef"), "group id");
 const otherGroupId = requireValue(parseGroupId("fedcba9876543210fedcba9876543210"), "group id");

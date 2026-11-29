@@ -12,21 +12,21 @@ import {
   create as createStamp,
   parse as parseStamp,
   parseNodeId,
-  sanitizeTime,
   type NodeId,
-} from "../merge/stamp.ts";
+} from "../merge/stamp/index.ts";
 import { createExampleWeek } from "../plan/example.ts";
 import { NO_CHANGE } from "../sync/origin.ts";
-import { sanitizeActivityId } from "../plan/id.ts";
 import type { Plan } from "../plan/index.ts";
 import { createPredictableIds } from "../plan/test-data.ts";
-import { sanitizeDayStart } from "../plan/time.ts";
 import { createLocalQueryService, type TursoConnection } from "./connection.ts";
 import { createDatabase, type Database } from "./drizzle.ts";
 import { IMPORTED_TABLES, rebuild } from "./import.ts";
 import { MIGRATION_NAMES, runMigrations } from "./migration.ts";
 import { loadNode, loadPlan, loadRows, saveAction } from "./plan-repository.ts";
 import { activities as activitiesTable } from "./schema.ts";
+import { sanitize as sanitizeTime } from "../merge/stamp/time.ts";
+import { sanitizeStart as sanitizeDayStart } from "../plan/day-hours.ts";
+import { sanitize as sanitizeActivityId } from "../plan/activity/id.ts";
 
 const NOW = Temporal.Instant.from("2026-10-15T08:00:00Z");
 

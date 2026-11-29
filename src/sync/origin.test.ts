@@ -8,7 +8,6 @@ import type { DeviceRow } from "../merge/row.ts";
 import { createDevice, createStamp, requireValue } from "../merge/test-data.ts";
 import { createEmptyPlan, type Plan } from "../plan/index.ts";
 import { createActivity, createBlock } from "../plan/test-data.ts";
-import { sanitizeDayEnd, sanitizeDayStart } from "../plan/time.ts";
 import {
   NO_CHANGE,
   collectSince,
@@ -21,6 +20,10 @@ import {
   type ChangeNumber,
   type Origins,
 } from "./origin.ts";
+import {
+  sanitizeEnd as sanitizeDayEnd,
+  sanitizeStart as sanitizeDayStart,
+} from "../plan/day-hours.ts";
 
 function createChangeNumber(value: number): ChangeNumber {
   const number = parseChangeNumber(value);

@@ -1,7 +1,7 @@
-import type { ActivityId } from "../id.ts";
 import type { BudgetMinutes, DayCount } from "../time.ts";
 import type { Hue, Shape } from "./look.ts";
 import type { ActivityName } from "./name.ts";
+import { type ActivityId } from "./id.ts";
 
 export type Mode = "week" | "day";
 

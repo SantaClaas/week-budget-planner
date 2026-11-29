@@ -1,24 +1,13 @@
 import { sanitizeActivityName } from "./activity/name.ts";
-import {
-  sanitizeActivityId,
-  sanitizeBlockId,
-  type ActivityId,
-  type BlockId,
-  type IdGenerator,
-} from "./id.ts";
-import {
-  sanitizeBudgetMinutes,
-  sanitizeDayCount,
-  sanitizeDayEnd,
-  sanitizeDayIndex,
-  sanitizeDayMinute,
-  sanitizeDayStart,
-  sanitizeLength,
-} from "./time.ts";
+import { sanitizeBudgetMinutes, sanitizeDayCount, sanitizeLength } from "./time.ts";
 import { type Activity } from "./activity/index.ts";
 import { type Block } from "./block/index.ts";
 import { type Hue, type Shape } from "./activity/look.ts";
-import { type Plan } from "./index.ts";
+import { type Plan, type IdGenerator } from "./index.ts";
+import { sanitizeEnd as sanitizeDayEnd, sanitizeStart as sanitizeDayStart } from "./day-hours.ts";
+import { sanitizeIndex as sanitizeDayIndex, sanitizeMinute as sanitizeDayMinute } from "./day.ts";
+import { sanitize as sanitizeActivityId, type ActivityId } from "./activity/id.ts";
+import { sanitize as sanitizeBlockId, type BlockId } from "./block/id.ts";
 
 // Tests write plain numbers and strings. These turn them into checked values through the same
 // sanitizers the app uses, which also keeps the test data valid.

@@ -5,8 +5,8 @@
 // through the leader tab, and a function doesn't cross between tabs.
 import type { Activity } from "../plan/activity/index.ts";
 import type { Block } from "../plan/block/index.ts";
-import type { ActivityId } from "../plan/id.ts";
 import type { Plan } from "../plan/index.ts";
+import { type ActivityId } from "../plan/activity/id.ts";
 
 /**
  * Whether two versions of an activity differ in their budget, which changes as one: the limit of

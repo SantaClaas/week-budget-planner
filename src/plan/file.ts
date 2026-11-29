@@ -1,7 +1,6 @@
 import type { Result } from "../result.ts";
-import type { IdGenerator } from "./id.ts";
 import { sanitizePlan } from "./sanitize.ts";
-import { createEmptyPlan, type Plan } from "./index.ts";
+import { createEmptyPlan, type Plan, type IdGenerator } from "./index.ts";
 
 /** The newest version of the stored format this app reads and writes. */
 const LATEST_VERSION = 2;

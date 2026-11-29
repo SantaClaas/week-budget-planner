@@ -13,19 +13,12 @@ import {
 import type { Mode } from "../plan/activity/index.ts";
 import { isHue, isShape, type Hue, type Shape } from "../plan/activity/look.ts";
 import { sanitizeActivityName, type ActivityName } from "../plan/activity/name.ts";
-import { sanitizeActivityId, sanitizeBlockId, type ActivityId, type BlockId } from "../plan/id.ts";
 import {
   parseBudgetMinutes,
   parseDayCount,
-  parseDayEnd,
-  parseDayStart,
-  sanitizeDayIndex,
-  sanitizeDayMinute,
   sanitizeLength,
   type BudgetMinutes,
   type DayCount,
-  type DayIndex,
-  type DayMinute,
   type Hour,
   type Length,
 } from "../plan/time.ts";
@@ -33,6 +26,15 @@ import type { Result } from "../result.ts";
 import { parse as parseOrderKey, type OrderKey } from "./order.ts";
 import { readExact } from "./record.ts";
 import { merge as mergeRegisters, parse as parseRegister, type Register } from "./register.ts";
+import { parseEnd as parseDayEnd, parseStart as parseDayStart } from "../plan/day-hours.ts";
+import {
+  sanitizeIndex as sanitizeDayIndex,
+  sanitizeMinute as sanitizeDayMinute,
+  type DayIndex,
+  type DayMinute,
+} from "../plan/day.ts";
+import { sanitize as sanitizeActivityId, type ActivityId } from "../plan/activity/id.ts";
+import { sanitize as sanitizeBlockId, type BlockId } from "../plan/block/id.ts";
 
 /** An activity's budget: one register, since a per-day budget's limit depends on the mode. */
 export type Budget = {

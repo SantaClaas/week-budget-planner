@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { createActivity, createBlock, createDayHours } from "../plan/test-data.ts";
-import { sanitizeDayIndex, sanitizeDayMinute } from "../plan/time.ts";
 import { describeAdded, describeSlot, describeStart, listChoices } from "./index.ts";
+import {
+  sanitizeIndex as sanitizeDayIndex,
+  sanitizeMinute as sanitizeDayMinute,
+} from "../plan/day.ts";
 
 const format = { locale: "en-GB" };
 const lecture = createActivity({ id: "lecture", name: "Lecture", budgetMinutes: 180 });

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { sanitizeDayIndex } from "./time.ts";
 import {
   splitIntoParts,
   isBlockOverlapping,
@@ -16,6 +15,7 @@ import {
   resizeStart,
 } from "./week.ts";
 import { createBlock } from "./test-data.ts";
+import { sanitizeIndex as sanitizeDayIndex } from "./day.ts";
 
 describe("week", () => {
   it("splits an overnight block into two parts", () => {

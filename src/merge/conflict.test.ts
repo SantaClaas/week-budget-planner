@@ -7,9 +7,13 @@ import * as activityList from "../plan/activity/list.ts";
 import type { Activity } from "../plan/activity/index.ts";
 import { sanitizePlan } from "../plan/sanitize.ts";
 import { createActivity, createBlock, createPredictableIds } from "../plan/test-data.ts";
-import { sanitizeBudgetMinutes, sanitizeDayEnd, sanitizeDayStart } from "../plan/time.ts";
+import { sanitizeBudgetMinutes } from "../plan/time.ts";
 import { convertPlan, readPlan, takeSnapshot } from "./index.ts";
 import { act, createNode, receive, type Node } from "./test-data.ts";
+import {
+  sanitizeEnd as sanitizeDayEnd,
+  sanitizeStart as sanitizeDayStart,
+} from "../plan/day-hours.ts";
 
 const work = createActivity({ id: "work", name: "Work" });
 const gym = createActivity({ id: "gym", name: "Gym", hue: 152, shape: "arch" });

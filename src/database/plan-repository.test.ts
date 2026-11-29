@@ -6,18 +6,12 @@ import { migrate } from "drizzle-orm/tursodatabase/wasm-migrator";
 import { describe, expect, it } from "vitest";
 
 import { createExampleWeek } from "../plan/example.ts";
-import { sanitizeActivityId } from "../plan/id.ts";
-import {
-  sanitizeDayIndex,
-  sanitizeDayMinute,
-  sanitizeDayStart,
-  sanitizeLength,
-} from "../plan/time.ts";
+import { sanitizeLength } from "../plan/time.ts";
 import { createEmptyPlan, type Plan } from "../plan/index.ts";
 import { createLocalQueryService, type TursoConnection } from "./connection.ts";
 import { createDatabase, type Database } from "./drizzle.ts";
 import { MIGRATION_NAMES, runMigrations } from "./migration.ts";
-import { LOWEST, parse as parseStamp, parseNodeId, type NodeId } from "../merge/stamp.ts";
+import { LOWEST, parse as parseStamp, parseNodeId, type NodeId } from "../merge/stamp/index.ts";
 import { parseDeviceKey, parseDeviceName } from "../device/index.ts";
 import { convertPlan, takeSnapshot } from "../merge/index.ts";
 import type { DeviceRow } from "../merge/row.ts";
@@ -39,6 +33,12 @@ import {
 } from "./plan-repository.ts";
 import { activities as activitiesTable, blocks as blocksTable } from "./schema.ts";
 import { createPredictableIds } from "../plan/test-data.ts";
+import {
+  sanitizeIndex as sanitizeDayIndex,
+  sanitizeMinute as sanitizeDayMinute,
+} from "../plan/day.ts";
+import { sanitizeStart as sanitizeDayStart } from "../plan/day-hours.ts";
+import { sanitize as sanitizeActivityId } from "../plan/activity/id.ts";
 
 const NOW = Temporal.Instant.from("2026-10-15T08:00:00Z");
 

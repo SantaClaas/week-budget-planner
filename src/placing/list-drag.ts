@@ -6,7 +6,6 @@
 import type { Activity } from "../plan/activity/index.ts";
 import { fitToDayHours, pickDefaultLength } from "../plan/block/length.ts";
 import type { Plan } from "../plan/index.ts";
-import type { DayIndex, DayMinute } from "../plan/time.ts";
 import type { Planner } from "../planner/index.ts";
 import * as changing from "../progress/changing.ts";
 import {
@@ -16,6 +15,7 @@ import {
   scrollNearEdge,
 } from "../week/drag-controller.ts";
 import * as placing from "./index.ts";
+import { type DayIndex, type DayMinute } from "../plan/day.ts";
 
 /**
  * Follows a press on an activity in the list (mouse or pen): past the threshold, a chip follows the

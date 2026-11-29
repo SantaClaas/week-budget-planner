@@ -1,6 +1,5 @@
 import { createSignal } from "solid-js";
-
-import type { ActivityId } from "../plan/id.ts";
+import { type ActivityId } from "../plan/activity/id.ts";
 
 // The activity whose placed time a pointer drag is changing: a block of it resized, or a new one
 // dragged in from the Activities list. Its progress indicator and the week summary's turn wavy

@@ -14,10 +14,6 @@ export const WEEK = 7 * DAY;
  */
 export const MAX_LENGTH = DAY;
 
-/** The day of the week, 0 for Monday to 6 for Sunday. Temporal's `dayOfWeek` is 1 to 7 instead. */
-export type DayIndex = Brand<number, "DayIndex">;
-/** Minutes from midnight where a block starts: a multiple of the slot, 0 to 1425. */
-export type DayMinute = Brand<number, "DayMinute">;
 /** Minutes from Monday 00:00, 0 to 10079. A block's start on the week, for overlaps and slots. */
 export type WeekMinute = Brand<number, "WeekMinute">;
 /** A block's length in minutes: a multiple of the slot, 15 to 1440. */
@@ -61,26 +57,22 @@ export const snap = (minutes: number): number => Math.round(minutes / SLOT) * SL
 /** Rounds down to the slot that contains the minute, for pointer positions. */
 export const snapDown = (minutes: number): number => Math.floor(minutes / SLOT) * SLOT;
 
-const wrapAround = (value: number, modulus: number): number =>
+/** The value wrapped into 0 up to `modulus`, so `modulus` is 0 again and -1 is `modulus` - 1. */
+export const wrapAround = (value: number, modulus: number): number =>
   ((value % modulus) + modulus) % modulus;
 
 /** `fallback` when the value isn't a number at all, otherwise the value rounded and clamped. */
-function sanitizeInteger(value: number, low: number, high: number, fallback: number): number {
+export function sanitizeInteger(
+  value: number,
+  low: number,
+  high: number,
+  fallback: number,
+): number {
   return Number.isFinite(value) ? clamp(Math.round(value), low, high) : fallback;
 }
 
 // Sanitizers never fail: they turn any number into the nearest valid value, for data that was
 // loaded (storage, an import, another tab) or computed. Forms use the strict parsers below instead.
-
-export const sanitizeDayIndex = (value: number, fallback = 0): DayIndex =>
-  brand<DayIndex>(sanitizeInteger(value, 0, 6, fallback));
-
-/** Wraps any day number around the week, so 7 is Monday again and -1 is Sunday. */
-export const wrapDayIndex = (value: number): DayIndex =>
-  brand<DayIndex>(wrapAround(Math.round(value), 7));
-
-export const sanitizeDayMinute = (value: number, fallback = 540): DayMinute =>
-  brand<DayMinute>(clamp(snap(sanitizeInteger(value, 0, DAY, fallback)), 0, DAY - SLOT));
 
 /** Wraps any minute around the week. */
 export const wrapWeekMinute = (value: number): WeekMinute =>
@@ -119,14 +111,6 @@ export const sanitizeDayCount = (value: number, fallback = 5): DayCount =>
 export const sanitizeHour = (value: number, fallback = 0): Hour =>
   brand<Hour>(sanitizeInteger(value, 0, 24, fallback));
 
-/** The first of the day hours, 0 to 12. */
-export const sanitizeDayStart = (value: number, fallback = 7): Hour =>
-  brand<Hour>(sanitizeInteger(value, 0, 12, fallback));
-
-/** The end of the day hours, 13 to 24. */
-export const sanitizeDayEnd = (value: number, fallback = 22): Hour =>
-  brand<Hour>(sanitizeInteger(value, 13, 24, fallback));
-
 // Strict parsers, for what the user types or picks: they reject a value out of range instead of
 // clamping it, so the form can say what's wrong (see Activities in docs/spec/interactions.md).
 
@@ -148,17 +132,9 @@ export function parseBudgetMinutes(
   return brand<BudgetMinutes>(Math.max(SLOT, snap(minutes)));
 }
 
-const isWholeBetween = (value: number, low: number, high: number): boolean =>
+export const isWholeBetween = (value: number, low: number, high: number): boolean =>
   Number.isInteger(value) && value >= low && value <= high;
 
 /** A whole number of days from 1 to 7. */
 export const parseDayCount = (value: number): Result<DayCount, "out-of-range"> =>
   isWholeBetween(value, 1, 7) ? brand<DayCount>(value) : "out-of-range";
-
-/** A whole hour from 0 to 12. */
-export const parseDayStart = (value: number): Result<Hour, "out-of-range"> =>
-  isWholeBetween(value, 0, 12) ? brand<Hour>(value) : "out-of-range";
-
-/** A whole hour from 13 to 24. */
-export const parseDayEnd = (value: number): Result<Hour, "out-of-range"> =>
-  isWholeBetween(value, 13, 24) ? brand<Hour>(value) : "out-of-range";

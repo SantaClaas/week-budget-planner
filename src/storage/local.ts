@@ -1,8 +1,7 @@
 /* oxlint-disable require-await, typescript/require-await -- PlanStore's methods are async so that a
    throw (localStorage full or blocked, for example) arrives as a rejection, like the database's. */
 import * as planFile from "../plan/file.ts";
-import { randomIds } from "../plan/id.ts";
-import { createEmptyPlan, type Plan } from "../plan/index.ts";
+import { createEmptyPlan, type Plan, randomIds } from "../plan/index.ts";
 import * as jsonFile from "./json-file.ts";
 import type { Result } from "../result.ts";
 import type { PlanStore } from "./plan-store.ts";

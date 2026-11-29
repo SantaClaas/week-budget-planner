@@ -19,10 +19,14 @@ import type { Block } from "../plan/block/index.ts";
 import { createEmptyPlan, type Plan } from "../plan/index.ts";
 import { sanitizePlan } from "../plan/sanitize.ts";
 import { createActivity, createBlock, createPredictableIds } from "../plan/test-data.ts";
-import { DAY, SLOT, WEEK, sanitizeDayEnd, sanitizeDayStart } from "../plan/time.ts";
+import { DAY, SLOT, WEEK } from "../plan/time.ts";
 import { convertPlan, merge, readPlan, takeSnapshot, type Change, type Rows } from "./index.ts";
-import { compare as compareStamps, parse as parseStamp, type Stamp } from "./stamp.ts";
+import { compare as compareStamps, parse as parseStamp, type Stamp } from "./stamp/index.ts";
 import { act, createNode, receive, send, type Node } from "./test-data.ts";
+import {
+  sanitizeEnd as sanitizeDayEnd,
+  sanitizeStart as sanitizeDayStart,
+} from "../plan/day-hours.ts";
 
 /** How many runs, each with its own seed, and how many of them one test makes. */
 const RUNS = 400;

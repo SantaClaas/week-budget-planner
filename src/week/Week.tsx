@@ -6,11 +6,10 @@ import { Icon } from "../icons/Icon.tsx";
 import { findColor } from "../plan/activity/look.ts";
 import type { Block } from "../plan/block/index.ts";
 import * as list from "../plan/block/list.ts";
-import type { BlockId } from "../plan/id.ts";
 import type { Plan } from "../plan/index.ts";
 import type { Activity } from "../plan/activity/index.ts";
-import { formatClock, formatClockRange, formatWeekday } from "../plan/format.ts";
-import { DAY, SLOT, type DayIndex } from "../plan/time.ts";
+import { formatWeekday } from "../plan/format/index.ts";
+import { DAY, SLOT } from "../plan/time.ts";
 import { changeLength, moveBy, moveDays } from "../plan/week.ts";
 import type { Planner } from "../planner/index.ts";
 import { findEmptySlot, moveEmptySlot, type Slot, type SlotMove } from "../plan/slot.ts";
@@ -27,6 +26,9 @@ import {
 } from "./layout.ts";
 import * as selection from "./selection.ts";
 import { animate } from "./transition.ts";
+import { format as formatClock, formatRange as formatClockRange } from "../plan/format/clock.ts";
+import { type DayIndex } from "../plan/day.ts";
+import { type BlockId } from "../plan/block/id.ts";
 
 /** Text pieces, each one with a `datetime` value in a `<time>` element. */
 function Times(properties: { pieces: TimeText[] }): JSX.Element {

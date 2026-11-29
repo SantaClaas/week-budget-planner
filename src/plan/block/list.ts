@@ -1,11 +1,11 @@
 // The plan's blocks: changing and removing one. Each function gives back a new plan and leaves the
 // one it was given as it was (see "A pure core" in docs/guidelines/principles.md).
 import type { Activity } from "../activity/index.ts";
-import type { BlockId } from "../id.ts";
 import type { Plan } from "../index.ts";
-import type { DayIndex, DayMinute } from "../time.ts";
 import type { Block } from "./index.ts";
 import { fitToDayHours, pickDefaultLength } from "./length.ts";
+import { type DayIndex, type DayMinute } from "../day.ts";
+import { type BlockId } from "./id.ts";
 
 /**
  * The plan with `block` in place of the block with its id. The same plan when there's no such

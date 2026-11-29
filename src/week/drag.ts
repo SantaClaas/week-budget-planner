@@ -4,8 +4,9 @@
  * The drag controller measures the page and applies the result; this only computes it.
  */
 import type { Block } from "../plan/block/index.ts";
-import { DAY, SLOT, clamp, snap, type DayIndex } from "../plan/time.ts";
+import { DAY, SLOT, clamp, snap } from "../plan/time.ts";
 import { moveTo, resizeEnd, resizeStart, type BlockPart } from "../plan/week.ts";
+import { type DayIndex } from "../plan/day.ts";
 
 /** What the pointer took hold of: the block's body to move it, or one of its edges to resize it. */
 export type Grip = "body" | "top" | "bottom";

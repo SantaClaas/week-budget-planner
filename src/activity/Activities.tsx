@@ -5,11 +5,10 @@ import { announce } from "../announcement/index.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { KeepPlanCard, NoStorageCard } from "../keeping/KeepingCards.tsx";
 import { formatHours } from "../plan/activity/form.ts";
-import { formatCount } from "../plan/format.ts";
+import { formatCount } from "../plan/format/index.ts";
 import * as list from "../plan/activity/list.ts";
 import { findColor, pickDefaultLook } from "../plan/activity/look.ts";
 import { createExampleWeek, keepExampleWeek, startEmpty } from "../plan/example.ts";
-import { randomIds, type ActivityId } from "../plan/id.ts";
 import type { Plan } from "../plan/index.ts";
 import type { Planner } from "../planner/index.ts";
 import * as changing from "../progress/changing.ts";
@@ -24,6 +23,8 @@ import { ActivityForm } from "./ActivityForm.tsx";
 import * as edit from "./edit.ts";
 import { createHandleId, moveByKey, startReorder } from "./reorder.ts";
 import { describeOverview, listRows, type ActivityRow } from "./row.ts";
+import { randomIds } from "../plan/index.ts";
+import { type ActivityId } from "../plan/activity/id.ts";
 
 /** Where the list is: the pane beside the week, or the Activities page. */
 type Place = "pane" | "page";

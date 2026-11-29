@@ -1,7 +1,6 @@
 import { createSignal } from "solid-js";
 
 import { createExampleWeek } from "../plan/example.ts";
-import { randomIds } from "../plan/id.ts";
 import type { Plan } from "../plan/index.ts";
 import type { Result } from "../result.ts";
 import type { Snackbar } from "../snackbar/index.ts";
@@ -9,6 +8,7 @@ import { open as openStorage } from "../storage/index.ts";
 import type { PlanStore } from "../storage/plan-store.ts";
 import * as saveStatus from "./save-status.ts";
 import * as undo from "./undo.ts";
+import { randomIds } from "../plan/index.ts";
 
 /**
  * The plan on screen, its undo steps, its saving and the changes other tabs save: the edge

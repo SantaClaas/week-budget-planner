@@ -16,8 +16,9 @@ import {
   type DeviceRow,
   type SettingsRow,
 } from "../merge/row.ts";
-import type { ActivityId, BlockId } from "../plan/id.ts";
 import type { Result } from "../result.ts";
+import { type ActivityId } from "../plan/activity/id.ts";
+import { type BlockId } from "../plan/block/id.ts";
 
 /**
  * A value of a device's counter: a whole number from 0, where 0 is before its first change. It

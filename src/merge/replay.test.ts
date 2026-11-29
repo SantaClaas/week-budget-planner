@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import * as activityList from "../plan/activity/list.ts";
 import { createEmptyPlan, type Plan } from "../plan/index.ts";
 import { createActivity, createActivityId, createBlock } from "../plan/test-data.ts";
-import { sanitizeDayEnd, sanitizeDayStart } from "../plan/time.ts";
 import { replay } from "./replay.ts";
+import {
+  sanitizeEnd as sanitizeDayEnd,
+  sanitizeStart as sanitizeDayStart,
+} from "../plan/day-hours.ts";
 
 const work = createActivity({ id: "work", name: "Work" });
 const gym = createActivity({ id: "gym", name: "Gym", hue: 152, shape: "arch" });

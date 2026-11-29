@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { createActivity, createBlock, createDayHours } from "../plan/test-data.ts";
-import { sanitizeDayIndex } from "../plan/time.ts";
 import { announceChange, findOpeningHour, layoutWeek, listHours } from "./layout.ts";
+import { sanitizeIndex as sanitizeDayIndex } from "../plan/day.ts";
 
 const BRITISH = { locale: "en-GB" };
 const work = createActivity({ id: "work", name: "Work" });

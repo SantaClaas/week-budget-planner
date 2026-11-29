@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { createEmptyPlan, type Plan } from "../index.ts";
 import { createActivity, createBlock, createBlockId, createDayHours } from "../test-data.ts";
-import { sanitizeDayIndex, sanitizeDayMinute } from "../time.ts";
 import { changeLength, moveTo } from "../week.ts";
 import * as list from "./list.ts";
+import { sanitizeIndex as sanitizeDayIndex, sanitizeMinute as sanitizeDayMinute } from "../day.ts";
 
 /** A slot, from plain numbers. */
 const createSlot = (day: number, start: number) => ({

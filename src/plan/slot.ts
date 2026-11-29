@@ -1,18 +1,14 @@
-import {
-  DAY,
-  SLOT,
-  WEEK,
-  sanitizeDayIndex,
-  sanitizeDayMinute,
-  type DayIndex,
-  type DayMinute,
-  type Length,
-  sanitizeLength,
-} from "./time.ts";
+import { DAY, SLOT, WEEK, type Length, sanitizeLength } from "./time.ts";
 import type { Activity } from "./activity/index.ts";
 import type { Block } from "./block/index.ts";
 import type { Plan } from "./index.ts";
 import { calculateWeekStart, convertFromWeekMinutes, isRangeOverlapping } from "./week.ts";
+import {
+  sanitizeIndex as sanitizeDayIndex,
+  sanitizeMinute as sanitizeDayMinute,
+  type DayIndex,
+  type DayMinute,
+} from "./day.ts";
 
 /** A slot on the week: its day, and the minute it starts. */
 export type Slot = { day: DayIndex; start: DayMinute };

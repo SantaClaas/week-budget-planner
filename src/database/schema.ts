@@ -18,9 +18,8 @@ import {
   type Relay,
 } from "../device/index.ts";
 import type { OrderKey } from "../merge/order.ts";
-import type { NodeId, Stamp } from "../merge/stamp.ts";
+import type { NodeId, Stamp } from "../merge/stamp/index.ts";
 import { MAX_NAME_CHARACTERS, type ActivityName } from "../plan/activity/name.ts";
-import type { ActivityId, BlockId } from "../plan/id.ts";
 import {
   DAY,
   MAX_LENGTH,
@@ -28,13 +27,14 @@ import {
   WEEK,
   type BudgetMinutes,
   type DayCount,
-  type DayIndex,
-  type DayMinute,
   type Hour,
   type Length,
 } from "../plan/time.ts";
 import { PALETTE, SHAPES, type Hue, type Shape } from "../plan/activity/look.ts";
 import type { ChangeNumber } from "../sync/origin.ts";
+import { type DayIndex, type DayMinute } from "../plan/day.ts";
+import { type ActivityId } from "../plan/activity/id.ts";
+import { type BlockId } from "../plan/block/id.ts";
 
 // The columns hold the plan's branded values, and CHECK constraints enforce the same rules as their
 // sanitizers (see docs/spec/data-model.md), so nothing that skipped the types can be stored.
@@ -57,7 +57,7 @@ const isAlphanumeric = (column: AnySQLiteColumn): SQL => sql`${column} NOT GLOB 
 
 /**
  * A stamp's text form: 13 digits, a hyphen, 6 digits, a hyphen and a node id of 1 to 40 letters and
- * digits, or the lowest stamp, whose node id is empty (see merge/stamp.ts).
+ * digits, or the lowest stamp, whose node id is empty (see merge/stamp/index.ts).
  */
 const STAMP_PATTERN = sql.raw(`'${"[0-9]".repeat(13)}-${"[0-9]".repeat(6)}-?*'`);
 const isStamp = (column: AnySQLiteColumn): SQL =>

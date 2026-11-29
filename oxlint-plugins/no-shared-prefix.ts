@@ -9,7 +9,7 @@ import { defineRule } from "@oxlint/plugins";
  * Some words start many names without making them one thing, so they pass:
  *
  * - **Methods and properties whose type is a function**, since a function starts with a verb, and
- *   `createActivityId` beside `createBlockId` says what each does, not that they're one thing.
+ *   the verb groups nothing. The noun after it does, which no-shared-noun checks.
  * - **Booleans and handlers**, which start with the auxiliary verbs `is`, `has` and `can`, or with
  *   the preposition `on`: only a noun groups.
  *

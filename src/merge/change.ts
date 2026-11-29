@@ -3,7 +3,6 @@
 // docs/spec/merge.md).
 import type { Activity } from "../plan/activity/index.ts";
 import type { Block } from "../plan/block/index.ts";
-import type { ActivityId } from "../plan/id.ts";
 import type { Plan } from "../plan/index.ts";
 import { FORMAT_VERSION, merge, readPlan, type Change, type Rows } from "./index.ts";
 import { assign, type OrderKey } from "./order.ts";
@@ -17,7 +16,8 @@ import type {
   Budget,
   SettingsRow,
 } from "./row.ts";
-import type { Stamp } from "./stamp.ts";
+import type { Stamp } from "./stamp/index.ts";
+import { type ActivityId } from "../plan/activity/id.ts";
 
 /** An activity row's values, without their stamps. */
 type ActivityValues = {

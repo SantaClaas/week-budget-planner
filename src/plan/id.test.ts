@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { randomIds, sanitizeActivityId, sanitizeBlockId } from "./id.ts";
+import { sanitize as sanitizeActivityId } from "./activity/id.ts";
+import { sanitize as sanitizeBlockId } from "./block/id.ts";
+import { randomIds } from "./index.ts";
 
 describe("id", () => {
   it("creates 12-character ids without lookalike characters", () => {

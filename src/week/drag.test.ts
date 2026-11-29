@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { createBlock } from "../plan/test-data.ts";
-import { sanitizeDayIndex } from "../plan/time.ts";
 import { splitIntoParts } from "../plan/week.ts";
 import { drag, measureGrab, readMinute } from "./drag.ts";
+import { sanitizeIndex as sanitizeDayIndex } from "../plan/day.ts";
 
 const createPoint = (day: number, minute: number) => ({ day: sanitizeDayIndex(day), minute });
 const lecture = createBlock({ day: 0, start: 600, length: 90 });

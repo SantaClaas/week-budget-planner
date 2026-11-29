@@ -3,13 +3,17 @@ import { For } from "solid-js";
 
 import { Icon } from "../icons/Icon.tsx";
 import * as list from "../plan/block/list.ts";
-import { formatClock, formatClockRange, formatCount } from "../plan/format.ts";
+import { formatCount } from "../plan/format/index.ts";
 import type { Plan } from "../plan/index.ts";
-import { sanitizeDayEnd, sanitizeDayStart } from "../plan/time.ts";
 import type { Planner } from "../planner/index.ts";
 import * as snackbar from "../snackbar/index.ts";
 import * as selection from "./selection.ts";
 import { animate } from "./transition.ts";
+import { format as formatClock, formatRange as formatClockRange } from "../plan/format/clock.ts";
+import {
+  sanitizeEnd as sanitizeDayEnd,
+  sanitizeStart as sanitizeDayStart,
+} from "../plan/day-hours.ts";
 
 /** The day hours' menu, which its button opens. */
 const DAY_HOURS_ID = "day-hours";

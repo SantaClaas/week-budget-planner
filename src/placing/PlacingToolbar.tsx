@@ -6,13 +6,14 @@ import type { Activity } from "../plan/activity/index.ts";
 import { findColor } from "../plan/activity/look.ts";
 import { pickDefaultLength } from "../plan/block/length.ts";
 import { calculateWeeklyBudget, sumPlacedByActivity } from "../plan/budget.ts";
-import { formatClock, formatLength } from "../plan/format.ts";
+import { formatLength } from "../plan/format/index.ts";
 import type { Plan } from "../plan/index.ts";
 import { findFirstFreeSlot } from "../plan/slot.ts";
 import type { Planner } from "../planner/index.ts";
 import * as snackbar from "../snackbar/index.ts";
 import * as placing from "./index.ts";
 import { animate } from "../week/transition.ts";
+import { format as formatClock } from "../plan/format/clock.ts";
 
 /** The toolbar's id, so focus can go to it when placing starts from the Activities page. */
 export const PLACING_TOOLBAR_ID = "placing-toolbar";

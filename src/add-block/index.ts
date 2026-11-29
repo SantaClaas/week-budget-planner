@@ -7,16 +7,11 @@ import type { Activity } from "../plan/activity/index.ts";
 import type { Block } from "../plan/block/index.ts";
 import { fitToDayHours, pickDefaultLength } from "../plan/block/length.ts";
 import { calculateWeeklyBudget, readPlaced, sumPlacedByActivity } from "../plan/budget.ts";
-import {
-  formatClock,
-  formatClockRange,
-  formatLength,
-  formatWeekday,
-  type Format,
-} from "../plan/format.ts";
+import { formatLength, formatWeekday, type Format } from "../plan/format/index.ts";
 import type { Plan } from "../plan/index.ts";
 import type { Slot } from "../plan/slot.ts";
 import type { Length } from "../plan/time.ts";
+import { format as formatClock, formatRange as formatClockRange } from "../plan/format/clock.ts";
 
 /** One activity in the chooser. */
 export type Choice = {

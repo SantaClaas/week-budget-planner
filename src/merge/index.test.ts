@@ -4,7 +4,6 @@ import exampleWeek from "../../examples/example-week.json";
 import type { Activity } from "../plan/activity/index.ts";
 import { createEmptyPlan, type Plan } from "../plan/index.ts";
 import { sanitizePlan } from "../plan/sanitize.ts";
-import { sanitizeDayEnd } from "../plan/time.ts";
 import { createActivity, createBlock, createPredictableIds } from "../plan/test-data.ts";
 import { make } from "./change.ts";
 import {
@@ -19,9 +18,10 @@ import {
 import { formatCanonical, isSame, merge as mergeRegisters } from "./register.ts";
 import { mergeActivity, mergeDevice, type DeviceRow } from "./row.ts";
 import { parseDeviceName } from "../device/index.ts";
-import { LOWEST } from "./stamp.ts";
+import { LOWEST } from "./stamp/index.ts";
 import { parse } from "./check.ts";
 import { createDevice, createStamp, requireValue } from "./test-data.ts";
+import { sanitizeEnd as sanitizeDayEnd } from "../plan/day-hours.ts";
 
 const work = createActivity({ id: "work", name: "Work" });
 const gym = createActivity({ id: "gym", name: "Gym", hue: 152, shape: "arch" });

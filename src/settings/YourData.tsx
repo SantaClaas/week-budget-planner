@@ -4,7 +4,7 @@ import { createEffect, createSignal, flush, onSettled, Show } from "solid-js";
 import { Icon } from "../icons/Icon.tsx";
 import * as keeping from "../keeping/index.ts";
 import type { IconName } from "../icons/name.ts";
-import { formatCount } from "../plan/format.ts";
+import { formatCount } from "../plan/format/index.ts";
 import type { Plan } from "../plan/index.ts";
 import type { Planner } from "../planner/index.ts";
 import * as snackbar from "../snackbar/index.ts";

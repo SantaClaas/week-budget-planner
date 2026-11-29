@@ -15,6 +15,7 @@ class MemoryStorage implements Storage {
   clear() {
     this.#items.clear();
   }
+  // oxlint-disable-next-line week-budget-planner/no-shared-noun -- getItem, setItem and removeItem are the Storage interface's own methods, which this class stands in for.
   getItem(key: string) {
     return this.#items.get(key) ?? null;
   }

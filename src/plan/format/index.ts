@@ -1,20 +1,8 @@
 /**
- * Lengths, clock times and weekdays as the user reads them, written by `Intl` in the user's
- * language and conventions (see docs/spec/dates-and-language.md).
+ * Lengths, counts and weekdays as the user reads them, written by `Intl` in the user's language and
+ * conventions (see docs/spec/dates-and-language.md). Clock times are in format/clock.ts, and the
+ * values for HTML's `datetime` attribute in format/datetime.ts.
  */
-
-import type { Brand } from "../brand.ts";
-
-/**
- * A value for HTML's `datetime` attribute, as `formatClockDatetime` and `formatLengthDatetime`
- * write it: "10:30" or "PT1H30M". Its own type, so the text people read can't end up where machines
- * read the value.
- */
-export type Datetime = Brand<string, "Datetime">;
-
-/** Only the two formatters below write a `Datetime`, each from Temporal's own `toString()`. */
-// oxlint-disable-next-line typescript/consistent-type-assertions -- the one place a written value becomes a Datetime (see Branded types in docs/guidelines/typescript.md).
-const brandDatetime = (value: string): Datetime => value as Datetime;
 
 /** How things are written. Empty means the browser's language and its conventions. */
 export type Format = {
@@ -40,7 +28,11 @@ function reuseDurationFormat(locale: string | undefined, options: Intl.DurationF
   return format;
 }
 
-function reuseDateTimeFormat(locale: string | undefined, options: Intl.DateTimeFormatOptions) {
+/** The `Intl.DateTimeFormat` for these options, made once (see above). */
+export function reuseDateTimeFormat(
+  locale: string | undefined,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
   const key = JSON.stringify([locale, options]);
   let format = dateTimeFormats.get(key);
   if (!format) dateTimeFormats.set(key, (format = new Intl.DateTimeFormat(locale, options)));
@@ -48,21 +40,11 @@ function reuseDateTimeFormat(locale: string | undefined, options: Intl.DateTimeF
   return format;
 }
 
-const convertToPlainTime = (minutes: number) => {
+/** A minute of the day as a time of day. Minutes past midnight wrap. */
+export const convertToPlainTime = (minutes: number): Temporal.PlainTime => {
   const inDay = ((minutes % 1440) + 1440) % 1440;
   return Temporal.PlainTime.from({ hour: Math.floor(inDay / 60), minute: inDay % 60 });
 };
-
-// The language's own short time, unless a clock is chosen. `timeStyle` keeps the language's hour
-// digits even with another clock ("06:00 pm" in en-GB), so a chosen clock spells them out: no
-// leading zero on a 12-hour clock, always two digits on a 24-hour one.
-const reuseClockFormat = ({ locale, hourCycle }: Format) =>
-  reuseDateTimeFormat(
-    locale,
-    hourCycle
-      ? { hour: hourCycle === "h12" ? "numeric" : "2-digit", minute: "2-digit", hourCycle }
-      : { timeStyle: "short" },
-  );
 
 /**
  * A length, ignoring its sign: "1 hr, 30 min" (short, for text), "1h 30m" (narrow, for blocks and
@@ -86,61 +68,6 @@ export function formatLength(
     minutes: total % 60,
   });
 }
-
-/** A minute of the day as a clock time: "07:30" or "7:30 AM". Minutes past midnight wrap. */
-export function formatClock(minutes: number, format: Format = {}): string {
-  return reuseClockFormat(format).format(convertToPlainTime(minutes));
-}
-
-/** Two clock times as a range: "10:00–11:30" or "10:00 – 11:30 AM". */
-export function formatClockRange(start: number, end: number, format: Format = {}): string {
-  return reuseClockFormat(format).formatRange(convertToPlainTime(start), convertToPlainTime(end));
-}
-
-/** Where a piece of a formatted range comes from: its start, its end, or between them. */
-export type RangePiece = { text: string; source: "startRange" | "endRange" | "shared" };
-
-/**
- * Two clock times as a range, in pieces, so the start and the end can each go in a `<time>`
- * element: "10:00", "–", "11:30", or "10:00", " – ", "11:30", " AM".
- */
-export function formatClockRangeToParts(
-  start: number,
-  end: number,
-  format: Format = {},
-): RangePiece[] {
-  const pieces: RangePiece[] = [];
-  for (const part of reuseClockFormat(format).formatRangeToParts(
-    convertToPlainTime(start),
-    convertToPlainTime(end),
-  )) {
-    const last = pieces.at(-1);
-    // Intl splits each piece into hours, separators and minutes; only where they come from matters.
-    if (last?.source === part.source) {
-      last.text += part.value;
-      continue;
-    }
-
-    pieces.push({ text: part.value, source: part.source });
-  }
-
-  return pieces;
-}
-
-/** A minute of the day as HTML's `datetime` value for a time: "10:30". Minutes past midnight wrap. */
-export const formatClockDatetime = (minutes: number): Datetime =>
-  brandDatetime(convertToPlainTime(minutes).toString({ smallestUnit: "minute" }));
-
-/**
- * A length as HTML's `datetime` value for a duration, in hours and minutes: "PT1H30M", and a day
- * stays "PT24H", since HTML durations have no days.
- */
-export const formatLengthDatetime = (minutes: number): Datetime =>
-  brandDatetime(
-    Temporal.Duration.from({ minutes: Math.round(Math.abs(minutes)) })
-      .round({ largestUnit: "hour" })
-      .toString(),
-  );
 
 const numberFormats = new Map<string, Intl.NumberFormat>();
 

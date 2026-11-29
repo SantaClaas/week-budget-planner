@@ -8,9 +8,9 @@ import { flush } from "solid-js";
 
 import { announce } from "../announcement/index.ts";
 import * as list from "../plan/activity/list.ts";
-import type { ActivityId } from "../plan/id.ts";
 import type { Plan } from "../plan/index.ts";
 import type { Planner } from "../planner/index.ts";
+import { type ActivityId } from "../plan/activity/id.ts";
 
 /** How near the scroll area's top or bottom edge the pointer scrolls it, and by how much a frame. */
 const SCROLL_EDGE_PIXELS = 32;

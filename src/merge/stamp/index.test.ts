@@ -5,15 +5,17 @@ import {
   LOWEST,
   compare,
   incrementCounter,
-  incrementTime,
   parse,
   parseCounter,
   parseNodeId,
-  parseTime,
   read,
-  sanitizeTime,
-} from "./stamp.ts";
-import { createStamp } from "./test-data.ts";
+} from "./index.ts";
+import {
+  increment as incrementTime,
+  parse as parseTime,
+  sanitize as sanitizeTime,
+} from "./time.ts";
+import { createStamp } from "../test-data.ts";
 
 /** The time a stamp holds for a wall clock reading `milliseconds` after 1970. */
 const createTime = (milliseconds: number) =>

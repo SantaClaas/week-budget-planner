@@ -1,7 +1,6 @@
 // Merging changes: the rows a node keeps its plan in, merging a change or a snapshot into them,
 // and reading the plan from them (see docs/spec/merge.md). Pure: time and ids are passed in.
 import type { DeviceKey } from "../device/index.ts";
-import type { ActivityId, BlockId } from "../plan/id.ts";
 import type { Plan } from "../plan/index.ts";
 import { compare as compareOrder, spread } from "./order.ts";
 import {
@@ -14,7 +13,9 @@ import {
   type DeviceRow,
   type SettingsRow,
 } from "./row.ts";
-import { LOWEST, compare as compareStamps, type Stamp } from "./stamp.ts";
+import { LOWEST, compare as compareStamps, type Stamp } from "./stamp/index.ts";
+import { type ActivityId } from "../plan/activity/id.ts";
+import { type BlockId } from "../plan/block/id.ts";
 
 /**
  * The rows a node holds: every activity and block it has seen, deleted ones too, the settings, and

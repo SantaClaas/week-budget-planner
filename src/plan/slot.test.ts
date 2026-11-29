@@ -7,9 +7,10 @@ import {
   isFree,
   moveEmptySlot,
 } from "./slot.ts";
-import { sanitizeDayIndex, sanitizeDayMinute, sanitizeLength } from "./time.ts";
+import { sanitizeLength } from "./time.ts";
 import { type Block } from "./block/index.ts";
 import { createActivity, createBlock, createDayHours } from "./test-data.ts";
+import { sanitizeIndex as sanitizeDayIndex, sanitizeMinute as sanitizeDayMinute } from "./day.ts";
 
 describe("slots", () => {
   const empty: Block[] = [];
