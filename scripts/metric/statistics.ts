@@ -35,10 +35,28 @@ export type Distribution = {
   mean: number;
 };
 
+/** Uncompressed and gzip-compressed byte counts for a bundle bucket. */
+export type ByteSize = {
+  raw: number;
+  gzip: number;
+};
+
+/** Production bundle sizes broken down by asset category and startup tier. */
+export type BundleMetrics = {
+  initial: ByteSize;
+  app: ByteSize;
+  javascript: ByteSize;
+  css: ByteSize;
+  fonts: ByteSize;
+  wasm: ByteSize;
+  total: ByteSize;
+};
+
 /** Summary statistics for one segment or combined rollup at one commit. */
 export type Summary = {
   files: number;
   lines: number;
+  comments: number;
   functions: number;
   length: Distribution;
   cyclomatic: Distribution;
@@ -53,6 +71,7 @@ export type Snapshot = {
   subject: string;
   segments: Record<Segment, Summary>;
   combined: Record<Rollup, Summary>;
+  bundle?: BundleMetrics;
 };
 
 const EMPTY_DISTRIBUTION: Distribution = { median: 0, p90: 0, max: 0, mean: 0 };
@@ -118,16 +137,18 @@ export function calculateCoveragePercent(ratio: CoverageRatio | undefined): numb
   return roundOneDecimal((ratio.covered / ratio.total) * 100);
 }
 
-/** Builds a summary from raw function measurements, file/line counts and optional coverage counts. */
+/** Builds a summary from raw function measurements, file/line/comment counts and optional coverage. */
 function summarizeMeasurements(
   files: number,
   lines: number,
+  comments: number,
   measurements: readonly FunctionMeasurement[],
   coverage?: CoverageTotals,
 ): Summary {
   const summary: Summary = {
     files,
     lines,
+    comments,
     functions: measurements.length,
     length: summarizeDistribution(measurements.map((item) => item.lines)),
     cyclomatic: summarizeDistribution(measurements.map((item) => item.cyclomatic)),
@@ -145,8 +166,10 @@ export type CommitInput = {
   subject: string;
   fileCounts: Readonly<Record<Segment, number>>;
   lineCounts: Readonly<Record<Segment, number>>;
+  commentLineCounts: Readonly<Record<Segment, number>>;
   measurements: readonly FunctionMeasurement[];
   coverageBySegment: Readonly<Partial<Record<Segment, CoverageTotals>>>;
+  bundle?: BundleMetrics | undefined;
 };
 
 /** Produces a full commit snapshot with every segment and exact combined rollup. */
@@ -162,6 +185,7 @@ export function createSnapshot(input: CommitInput): Snapshot {
     summarizeMeasurements(
       input.fileCounts[segment],
       input.lineCounts[segment],
+      input.commentLineCounts[segment],
       bySegment.get(segment) ?? [],
       input.coverageBySegment[segment],
     );
@@ -170,9 +194,10 @@ export function createSnapshot(input: CommitInput): Snapshot {
     const members = ROLLUP_MEMBERS[rollup];
     const files = members.reduce((sum, segment) => sum + input.fileCounts[segment], 0);
     const lines = members.reduce((sum, segment) => sum + input.lineCounts[segment], 0);
+    const comments = members.reduce((sum, segment) => sum + input.commentLineCounts[segment], 0);
     const measurements = members.flatMap((segment) => bySegment.get(segment) ?? []);
     const coverage = combineCoverage(members.map((segment) => input.coverageBySegment[segment]));
-    return summarizeMeasurements(files, lines, measurements, coverage);
+    return summarizeMeasurements(files, lines, comments, measurements, coverage);
   };
 
   const segments: Record<Segment, Summary> = {
@@ -190,11 +215,14 @@ export function createSnapshot(input: CommitInput): Snapshot {
     rust: summarizeRollup("rust"),
   };
 
-  return {
+  const snapshot: Snapshot = {
     commit: input.commit,
     date: input.date,
     subject: input.subject,
     segments,
     combined,
   };
+  if (input.bundle !== undefined) snapshot.bundle = input.bundle;
+
+  return snapshot;
 }

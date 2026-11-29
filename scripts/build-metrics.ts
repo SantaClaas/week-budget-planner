@@ -1,15 +1,17 @@
-// Collects codebase metrics (lines of code, function length, complexity and coverage) across
-// TypeScript and Rust, appends them to docs/metrics/history.jsonl, and renders docs/METRICS.md and
-// docs/metrics/*.svg.
+// Collects codebase metrics (lines of code, comment lines, bundle size, function length,
+// complexity and coverage) across TypeScript and Rust, appends them to docs/metrics/history.jsonl,
+// and renders docs/METRICS.md and docs/metrics/*.svg.
 //
 // Usage:
-//   node scripts/build-metrics.ts                      Measure HEAD (with coverage) and render
-//   node scripts/build-metrics.ts --no-coverage        Measure static metrics on HEAD and render
-//   node scripts/build-metrics.ts --render             Re-render docs/METRICS.md and SVGs from history
-//   node scripts/build-metrics.ts --backfill all       Backfill all first-parent commits via worktree
-//   node scripts/build-metrics.ts --backfill 50        Backfill the last 50 commits via a worktree
+//   node scripts/build-metrics.ts                      Measure HEAD (with coverage + bundle)
+//   node scripts/build-metrics.ts --no-coverage        Skip test coverage collection on HEAD
+//   node scripts/build-metrics.ts --no-bundle          Skip production bundle build on HEAD
+//   node scripts/build-metrics.ts --render             Re-render docs/METRICS.md and SVGs
+//   node scripts/build-metrics.ts --backfill all       Backfill all first-parent commits
+//   node scripts/build-metrics.ts --backfill 50        Backfill the last 50 commits via worktree
 //     [--from main]                                    Branch/revision to backfill (default: HEAD)
-//     [--coverage-every 50]                            Also run coverage on every Nth commit + last
+//     [--coverage-every 50]                            Run coverage on every Nth commit + ends
+//     [--bundle-every 15]                              Run bundle build on every Nth commit + ends
 
 import { execFileSync } from "node:child_process";
 import {
@@ -25,13 +27,20 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { collectBundleMetrics } from "./metric/bundle.ts";
 import { renderAllCharts } from "./metric/chart.ts";
 import { collectRustCoverage, collectTypeScriptCoverage } from "./metric/coverage.ts";
 import { mergeHistory, readHistoryFile, writeHistoryFile } from "./metric/history.ts";
 import { renderReport } from "./metric/report.ts";
 import { measureRust, type RustMetrics } from "./metric/rust.ts";
 import { SEGMENTS, type Segment } from "./metric/segment.ts";
-import { createSnapshot, type CoverageTotals, type Snapshot } from "./metric/statistics.ts";
+import {
+  createSnapshot,
+  type BundleMetrics,
+  type ByteSize,
+  type CoverageTotals,
+  type Snapshot,
+} from "./metric/statistics.ts";
 import { measureTypeScript, type TypeScriptMetrics } from "./metric/typescript.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -39,6 +48,7 @@ const metricsDirectory = join(root, "docs/metrics");
 const historyPath = join(metricsDirectory, "history.jsonl");
 const reportPath = join(root, "docs/METRICS.md");
 const vitestBin = join(root, "node_modules/vitest/vitest.mjs");
+const viteBin = join(root, "node_modules/vite/bin/vite.js");
 
 type CommitMetadata = {
   commit: string;
@@ -48,8 +58,19 @@ type CommitMetadata = {
 
 type ParsedArguments =
   | { type: "render" }
-  | { type: "record"; includeCoverage: boolean }
-  | { type: "backfill"; count: number | "all"; revision: string; coverageEvery: number };
+  | { type: "record"; includeCoverage: boolean; includeBundle: boolean }
+  | {
+      type: "backfill";
+      count: number | "all";
+      revision: string;
+      coverageEvery: number;
+      bundleEvery: number;
+    };
+
+type PreservedMeasurements = {
+  coverage: Map<string, Partial<Record<Segment, CoverageTotals>>>;
+  bundle: Map<string, BundleMetrics>;
+};
 
 function parsePositiveInteger(value: string | undefined, flag: string): number {
   if (value === undefined || !/^[1-9]\d*$/u.test(value)) {
@@ -69,9 +90,11 @@ function parseBackfillCount(value: string | undefined): number | "all" {
 export function parseArguments(argv: readonly string[]): ParsedArguments {
   let isRenderOnly = false;
   let includeCoverage = true;
+  let includeBundle = true;
   let backfillCount: number | "all" | undefined;
   let revision = "HEAD";
   let coverageEvery = 0;
+  let bundleEvery = 0;
 
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
@@ -85,6 +108,11 @@ export function parseArguments(argv: readonly string[]): ParsedArguments {
       continue;
     }
 
+    if (argument === "--no-bundle") {
+      includeBundle = false;
+      continue;
+    }
+
     if (argument === "--backfill") {
       backfillCount = parseBackfillCount(argv[index + 1]);
       index += 1;
@@ -93,6 +121,12 @@ export function parseArguments(argv: readonly string[]): ParsedArguments {
 
     if (argument === "--coverage-every") {
       coverageEvery = parsePositiveInteger(argv[index + 1], "--coverage-every");
+      index += 1;
+      continue;
+    }
+
+    if (argument === "--bundle-every") {
+      bundleEvery = parsePositiveInteger(argv[index + 1], "--bundle-every");
       index += 1;
       continue;
     }
@@ -109,10 +143,10 @@ export function parseArguments(argv: readonly string[]): ParsedArguments {
   if (isRenderOnly) return { type: "render" };
 
   if (backfillCount !== undefined) {
-    return { type: "backfill", count: backfillCount, revision, coverageEvery };
+    return { type: "backfill", count: backfillCount, revision, coverageEvery, bundleEvery };
   }
 
-  return { type: "record", includeCoverage };
+  return { type: "record", includeCoverage, includeBundle };
 }
 
 function readCommitMetadata(folder: string, revision = "HEAD"): CommitMetadata {
@@ -204,6 +238,7 @@ function measureFolder(
   folder: string,
   metadata: CommitMetadata,
   includeCoverage: boolean,
+  includeBundle: boolean,
   rustTargetDirectory: string,
 ): Snapshot {
   const typescript = measureTypeScript(folder);
@@ -211,6 +246,7 @@ function measureFolder(
   const coverageBySegment = includeCoverage
     ? collectCoverage(folder, rust, rustTargetDirectory)
     : {};
+  const bundle = includeBundle ? collectBundleMetrics(folder, viteBin) : undefined;
 
   return createSnapshot({
     commit: metadata.commit,
@@ -218,8 +254,10 @@ function measureFolder(
     subject: metadata.subject,
     fileCounts: buildSegmentCounts(typescript.fileCounts, rust.fileCounts),
     lineCounts: buildSegmentCounts(typescript.lineCounts, rust.lineCounts),
+    commentLineCounts: buildSegmentCounts(typescript.commentLineCounts, rust.commentLineCounts),
     measurements: [...typescript.measurements, ...rust.measurements],
     coverageBySegment,
+    bundle,
   });
 }
 
@@ -248,6 +286,43 @@ function parseCoverageTotals(value: unknown): CoverageTotals | undefined {
   return { lines, functions };
 }
 
+function parseByteSize(value: unknown): ByteSize | undefined {
+  if (!isRecord(value)) return undefined;
+
+  const raw = value["raw"];
+  const gzip = value["gzip"];
+  if (typeof raw !== "number" || typeof gzip !== "number") return undefined;
+
+  if (!Number.isFinite(raw) || !Number.isFinite(gzip)) return undefined;
+
+  return { raw, gzip };
+}
+
+function parseBundleMetrics(value: unknown): BundleMetrics | undefined {
+  if (!isRecord(value)) return undefined;
+
+  const initial = parseByteSize(value["initial"]);
+  const app = parseByteSize(value["app"]);
+  const javascript = parseByteSize(value["javascript"]);
+  const css = parseByteSize(value["css"]);
+  const fonts = parseByteSize(value["fonts"]);
+  const wasm = parseByteSize(value["wasm"]);
+  const total = parseByteSize(value["total"]);
+  if (
+    initial === undefined ||
+    app === undefined ||
+    javascript === undefined ||
+    css === undefined ||
+    fonts === undefined ||
+    wasm === undefined ||
+    total === undefined
+  ) {
+    return undefined;
+  }
+
+  return { initial, app, javascript, css, fonts, wasm, total };
+}
+
 function parseJsonLine(line: string): unknown {
   try {
     return JSON.parse(line);
@@ -257,12 +332,13 @@ function parseJsonLine(line: string): unknown {
 }
 
 /**
- * Extracts previously recorded per-segment coverage by commit hash, if history.jsonl exists.
- * Parses raw JSONL lines so existing coverage survives schema additions on static fields.
+ * Extracts previously recorded coverage and bundle metrics by commit hash, if history.jsonl exists.
+ * Parses raw JSONL lines so expensive measurements survive schema additions on static fields.
  */
-function readExistingCoverage(path: string): Map<string, Partial<Record<Segment, CoverageTotals>>> {
-  const byCommit = new Map<string, Partial<Record<Segment, CoverageTotals>>>();
-  if (!existsSync(path)) return byCommit;
+function readExistingMeasurements(path: string): PreservedMeasurements {
+  const coverage = new Map<string, Partial<Record<Segment, CoverageTotals>>>();
+  const bundle = new Map<string, BundleMetrics>();
+  if (!existsSync(path)) return { coverage, bundle };
 
   for (const line of readFileSync(path, "utf8").split("\n")) {
     const trimmed = line.trim();
@@ -272,22 +348,27 @@ function readExistingCoverage(path: string): Map<string, Partial<Record<Segment,
     if (!isRecord(parsed)) continue;
 
     const commit = parsed["commit"];
+    if (typeof commit !== "string") continue;
+
     const segments = parsed["segments"];
-    if (typeof commit !== "string" || !isRecord(segments)) continue;
+    if (isRecord(segments)) {
+      const commitCoverage: Partial<Record<Segment, CoverageTotals>> = {};
+      for (const segment of SEGMENTS) {
+        const summary = segments[segment];
+        if (!isRecord(summary)) continue;
 
-    const coverage: Partial<Record<Segment, CoverageTotals>> = {};
-    for (const segment of SEGMENTS) {
-      const summary = segments[segment];
-      if (!isRecord(summary)) continue;
+        const parsedCoverage = parseCoverageTotals(summary["coverage"]);
+        if (parsedCoverage !== undefined) commitCoverage[segment] = parsedCoverage;
+      }
 
-      const parsedCoverage = parseCoverageTotals(summary["coverage"]);
-      if (parsedCoverage !== undefined) coverage[segment] = parsedCoverage;
+      if (Object.keys(commitCoverage).length > 0) coverage.set(commit, commitCoverage);
     }
 
-    if (Object.keys(coverage).length > 0) byCommit.set(commit, coverage);
+    const parsedBundle = parseBundleMetrics(parsed["bundle"]);
+    if (parsedBundle !== undefined) bundle.set(commit, parsedBundle);
   }
 
-  return byCommit;
+  return { coverage, bundle };
 }
 
 /** Writes docs/metrics/*.svg and docs/METRICS.md from the current history. */
@@ -295,13 +376,15 @@ function writeDashboard(snapshots: readonly Snapshot[]): void {
   mkdirSync(metricsDirectory, { recursive: true });
   const charts = renderAllCharts(snapshots);
   writeFileSync(join(metricsDirectory, "lines-of-code.svg"), charts.linesOfCode);
+  writeFileSync(join(metricsDirectory, "comment-lines.svg"), charts.commentLines);
+  writeFileSync(join(metricsDirectory, "bundle-size.svg"), charts.bundleSize);
   writeFileSync(join(metricsDirectory, "coverage.svg"), charts.coverage);
   writeFileSync(join(metricsDirectory, "function-length.svg"), charts.functionLength);
   writeFileSync(join(metricsDirectory, "cognitive-complexity.svg"), charts.cognitiveComplexity);
   writeFileSync(join(metricsDirectory, "cyclomatic-complexity.svg"), charts.cyclomaticComplexity);
   writeFileSync(reportPath, renderReport(snapshots));
   console.log(
-    `Wrote ${relative(root, reportPath)} and 5 charts in ${relative(root, metricsDirectory)}/`,
+    `Wrote ${relative(root, reportPath)} and 7 charts in ${relative(root, metricsDirectory)}/`,
   );
 }
 
@@ -310,7 +393,8 @@ function runBackfill(
   count: number | "all",
   revision: string,
   coverageEvery: number,
-  preservedCoverage: ReadonlyMap<string, Partial<Record<Segment, CoverageTotals>>>,
+  bundleEvery: number,
+  preserved: PreservedMeasurements,
 ): Snapshot[] {
   const commits = listCommits(root, count, revision);
   if (commits.length === 0) return [];
@@ -360,13 +444,18 @@ function runBackfill(
       changedFiles.some((file) => isRustRelevantPath(file));
 
     const isLast = index === commits.length - 1;
-    const preserved = preservedCoverage.get(metadata.commit);
+    const preservedCoverage = preserved.coverage.get(metadata.commit);
+    const preservedBundle = preserved.bundle.get(metadata.commit);
     const shouldCover =
-      preserved === undefined &&
+      preservedCoverage === undefined &&
       coverageEvery > 0 &&
       (index === 0 || isLast || index % coverageEvery === 0);
+    const shouldMeasureBundle =
+      preservedBundle === undefined &&
+      bundleEvery > 0 &&
+      (index === 0 || isLast || index % bundleEvery === 0);
 
-    if (index > 0 && (shouldMeasureTs || shouldMeasureRust || shouldCover)) {
+    if (index > 0 && (shouldMeasureTs || shouldMeasureRust || shouldCover || shouldMeasureBundle)) {
       execFileSync("git", ["checkout", "--detach", "--force", metadata.commit], {
         cwd: worktree,
         stdio: ["ignore", "pipe", "pipe"],
@@ -387,7 +476,7 @@ function runBackfill(
     const rust = cachedRust === undefined || shouldMeasureRust ? measureRust(worktree) : cachedRust;
     cachedRust = rust;
 
-    let coverageBySegment: Partial<Record<Segment, CoverageTotals>> = preserved ?? {};
+    let coverageBySegment: Partial<Record<Segment, CoverageTotals>> = preservedCoverage ?? {};
     if (shouldCover) {
       rmSync(join(worktree, "node_modules/.vite"), { recursive: true, force: true });
       try {
@@ -401,6 +490,20 @@ function runBackfill(
       }
     }
 
+    let bundle: BundleMetrics | undefined = preservedBundle;
+    if (shouldMeasureBundle) {
+      rmSync(join(worktree, "node_modules/.vite"), { recursive: true, force: true });
+      try {
+        bundle = collectBundleMetrics(worktree, viteBin);
+      } catch (error: unknown) {
+        // Older commits may not build with the current Vite/dependency versions; keep static metrics.
+        const reason = error instanceof Error ? error.message : String(error);
+        console.warn(
+          `Bundle skipped for ${metadata.commit.slice(0, 7)}: ${reason.split("\n")[0] ?? ""}`,
+        );
+      }
+    }
+
     snapshots.push(
       createSnapshot({
         commit: metadata.commit,
@@ -408,16 +511,23 @@ function runBackfill(
         subject: metadata.subject,
         fileCounts: buildSegmentCounts(typescript.fileCounts, rust.fileCounts),
         lineCounts: buildSegmentCounts(typescript.lineCounts, rust.lineCounts),
+        commentLineCounts: buildSegmentCounts(typescript.commentLineCounts, rust.commentLineCounts),
         measurements: [...typescript.measurements, ...rust.measurements],
         coverageBySegment,
+        bundle,
       }),
     );
 
     previousCommit = metadata.commit;
-    if (shouldCover || index === 0 || isLast || (index + 1) % 25 === 0) {
-      const hasCoverage = Object.keys(coverageBySegment).length > 0;
+    if (shouldCover || shouldMeasureBundle || index === 0 || isLast || (index + 1) % 50 === 0) {
+      const tags: string[] = [];
+      if (Object.keys(coverageBySegment).length > 0) tags.push("coverage");
+
+      if (bundle !== undefined) tags.push("bundle");
+
+      const suffix = tags.length > 0 ? ` (${tags.join(" + ")})` : "";
       console.log(
-        `[${(index + 1).toString()}/${commits.length.toString()}] ${metadata.commit.slice(0, 7)} ${metadata.date.slice(0, 10)}${hasCoverage ? " (with coverage)" : ""}`,
+        `[${(index + 1).toString()}/${commits.length.toString()}] ${metadata.commit.slice(0, 7)} ${metadata.date.slice(0, 10)}${suffix}`,
       );
     }
   }
@@ -437,15 +547,27 @@ function runMain(argv: readonly string[]): void {
   if (action.type === "record") {
     const metadata = readCommitMetadata(root);
     const rustTargetDirectory = join(root, "target/metrics-coverage");
-    const snapshot = measureFolder(root, metadata, action.includeCoverage, rustTargetDirectory);
+    const snapshot = measureFolder(
+      root,
+      metadata,
+      action.includeCoverage,
+      action.includeBundle,
+      rustTargetDirectory,
+    );
     const merged = mergeHistory(readHistoryFile(historyPath), [snapshot]);
     writeHistoryFile(historyPath, merged);
     writeDashboard(merged);
     return;
   }
 
-  const preserved = readExistingCoverage(historyPath);
-  const backfilled = runBackfill(action.count, action.revision, action.coverageEvery, preserved);
+  const preserved = readExistingMeasurements(historyPath);
+  const backfilled = runBackfill(
+    action.count,
+    action.revision,
+    action.coverageEvery,
+    action.bundleEvery,
+    preserved,
+  );
   // Replace history cleanly when backfilling `all`, otherwise merge into existing history.
   const merged =
     action.count === "all"

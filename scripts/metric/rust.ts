@@ -117,40 +117,57 @@ function readCharLiteral(source: string, start: number): number | undefined {
   return undefined;
 }
 
-/** Skips a nested Rust block comment starting at `/*`. */
+/** Skips a nested Rust block comment starting at `/*`, marking each non-blank comment line. */
 function skipBlockComment(
   source: string,
   start: number,
   line: number,
+  commentLines: Set<number>,
 ): { index: number; line: number } {
   let index = start + 2;
   let depth = 1;
   let currentLine = line;
+  let hasContentOnLine = true;
   while (index < source.length && depth > 0) {
     const pair = source.slice(index, index + 2);
     if (pair === "/*") {
       depth += 1;
+      hasContentOnLine = true;
       index += 2;
       continue;
     }
 
     if (pair === "*/") {
       depth -= 1;
+      hasContentOnLine = true;
       index += 2;
       continue;
     }
 
-    if (source[index] === "\n") currentLine += 1;
+    const character = source[index];
+    if (character !== "\n") {
+      if (character !== " " && character !== "\t" && character !== "\r") hasContentOnLine = true;
 
+      index += 1;
+      continue;
+    }
+
+    if (hasContentOnLine) commentLines.add(currentLine);
+
+    currentLine += 1;
+    hasContentOnLine = false;
     index += 1;
   }
+
+  if (hasContentOnLine) commentLines.add(currentLine);
 
   return { index, line: currentLine };
 }
 
-/** Tokenizes Rust source code, stripping whitespace and comments while preserving line numbers. */
-function scanRust(source: string): Token[] {
+/** Tokenizes Rust source code, recording non-blank comment lines while preserving token line numbers. */
+function scanRust(source: string): { tokens: Token[]; commentLines: Set<number> } {
   const tokens: Token[] = [];
+  const commentLines = new Set<number>();
   let index = 0;
   let line = 1;
 
@@ -170,13 +187,14 @@ function scanRust(source: string): Token[] {
     }
 
     if (pair === "//") {
+      commentLines.add(line);
       const newline = source.indexOf("\n", index + 2);
       index = newline === -1 ? source.length : newline;
       continue;
     }
 
     if (pair === "/*") {
-      const after = skipBlockComment(source, index, line);
+      const after = skipBlockComment(source, index, line, commentLines);
       index = after.index;
       line = after.line;
       continue;
@@ -277,7 +295,7 @@ function scanRust(source: string): Token[] {
     index += 1;
   }
 
-  return tokens;
+  return { tokens, commentLines };
 }
 
 /** Finds the index of the closing delimiter matching the opening delimiter at `openIndex`. */
@@ -620,6 +638,7 @@ export type LineRange = {
 export type RustMetrics = {
   fileCounts: Map<Segment, number>;
   lineCounts: Map<Segment, number>;
+  commentLineCounts: Map<Segment, number>;
   measurements: FunctionMeasurement[];
   testLineRanges: Map<string, LineRange[]>;
   testOnlyFiles: Set<string>;
@@ -632,13 +651,15 @@ export type RustFileMeasurements = {
   testLineRanges: LineRange[];
   shippedLines: number;
   testLines: number;
+  shippedCommentLines: number;
+  testCommentLines: number;
 };
 
 const isInRanges = (line: number, ranges: readonly LineRange[]): boolean =>
   ranges.some((range) => line >= range.start && line <= range.end);
 
 /**
- * Measures every function and counts non-blank, non-comment code lines in one Rust source file,
+ * Measures every function and counts non-blank code and comment lines in one Rust source file,
  * splitting shipped code from `#[cfg(test)]` modules and `#[test]` functions.
  */
 export function measureRustSource(
@@ -646,7 +667,7 @@ export function measureRustSource(
   filePath: string,
   isFileTest: boolean,
 ): RustFileMeasurements {
-  const tokens = scanRust(source);
+  const { tokens, commentLines } = scanRust(source);
   const measurements: FunctionMeasurement[] = [];
   const testSubmodules: string[] = [];
   const testLineRanges: LineRange[] = [];
@@ -795,7 +816,26 @@ export function measureRustSource(
     shippedLines += 1;
   }
 
-  return { measurements, testSubmodules, testLineRanges, shippedLines, testLines };
+  let shippedCommentLines = 0;
+  let testCommentLines = 0;
+  for (const line of commentLines) {
+    if (isFileTest || isInRanges(line, testLineRanges)) {
+      testCommentLines += 1;
+      continue;
+    }
+
+    shippedCommentLines += 1;
+  }
+
+  return {
+    measurements,
+    testSubmodules,
+    testLineRanges,
+    shippedLines,
+    testLines,
+    shippedCommentLines,
+    testCommentLines,
+  };
 }
 
 /** Resolves the repository-relative path of a Rust submodule declared inside `parentPath`. */
@@ -838,6 +878,7 @@ export function measureRust(folder: string): RustMetrics {
 
   const fileCounts = new Map<Segment, number>();
   const lineCounts = new Map<Segment, number>();
+  const commentLineCounts = new Map<Segment, number>();
   const measurements: FunctionMeasurement[] = [];
   const testLineRanges = new Map<string, LineRange[]>();
 
@@ -855,6 +896,20 @@ export function measureRust(folder: string): RustMetrics {
       lineCounts.set("rust-tests", (lineCounts.get("rust-tests") ?? 0) + result.testLines);
     }
 
+    if (result.shippedCommentLines > 0) {
+      commentLineCounts.set(
+        "rust-crates",
+        (commentLineCounts.get("rust-crates") ?? 0) + result.shippedCommentLines,
+      );
+    }
+
+    if (result.testCommentLines > 0) {
+      commentLineCounts.set(
+        "rust-tests",
+        (commentLineCounts.get("rust-tests") ?? 0) + result.testCommentLines,
+      );
+    }
+
     const hasShipped = result.measurements.some((item) => item.segment === "rust-crates");
     const hasTests = result.measurements.some((item) => item.segment === "rust-tests");
     if (hasShipped || !isTestOnly) {
@@ -866,5 +921,5 @@ export function measureRust(folder: string): RustMetrics {
     }
   }
 
-  return { fileCounts, lineCounts, measurements, testLineRanges, testOnlyFiles };
+  return { fileCounts, lineCounts, commentLineCounts, measurements, testLineRanges, testOnlyFiles };
 }

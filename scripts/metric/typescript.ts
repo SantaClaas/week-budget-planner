@@ -75,6 +75,7 @@ type LogicalOperator =
 export type TypeScriptMetrics = {
   fileCounts: Map<Segment, number>;
   lineCounts: Map<Segment, number>;
+  commentLineCounts: Map<Segment, number>;
   measurements: FunctionMeasurement[];
 };
 
@@ -135,59 +136,72 @@ function findLineNumber(lineStarts: readonly number[], offset: number): number {
 }
 
 /**
- * Builds a per-line boolean array (0-indexed) marking lines that contain non-comment, non-whitespace
- * code. Comment ranges come from the parsed AST's trivia positions, so strings, template literals
- * and regular expressions are never mistaken for comments.
+ * Builds per-line boolean arrays (0-indexed) marking lines that contain non-comment code and lines
+ * that contain non-blank comment text. Comment ranges come from the parsed AST's trivia positions,
+ * so strings, template literals and regular expressions are never mistaken for comments.
  */
-function buildCodeLineMask(sourceFile: SourceFile): boolean[] {
+function buildLineMasks(sourceFile: SourceFile): {
+  codeLines: boolean[];
+  commentLines: boolean[];
+} {
   const text = sourceFile.text;
-  const characters = text.split("");
-  const blankRange = (start: number, end: number): void => {
+  const codeCharacters = text.split("");
+  const commentCharacters: string[] = [];
+  for (const character of codeCharacters) {
+    commentCharacters.push(character === "\n" ? "\n" : " ");
+  }
+
+  const markCommentRange = (start: number, end: number): void => {
     for (let index = start; index < end; index += 1) {
-      if (characters[index] !== "\n") characters[index] = " ";
+      if (codeCharacters[index] !== "\n") {
+        codeCharacters[index] = " ";
+        commentCharacters[index] = text[index] ?? " ";
+      }
     }
   };
   const checkedPositions = new Set<number>();
-  const blankTriviaAt = (position: number): void => {
+  const scanTriviaAt = (position: number): void => {
     if (position < 0 || position > text.length || checkedPositions.has(position)) return;
 
     checkedPositions.add(position);
     for (const comment of getLeadingCommentRanges(text, position) ?? []) {
-      blankRange(comment.pos, comment.end);
+      markCommentRange(comment.pos, comment.end);
     }
 
     for (const comment of getTrailingCommentRanges(text, position) ?? []) {
-      blankRange(comment.pos, comment.end);
+      markCommentRange(comment.pos, comment.end);
     }
   };
 
   const visit = (node: Node): void => {
-    blankTriviaAt(node.pos);
-    blankTriviaAt(node.end);
+    scanTriviaAt(node.pos);
+    scanTriviaAt(node.end);
     if (isBlock(node)) {
       const openBrace = text.indexOf("{", skipTrivia(text, node.pos));
-      if (openBrace !== -1 && openBrace < node.end) blankTriviaAt(openBrace + 1);
+      if (openBrace !== -1 && openBrace < node.end) scanTriviaAt(openBrace + 1);
     }
 
     node.forEachChild(visit);
   };
   visit(sourceFile);
 
-  return characters
-    .join("")
-    .split("\n")
-    .map((line) => line.trim() !== "");
+  return {
+    codeLines: codeCharacters
+      .join("")
+      .split("\n")
+      .map((line) => line.trim() !== ""),
+    commentLines: commentCharacters
+      .join("")
+      .split("\n")
+      .map((line) => line.trim() !== ""),
+  };
 }
 
-/** Counts non-blank, non-comment code lines in an inclusive 1-based line range. */
-function countCodeLinesInRange(
-  codeLines: readonly boolean[],
-  firstLine: number,
-  lastLine: number,
-): number {
+/** Counts marked lines in an inclusive 1-based line range. */
+function countLinesInRange(mask: readonly boolean[], firstLine: number, lastLine: number): number {
   let count = 0;
   for (let line = firstLine; line <= lastLine; line += 1) {
-    if (codeLines[line - 1] === true) count += 1;
+    if (mask[line - 1] === true) count += 1;
   }
 
   return count;
@@ -377,16 +391,17 @@ function measureComplexity(body: Node): { cyclomatic: number; cognitive: number 
   return { cyclomatic, cognitive };
 }
 
-/** Measures every qualifying function and counts code lines inside one parsed TS/TSX/JS file. */
+/** Measures every qualifying function and counts code/comment lines inside one TS/TSX/JS file. */
 function measureSourceFile(
   sourceFile: SourceFile,
   filePath: string,
   segment: Segment,
-): { lines: number; measurements: FunctionMeasurement[] } {
+): { lines: number; comments: number; measurements: FunctionMeasurement[] } {
   const text = sourceFile.text;
   const lineStarts = computeLineStarts(text);
-  const codeLines = buildCodeLineMask(sourceFile);
-  const fileLines = countCodeLinesInRange(codeLines, 1, codeLines.length);
+  const { codeLines, commentLines } = buildLineMasks(sourceFile);
+  const fileLines = countLinesInRange(codeLines, 1, codeLines.length);
+  const fileComments = countLinesInRange(commentLines, 1, commentLines.length);
   const measurements: FunctionMeasurement[] = [];
 
   const visit = (node: Node, parent?: Node): void => {
@@ -394,7 +409,7 @@ function measureSourceFile(
       const start = skipTrivia(text, node.pos);
       const line = findLineNumber(lineStarts, start);
       const lastLine = findLineNumber(lineStarts, Math.max(start, node.end - 1));
-      const lines = countCodeLinesInRange(codeLines, line, lastLine);
+      const lines = countLinesInRange(codeLines, line, lastLine);
       const complexity = measureComplexity(node.body);
       measurements.push({
         name: readFunctionName(node, parent),
@@ -413,16 +428,17 @@ function measureSourceFile(
   };
 
   visit(sourceFile);
-  return { lines: fileLines, measurements };
+  return { lines: fileLines, comments: fileComments, measurements };
 }
 
 /** Measures all TypeScript, TSX and JavaScript files in the repository folder's tsconfig projects. */
 export function measureTypeScript(folder: string): TypeScriptMetrics {
   const fileCounts = new Map<Segment, number>();
   const lineCounts = new Map<Segment, number>();
+  const commentLineCounts = new Map<Segment, number>();
   const measurements: FunctionMeasurement[] = [];
   const configs = readConfigs(folder);
-  if (configs.length === 0) return { fileCounts, lineCounts, measurements };
+  if (configs.length === 0) return { fileCounts, lineCounts, commentLineCounts, measurements };
 
   using resources = new DisposableStack();
   const api = resources.adopt(new API({ cwd: folder }), (opened) => {
@@ -449,9 +465,10 @@ export function measureTypeScript(folder: string): TypeScriptMetrics {
       const measured = measureSourceFile(sourceFile, relativePath, segment);
       fileCounts.set(segment, (fileCounts.get(segment) ?? 0) + 1);
       lineCounts.set(segment, (lineCounts.get(segment) ?? 0) + measured.lines);
+      commentLineCounts.set(segment, (commentLineCounts.get(segment) ?? 0) + measured.comments);
       measurements.push(...measured.measurements);
     }
   }
 
-  return { fileCounts, lineCounts, measurements };
+  return { fileCounts, lineCounts, commentLineCounts, measurements };
 }

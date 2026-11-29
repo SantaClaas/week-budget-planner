@@ -2,7 +2,7 @@
 
 # Codebase metrics
 
-A timeline of lines of code, function length, complexity and test coverage across commits, updated automatically on pushes to `main` by [`.github/workflows/metrics.yml`](../.github/workflows/metrics.yml). The underlying data lives in [`docs/metrics/history.jsonl`](metrics/history.jsonl).
+A timeline of lines of code, comment lines, bundle size, function length, complexity and test coverage across commits, updated automatically on pushes to `main` by [`.github/workflows/metrics.yml`](../.github/workflows/metrics.yml). The underlying data lives in [`docs/metrics/history.jsonl`](metrics/history.jsonl).
 
 **These numbers are observations, not targets.** As [`docs/guidelines/tests.md`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [`docs/guidelines/principles.md`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
@@ -10,30 +10,46 @@ Latest recorded commit: `3a588da` (2026-11-29) — Refuse a property that repeat
 
 ## Current snapshot
 
-Distributions show **median / p90 / max** (deltas compare p90 and counts against the previous recorded commit, and coverage against the previous commit with coverage).
+Distributions show **median / p90 / max** (deltas compare p90 and counts against the previous recorded commit, and coverage and bundle size against the previous commit with that measurement).
 
 ### Combined
 
-| Rollup | Scope | Files | Lines | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All code** | All TypeScript + Rust segments | 279 | 25866 (+65) | 2298 (+8) | 6 / 21 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 56.2% (+0.4%) (3029/5394) | 55.9% (+0.4%) (945/1692) |
-| **Shipped** | App (`src/`, service worker) + Rust crates | 132 | 11214 | 1041 | 5 / 22 / 265 | 1 / 3 / 15 | 2 / 4 / 13 | 51.5% (2257/4380) | 49.7% (688/1383) |
-| **TypeScript** | App + Tooling + TS tests | 254 | 24348 (+65) | 2196 (+8) | 6 / 21 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 55.7% (+0.4%) (2690/4833) | 55.5% (+0.4%) (870/1568) |
-| **Rust** | Rust crates + Rust tests | 25 | 1518 | 102 | 8 / 20.9 / 44 | 0 / 2 / 5 | 1 / 4 / 11 | 60.4% (339/561) | 60.5% (75/124) |
+| Rollup | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **All code** | All TypeScript + Rust segments | 279 | 25866 (+65) | 4544 (+17) | 2298 (+8) | 6 / 21 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 56.2% (+0.4%) (3029/5394) | 55.9% (+0.4%) (945/1692) |
+| **Shipped** | App (`src/`, service worker) + Rust crates | 132 | 11214 | 3054 | 1041 | 5 / 22 / 265 | 1 / 3 / 15 | 2 / 4 / 13 | 51.5% (2257/4380) | 49.7% (688/1383) |
+| **TypeScript** | App + Tooling + TS tests | 254 | 24348 (+65) | 4253 (+17) | 2196 (+8) | 6 / 21 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 55.7% (+0.4%) (2690/4833) | 55.5% (+0.4%) (870/1568) |
+| **Rust** | Rust crates + Rust tests | 25 | 1518 | 291 | 102 | 8 / 20.9 / 44 | 0 / 2 / 5 | 1 / 4 / 11 | 60.4% (339/561) | 60.5% (75/124) |
 
 ### By segment
 
-| Segment | Scope | Files | Lines | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 119 | 10297 | 983 | 5 / 22 / 265 | 1 / 3 / 15 | 2 / 4 / 13 | 50.2% (1918/3819) | 48.7% (613/1259) |
-| **Rust crates (shipped)** | `crates/` non-test functions | 13 | 917 | 58 | 8 / 20.3 / 44 | 0 / 3 / 5 | 2 / 5 / 11 | 60.4% (339/561) | 60.5% (75/124) |
-| **Tooling** | `scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs | 35 | 2586 (+55) | 215 (+8) | 8 / 24 / 86 | 1 / 6 / 25 | 2 / 6 / 23 | 76.1% (+1%) (772/1014) | 83.2% (+0.7%) (257/309) |
-| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 100 | 11465 (+10) | 998 | 7 / 20 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
-| **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 12 | 601 | 44 | 9 / 20.7 / 38 | 0 / 1 / 3 | 1 / 2 / 6 | — | — |
+| Segment | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 119 | 10297 | 2777 | 983 | 5 / 22 / 265 | 1 / 3 / 15 | 2 / 4 / 13 | 50.2% (1918/3819) | 48.7% (613/1259) |
+| **Rust crates (shipped)** | `crates/` non-test functions | 13 | 917 | 277 | 58 | 8 / 20.3 / 44 | 0 / 3 / 5 | 2 / 5 / 11 | 60.4% (339/561) | 60.5% (75/124) |
+| **Tooling** | `scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs | 35 | 2586 (+55) | 684 (+15) | 215 (+8) | 8 / 24 / 86 | 1 / 6 / 25 | 2 / 6 / 23 | 76.1% (+1%) (772/1014) | 83.2% (+0.7%) (257/309) |
+| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 100 | 11465 (+10) | 792 (+2) | 998 | 7 / 20 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
+| **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 12 | 601 | 14 | 44 | 9 / 20.7 / 38 | 0 / 1 / 3 | 1 / 2 / 6 | — | — |
+
+### Bundle size
+
+| Bucket | Scope | Uncompressed | Gzip |
+| --- | --- | ---: | ---: |
+| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 390.1 KB | 127.6 KB (-4 B) |
+| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.21 MB (-48 B) | 409.2 KB (+2 B) |
+| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 951.1 KB (-48 B) | 255.7 KB (+3 B) |
+| **CSS** | Stylesheets (`assets/*.css`) | 137.9 KB | 30.7 KB |
+| **Fonts** | Web fonts (`assets/*.woff2`) | 120.9 KB | 120.9 KB |
+| **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB | 3.96 MB |
+| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.83 MB (-48 B) | 4.36 MB (+2 B) |
 
 ## Timelines
 
 ![Lines of code over commits](metrics/lines-of-code.svg)
+
+![Lines of comments over commits](metrics/comment-lines.svg)
+
+![App bundle size over commits](metrics/bundle-size.svg)
 
 ![Line coverage over commits](metrics/coverage.svg)
 
@@ -45,23 +61,23 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 ## Recent commits
 
-| Commit | Date | Lines (shipped) | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Subject |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `3a588da` | 2026-11-29 | 25866 (11214) | 2298 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | 51.5% | Refuse a property that repeats its type's name, as Clippy does for a fi… |
-| `8c42577` | 2026-11-29 | 25801 (11214) | 2290 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | Name the node an identifier is part of for its role, instead of aliasin… |
-| `773f54e` | 2026-11-29 | 25803 (11214) | 2290 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | Refuse a property read from a variable of its own name |
-| `cd26a39` | 2026-11-29 | 25746 (11214) | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | Take curve25519-dalek 5.1.0 for RUSTSEC-2026-0620, before the week is up |
-| `0b76c86` | 2026-11-29 | 25746 (11214) | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | Point the template's review order at the issue for a review tool |
-| `47bcd7a` | 2026-11-29 | 25746 (11214) | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | Add a pull request template with a bottom-up and a top-down review order |
-| `33d80a9` | 2026-11-29 | 25746 (11214) | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | Keep the chrono ignore, which Windows-only crates under iroh still need |
-| `960dc9a` | 2026-11-29 | 25746 (11214) | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | Drop the two advisory ignores iroh 1.5.0 makes unneeded |
-| `b8b82ca` | 2026-11-29 | 25746 (11214) | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | Take iroh and iroh-relay 1.5.0 |
-| `50c985c` | 2026-11-29 | 25746 (11214) | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | 51.5% | Add the self-service sync protocol state machine and simulation |
-| `6cf31fc` | 2026-11-28 | 23710 (10709) | 2191 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | Count and map iterators lazily, and refuse toArray() before chained ste… |
-| `e27904a` | 2026-11-28 | 23589 (10709) | 2186 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | Take the device migration test's origins with toArray() |
-| `ce478cd` | 2026-11-28 | 23589 (10709) | 2186 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | Report an iterator spread into an array, which toArray() says |
-| `112f123` | 2026-11-28 | 23522 (10709) | 2182 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | Refuse "kind" as a name, and rename the ones there were |
-| `d467ba3` | 2026-11-28 | 23431 (10709) | 2177 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | Take an array with toArray, count code points lazily, and type a test d… |
+| Commit | Date | Lines (shipped) | Comments | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Initial bundle (raw / gzip) | Subject |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `3a588da` | 2026-11-29 | 25866 (11214) | 4544 | 2298 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | 51.5% | 390.1 KB / 127.6 KB | Refuse a property that repeats its type's name, as Clippy does for a fi… |
+| `8c42577` | 2026-11-29 | 25801 (11214) | 4527 | 2290 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Name the node an identifier is part of for its role, instead of aliasin… |
+| `773f54e` | 2026-11-29 | 25803 (11214) | 4526 | 2290 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Refuse a property read from a variable of its own name |
+| `cd26a39` | 2026-11-29 | 25746 (11214) | 4510 | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Take curve25519-dalek 5.1.0 for RUSTSEC-2026-0620, before the week is up |
+| `0b76c86` | 2026-11-29 | 25746 (11214) | 4510 | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Point the template's review order at the issue for a review tool |
+| `47bcd7a` | 2026-11-29 | 25746 (11214) | 4510 | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Add a pull request template with a bottom-up and a top-down review order |
+| `33d80a9` | 2026-11-29 | 25746 (11214) | 4510 | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Keep the chrono ignore, which Windows-only crates under iroh still need |
+| `960dc9a` | 2026-11-29 | 25746 (11214) | 4510 | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Drop the two advisory ignores iroh 1.5.0 makes unneeded |
+| `b8b82ca` | 2026-11-29 | 25746 (11214) | 4510 | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Take iroh and iroh-relay 1.5.0 |
+| `50c985c` | 2026-11-29 | 25746 (11214) | 4510 | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | 51.5% | 390.1 KB / 127.6 KB | Add the self-service sync protocol state machine and simulation |
+| `6cf31fc` | 2026-11-28 | 23710 (10709) | 4369 | 2191 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Count and map iterators lazily, and refuse toArray() before chained ste… |
+| `e27904a` | 2026-11-28 | 23589 (10709) | 4355 | 2186 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Take the device migration test's origins with toArray() |
+| `ce478cd` | 2026-11-28 | 23589 (10709) | 4355 | 2186 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Report an iterator spread into an array, which toArray() says |
+| `112f123` | 2026-11-28 | 23522 (10709) | 4346 | 2182 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Refuse "kind" as a name, and rename the ones there were |
+| `d467ba3` | 2026-11-28 | 23431 (10709) | 4322 | 2177 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Take an array with toArray, count code points lazily, and type a test d… |
 
 ## How each metric is counted
 
@@ -72,6 +88,8 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
   - **TypeScript tests:** `*.test.ts`, `*.test.tsx` and `e2e/`.
   - **Rust tests:** `#[cfg(test)]` modules, `#[test]` functions and `*_test.rs` files in `crates/`.
 - **Lines of code:** Non-blank, non-comment source lines per segment (standard SLOC), measured from TypeScript 7's parsed AST trivia for TS/TSX/JS and our Rust scanner for `.rs`. Excludes blank/whitespace-only lines, line/block/doc comments, `.d.ts` declarations, generated `drizzle/` migrations, `dist/`, `node_modules/` and the archived `prototype/`.
+- **Lines of comments:** Non-blank lines containing line, block or doc comments (`//`, `/* ... */`, `/** ... */`, `///`, `//!`) in the same source files, measured from TypeScript 7's AST trivia and our Rust scanner (so comment-like text inside strings or template literals is never counted, and blank lines inside block comments are excluded). A line with code plus a trailing comment counts in both Lines and Comments.
+- **Bundle size:** Measured from a production `vite build` into a temporary folder, recording both uncompressed bytes and gzip level 9 bytes (capped at raw bytes for pre-compressed `.woff2` fonts), excluding `404.html` (SPA copy of `index.html`) and `_headers`. **Initial load** sums `index.html` plus the scripts, stylesheets, `modulepreload` chunks and preloaded fonts it references (tiers 1–2 in [`docs/LOADING.md`](LOADING.md)). The bundle chart plots non-WASM app assets in decimal KB so JS and CSS shifts stay visible alongside the WebAssembly totals in the table.
 - **Function length:** Non-blank, non-comment code lines per function, measured from TypeScript 7's parsed AST and trivia for TS/TSX/JS and our Rust scanner for `.rs`. Comments and docstrings never inflate a function's length. Anonymous one-expression callbacks (such as `.map((x) => x + 1)`) and `describe(...)` suite wrappers are not counted as standalone functions; inline expression callbacks contribute their branches to the enclosing function.
 - **Cyclomatic complexity:** Starts at 1 and adds 1 for each decision point (`if`, loops, `case` / additional `match` branches, `catch`, `let ... else`, ternary `?:`, `&&`, `||`, `??`, and Rust's `?`).
 - **Cognitive complexity:** Starts at 0 and weights control-flow nesting (`+1 + nesting` for `if`, `switch`/`match`, loops, `catch`, ternary `?:`; flat `+1` for `else if`, `else`, labeled `break`/`continue`, and each change of logical operator in a chain).

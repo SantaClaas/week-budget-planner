@@ -100,24 +100,45 @@ describe("metric statistics", () => {
         "typescript-tests": 80,
         "rust-tests": 70,
       },
+      commentLineCounts: {
+        app: 12,
+        "rust-crates": 18,
+        tooling: 9,
+        "typescript-tests": 4,
+        "rust-tests": 3,
+      },
       measurements,
       coverageBySegment: {
         app: { lines: { covered: 8, total: 10 }, functions: { covered: 1, total: 1 } },
         "rust-crates": { lines: { covered: 18, total: 20 }, functions: { covered: 1, total: 1 } },
         tooling: { lines: { covered: 15, total: 30 }, functions: { covered: 1, total: 2 } },
       },
+      bundle: {
+        initial: { raw: 40_000, gzip: 12_000 },
+        app: { raw: 100_000, gzip: 30_000 },
+        javascript: { raw: 70_000, gzip: 20_000 },
+        css: { raw: 20_000, gzip: 5000 },
+        fonts: { raw: 10_000, gzip: 10_000 },
+        wasm: { raw: 500_000, gzip: 200_000 },
+        total: { raw: 600_000, gzip: 230_000 },
+      },
     });
 
     expect(snapshot.combined.shipped.functions).toBe(2);
     expect(snapshot.combined.shipped.lines).toBe(300);
+    expect(snapshot.combined.shipped.comments).toBe(30);
     expect(snapshot.combined.shipped.length.median).toBe(15);
     expect(snapshot.combined.shipped.coverage?.lines).toEqual({ covered: 26, total: 30 });
     expect(snapshot.combined.typescript.functions).toBe(3);
     expect(snapshot.combined.typescript.lines).toBe(230);
+    expect(snapshot.combined.typescript.comments).toBe(25);
     expect(snapshot.combined.rust.functions).toBe(2);
     expect(snapshot.combined.rust.lines).toBe(270);
+    expect(snapshot.combined.rust.comments).toBe(21);
     expect(snapshot.combined.all.functions).toBe(5);
     expect(snapshot.combined.all.lines).toBe(500);
+    expect(snapshot.combined.all.comments).toBe(46);
     expect(snapshot.combined.all.coverage?.lines).toEqual({ covered: 41, total: 60 });
+    expect(snapshot.bundle?.initial).toEqual({ raw: 40_000, gzip: 12_000 });
   });
 });
