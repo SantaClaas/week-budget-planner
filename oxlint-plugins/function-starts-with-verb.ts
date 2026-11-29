@@ -1,6 +1,6 @@
 import { defineRule, type Ranged } from "@oxlint/plugins";
 
-import verbs from "./verbs.json" with { type: "json" };
+import { AUXILIARY_VERBS, HANDLER_PREPOSITION, VERBS } from "./words.ts";
 
 /**
  * A function whose name doesn't start with a verb is reported (see Functions under Names in
@@ -28,16 +28,9 @@ import verbs from "./verbs.json" with { type: "json" };
  * an accessor, so a name like `const cleanup = () => …` inside a function passes too.
  */
 
-/**
- * The verbs a function name may start with, from verbs.json, sorted and lowercase, which its test
- * checks. When a name starts with a verb that's missing, add it there instead of disabling the rule;
- * when it starts with a word that isn't a verb, rename the function. `layout` stands for "lay out",
- * as in `layoutWeek`, which reads better than `layOutWeek`.
- */
-const VERBS = new Set<string>(verbs);
-
-/** First words that are skipped: predicates, which name a question, and event handlers. */
-const SKIPPED_WORDS = new Set(["can", "has", "is", "on"]);
+/** Whether a first word is skipped: a predicate's auxiliary verb, or an event handler's `on`. */
+const isSkipped = (word: string): boolean =>
+  AUXILIARY_VERBS.has(word) || word === HANDLER_PREPOSITION;
 
 type Ancestor = { type: string; parent: Ancestor | null };
 
@@ -65,11 +58,11 @@ export default defineRule({
   create(context) {
     function check(node: Ranged, name: string): void {
       const word = readFirstWord(name);
-      if (word === undefined || SKIPPED_WORDS.has(word) || VERBS.has(word)) return;
+      if (word === undefined || isSkipped(word) || VERBS.has(word)) return;
 
       context.report({
         node,
-        message: `Start the function name with a verb: "${name}" starts with "${word}". If "${word}" is a verb, add it to oxlint-plugins/verbs.json.`,
+        message: `Start the function name with a verb: "${name}" starts with "${word}". If "${word}" is a verb, add it to the verbs in oxlint-plugins/words.json.`,
       });
     }
 

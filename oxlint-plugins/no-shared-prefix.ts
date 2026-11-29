@@ -1,5 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 
+import { AUXILIARY_VERBS, HANDLER_PREPOSITION } from "./words.ts";
+
 /**
  * Two or more properties of one object type, interface or class whose names start with the same
  * camelCase word are reported: `budgetMinutes` and `budgetCreatedAt` belong together under one
@@ -29,8 +31,9 @@ type Named = {
 const isNode = (value: unknown): value is Named =>
   typeof value === "object" && value !== null && "type" in value && "range" in value;
 
-/** The words that start a boolean or an event handler, not a group. */
-const SKIPPED_WORDS: ReadonlySet<string> = new Set(["is", "has", "can", "on"]);
+/** Whether a first word starts a boolean or an event handler, not a group. */
+const isSkipped = (word: string): boolean =>
+  AUXILIARY_VERBS.has(word) || word === HANDLER_PREPOSITION;
 
 /**
  * A camelCase name's first word: up to its first capital, digit or underscore, as
@@ -106,7 +109,7 @@ export default defineRule({
         seen.add(named.name);
 
         const word = readFirstWord(named.name);
-        if (SKIPPED_WORDS.has(word)) continue;
+        if (isSkipped(word)) continue;
 
         groups.set(word, [...(groups.get(word) ?? []), named]);
       }

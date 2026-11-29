@@ -1,6 +1,6 @@
 import { defineRule } from "@oxlint/plugins";
 
-import verbs from "./verbs.json" with { type: "json" };
+import { PREPOSITIONS, VERBS } from "./words.ts";
 
 /**
  * Three or more functions a module exports, or methods of one type, whose names go on from their verb
@@ -12,7 +12,7 @@ import verbs from "./verbs.json" with { type: "json" };
  * inside, and a module's split shows in what it offers.
  *
  * The noun is the first word after the verb, so `formatClock` and `formatClockRange` share
- * `Clock`. Names that don't start with a verb from verbs.json, such as predicates and handlers,
+ * `Clock`. Names that don't start with a verb from words.json, such as predicates and handlers,
  * aren't counted.
  *
  * It goes by shape: it compares words, not meaning, so a module of `sanitizeDayIndex`,
@@ -20,23 +20,6 @@ import verbs from "./verbs.json" with { type: "json" };
  * different things. Where a split by the noun would be wrong, the line disables the rule and says
  * why.
  */
-
-const VERBS: ReadonlySet<string> = new Set(verbs);
-
-/** Words that go on from a verb without naming a thing: `closeForReload`, `waitUntilReady`. */
-const PREPOSITIONS: ReadonlySet<string> = new Set([
-  "At",
-  "By",
-  "For",
-  "From",
-  "In",
-  "Into",
-  "Of",
-  "On",
-  "To",
-  "Until",
-  "With",
-]);
 
 /** How many functions with one noun the rule waits for. */
 const LIMIT = 3;
@@ -60,7 +43,7 @@ function readNoun(name: string): string | undefined {
   if (verb === undefined || !VERBS.has(verb)) return undefined;
 
   const noun = /^[A-Z][a-z0-9]*/u.exec(name.slice(verb.length))?.[0];
-  return noun === undefined || PREPOSITIONS.has(noun) ? undefined : noun;
+  return noun === undefined || PREPOSITIONS.has(noun.toLowerCase()) ? undefined : noun;
 }
 
 /**
