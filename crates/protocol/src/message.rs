@@ -71,11 +71,18 @@ pub(crate) struct Block {
     pub(crate) existence: Register<BlockExistence>,
 }
 
+/// The day hours: each end its own register, since the two never conflict.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DayHours {
+    pub(crate) start: Register<u8>,
+    pub(crate) end: Register<u8>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Settings {
-    pub(crate) day_start: Register<u8>,
-    pub(crate) day_end: Register<u8>,
+    pub(crate) day_hours: DayHours,
     pub(crate) example_loaded_at: Register<Option<String>>,
 }
 

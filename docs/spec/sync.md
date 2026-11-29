@@ -129,7 +129,7 @@ sequenceDiagram
 | register | its value, then its stamp's place in the stamps `u32` |
 | activity | id (text), then the registers name (text), hue `u16`, shape (text), budget (mode: week 0 or day 1, minutes `u32`, days `u8`), order key (text), existence (deleted `bool`) |
 | block | id (text), then the registers time (day `u8`, start `u16`, length `u16`) and existence (activity id text, deleted `bool`) |
-| settings | the registers day start `u8`, day end `u8`, example week loaded at (option of text) |
+| settings | the day hours, as the registers start `u8` and end `u8`, and the register example week loaded at (option of text) |
 | device | key 32 bytes, then the registers identity (relay text), name (text), membership (status: member 0, removed 1, temporary 2; proof as an option of bytes) |
 
 - **The version comes first** in a `Hello` and, through its change, in a `Rows`, so a message from a newer app is told apart before anything in its layout is read, and refused as a newer version rather than as invalid.
