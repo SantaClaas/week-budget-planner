@@ -123,7 +123,10 @@ describe("rows", () => {
   });
 
   it("merges the same whatever the order, and merging twice changes nothing", () => {
-    const first = change(rows, "10-0-a", (shown) => ({ ...shown, dayEnd: sanitizeDayEnd(23) }));
+    const first = change(rows, "10-0-a", (shown) => ({
+      ...shown,
+      dayHours: { ...shown.dayHours, end: sanitizeDayEnd(23) },
+    }));
     const rename = change(rows, "20-0-b", (shown) =>
       changeWork(shown, { name: createActivity({ name: "Office" }).name }),
     );

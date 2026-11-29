@@ -52,6 +52,15 @@ The lint rule `week-budget-planner/no-repeated-name` (in [`oxlint-plugins/`](../
 - **It goes by shape,** so a name that repeats a type only through another alias, or a variable read through another one, passes. A name someone else chose at an edge, a format's or a library's, disables the rule on its line and says why.
 - **When it was added,** it found two declarations on `main`, `Budget.budgetMinutes`, now `minutes`, and `Levels.levels` in [`scripts/build-colors.ts`](../../scripts/build-colors.ts), now `adjusted`, and fourteen reads, each renamed on the variable's side, such as the transport's `stream.stream`, now `handle.stream`.
 
+**Properties that start with the same word belong together.** If an `Activity` had `budgetMinutes` and `budgetCreatedAt`, they'd be one `budget` with `minutes` and `createdAt`: the shared word is a thing of its own, and the type should say so, so it can be passed, compared and documented as one. The plan's day hours are `dayHours: { start, end }`, not `dayStart` and `dayEnd`, after the glossary's term. Sometimes the better fix is a name for what each property is instead: a row's origin has `counter` and `sender`, not `changedAt` and `changedBy`.
+
+The lint rule `week-budget-planner/no-shared-prefix` (in [`oxlint-plugins/`](../../oxlint-plugins/)) fails on two or more properties of one object type, interface or class whose names start with the same camelCase word, the word alone included (`placed` beside `placedMinutes`).
+
+- **Functions pass:** methods and properties whose type is a function start with a verb, and `createActivityId` beside `createBlockId` are two things to do, not one thing.
+- **So do booleans and handlers:** names that start with `is`, `has`, `can` or `on`.
+- **It goes by shape.** It sees the declared names, not object literals, which fill a type declared elsewhere, and not keys written as strings, which belong to a format at an edge. A name someone else chose, such as Drizzle's keys for the `changed_at` and `changed_by` columns, disables the rule on its line and says why.
+- **When it was added,** it found nine types on `main`. The plan's `dayStart` and `dayEnd` became `dayHours`, which changed the stored format to version 2 (see [Data model](../spec/data-model.md)). Origin's `changedAt` and `changedBy` became `counter` and `sender`. An activity row's `weeklyBudget` and `placedMinutes` became `progress: { budget, placed }`, after the progress indicator they're for. The crate-age exception's `approvedBy` and `approvedOn` became `approval: { by, on }`. A shape's curve got points for `startX`, `startY` and the rest. A test's `sentByFirst` and `sentBySecond` turned out to be read nowhere and went.
+
 ### Storage keys
 
 **Prefix every key in `localStorage` and `sessionStorage`** with `week-budget-planner.`, as in `week-budget-planner.color-scheme`. Storage is shared by everything on the same origin, and in development that's every app that ever ran on the same `localhost` port, so an unprefixed key like `theme` is bound to collide.

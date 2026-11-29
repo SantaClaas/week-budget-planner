@@ -5,6 +5,8 @@ import { sanitizePlan } from "./sanitize.ts";
 import { createPredictableIds } from "./test-data.ts";
 import { PALETTE, SHAPES } from "./activity/look.ts";
 
+const readDayHours = (input: unknown) => sanitizePlan(input, createPredictableIds()).dayHours;
+
 describe("sanitize", () => {
   it("keeps the example week as it is", () => {
     const plan = sanitizePlan(exampleWeek, createPredictableIds());
@@ -54,7 +56,26 @@ describe("sanitize", () => {
     expect(plan.blocks[0]).toMatchObject({ day: 6, start: 1425, length: 1440 });
     expect(plan.blocks[1]).toMatchObject({ day: 2, start: 600, length: 45 });
     expect(plan.blocks[1]?.id).not.toBe("1");
-    expect(plan).toMatchObject({ dayStart: 12, dayEnd: 13, exampleLoadedAt: null });
+    expect(plan).toMatchObject({ dayHours: { start: 12, end: 13 }, exampleLoadedAt: null });
+  });
+
+  it("reads the day hours by the stored format's version", () => {
+    expect(readDayHours({ version: 2, dayHours: { start: 6, end: 23 } })).toEqual({
+      start: 6,
+      end: 23,
+    });
+    expect(readDayHours({ version: 2, dayHours: { start: 20, end: 3 } })).toEqual({
+      start: 12,
+      end: 13,
+    });
+    // Version 1's names mean nothing in version 2, and the reverse.
+    expect(readDayHours({ version: 2, dayStart: 6, dayEnd: 23 })).toEqual({ start: 7, end: 22 });
+    expect(readDayHours({ version: 1, dayHours: { start: 6, end: 23 } })).toEqual({
+      start: 7,
+      end: 22,
+    });
+    expect(readDayHours({ version: 1, dayStart: 6, dayEnd: 23 })).toEqual({ start: 6, end: 23 });
+    expect(readDayHours({ version: 2, dayHours: "morning" })).toEqual({ start: 7, end: 22 });
   });
 
   it("keeps a valid example time, normalized to UTC", () => {

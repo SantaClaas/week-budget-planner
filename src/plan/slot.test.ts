@@ -7,7 +7,7 @@ import {
   isFree,
   moveEmptySlot,
 } from "./slot.ts";
-import { sanitizeDayIndex, sanitizeDayMinute, sanitizeDayStart, sanitizeLength } from "./time.ts";
+import { sanitizeDayIndex, sanitizeDayMinute, sanitizeLength } from "./time.ts";
 import { type Block } from "./block/index.ts";
 import { createActivity, createBlock, createDayHours } from "./test-data.ts";
 
@@ -73,13 +73,13 @@ describe("slots", () => {
   });
 
   it("opens at the day hours or an earlier block start, ignoring overnight continuations", () => {
-    expect(findOpeningMinute({ dayStart: sanitizeDayStart(7), blocks: [] })).toBe(420);
+    expect(findOpeningMinute({ ...createDayHours(7, 22), blocks: [] })).toBe(420);
     expect(
-      findOpeningMinute({ dayStart: sanitizeDayStart(7), blocks: [createBlock({ start: 330 })] }),
+      findOpeningMinute({ ...createDayHours(7, 22), blocks: [createBlock({ start: 330 })] }),
     ).toBe(300);
     expect(
       findOpeningMinute({
-        dayStart: sanitizeDayStart(7),
+        ...createDayHours(7, 22),
         blocks: [createBlock({ start: 1320, length: 240 })],
       }),
     ).toBe(420);

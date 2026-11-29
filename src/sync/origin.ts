@@ -50,7 +50,7 @@ export const incrementChangeNumber = (value: ChangeNumber): Result<ChangeNumber,
  * device that sent it, or null when it was this device's own, by an action or by a merge whose
  * result no single other device holds.
  */
-export type Origin = { readonly changedAt: ChangeNumber; readonly changedBy: DeviceKey | null };
+export type Origin = { readonly counter: ChangeNumber; readonly sender: DeviceKey | null };
 
 /** Each row's origin, by the same keys as the rows. A row that was never written has none. */
 export type Origins = {
@@ -64,7 +64,7 @@ export type Origins = {
 export const createEmptyOrigins = (): Origins => ({
   activities: new Map(),
   blocks: new Map(),
-  settings: { changedAt: NO_CHANGE, changedBy: null },
+  settings: { counter: NO_CHANGE, sender: null },
   devices: new Map(),
 });
 
@@ -78,8 +78,8 @@ export const findLatestChange = (origins: Origins): ChangeNumber =>
     .values()
     .flatMap((each) => each.values())
     .reduce(
-      (latest, origin) => (origin.changedAt > latest ? origin.changedAt : latest),
-      origins.settings.changedAt,
+      (latest, origin) => (origin.counter > latest ? origin.counter : latest),
+      origins.settings.counter,
     );
 
 /** Rows by their ids. */
@@ -112,20 +112,20 @@ function noteWritten<Key, Row>(
 }
 
 /**
- * Notes one action of this device's: every row it wrote changed here, at `changedAt`.
+ * Notes one action of this device's: every row it wrote changed here, at `counter`.
  *
  * @param before - The rows before the action.
  * @param after - The rows after it, from `make()`.
  * @param origins - The origins before it.
- * @param changedAt - The counter's next value, which this write takes.
+ * @param counter - The counter's next value, which this write takes.
  */
 export function noteAction(
   before: Rows,
   after: Rows,
   origins: Origins,
-  changedAt: ChangeNumber,
+  counter: ChangeNumber,
 ): Origins {
-  const origin: Origin = { changedAt, changedBy: null };
+  const origin: Origin = { counter, sender: null };
   const findOrigin = (): Origin => origin;
   return {
     activities: noteWritten(before.activities, after.activities, origins.activities, findOrigin),
@@ -144,7 +144,7 @@ export function noteAction(
  * @param after - The rows after it, from `merge()`.
  * @param change - What the device sent, checked strictly.
  * @param origins - The origins before the merge.
- * @param changedAt - The counter's next value, which this write takes.
+ * @param counter - The counter's next value, which this write takes.
  * @param sender - The device that sent the change.
  */
 export function noteMerge(
@@ -152,7 +152,7 @@ export function noteMerge(
   after: Rows,
   change: Change,
   origins: Origins,
-  changedAt: ChangeNumber,
+  counter: ChangeNumber,
   sender: DeviceKey,
 ): Origins {
   /**
@@ -165,7 +165,7 @@ export function noteMerge(
     (key: Key, row: Row): Origin => {
       const sent = received.get(key);
       const isSenders = sent !== undefined && mergeRow(sent, row) === sent;
-      return { changedAt, changedBy: isSenders ? sender : null };
+      return { counter, sender: isSenders ? sender : null };
     };
   const findSettingsOrigin = (): Origin => {
     if (before.settings === after.settings) return origins.settings;
@@ -173,7 +173,7 @@ export function noteMerge(
     const isSenders =
       change.settings !== null &&
       mergeSettings(change.settings, after.settings) === change.settings;
-    return { changedAt, changedBy: isSenders ? sender : null };
+    return { counter, sender: isSenders ? sender : null };
   };
 
   return {
@@ -207,8 +207,7 @@ const isOwed = (
   origin: Origin | undefined,
   since: ChangeNumber,
   receiver: DeviceKey,
-): origin is Origin =>
-  origin !== undefined && origin.changedAt > since && origin.changedBy !== receiver;
+): origin is Origin => origin !== undefined && origin.counter > since && origin.sender !== receiver;
 
 /**
  * What another device hasn't got of this device's rows: every row that changed here after `since`,

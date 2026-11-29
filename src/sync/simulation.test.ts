@@ -178,8 +178,10 @@ function performRandomEdit(
 
   return {
     ...shown,
-    dayStart: sanitizeDayStart(random.pickInteger(5, 10)),
-    dayEnd: sanitizeDayEnd(random.pickInteger(18, 23)),
+    dayHours: {
+      start: sanitizeDayStart(random.pickInteger(5, 10)),
+      end: sanitizeDayEnd(random.pickInteger(18, 23)),
+    },
   };
 }
 

@@ -111,9 +111,8 @@ export type Exception = {
   name: string;
   version: string;
   reason: string;
-  /** Who agreed to take it early. */
-  approvedBy: string;
-  approvedOn: Temporal.PlainDate;
+  /** Who agreed to take it early, and on which day: `approved-by` and `approved-on` in Cargo.toml. */
+  approval: { by: string; on: Temporal.PlainDate };
   /** The last day it holds, if it should end before the version is old enough on its own. */
   until: Temporal.PlainDate | undefined;
 };
@@ -166,7 +165,7 @@ function readException(entry: unknown, position: string): Exception | string[] {
     return problems;
   }
 
-  return { name, version, reason, approvedBy, approvedOn, until };
+  return { name, version, reason, approval: { by: approvedBy, on: approvedOn }, until };
 }
 
 /**

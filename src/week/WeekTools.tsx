@@ -30,7 +30,7 @@ const readOnlyState = (planner: Planner): "true" | undefined =>
 
 /** "07:00–22:00". */
 const formatDayHours = (plan: Plan): string =>
-  formatClockRange(plan.dayStart * 60, plan.dayEnd * 60);
+  formatClockRange(plan.dayHours.start * 60, plan.dayHours.end * 60);
 
 /** One hour's choice in a day-hours select. */
 function HourOptions(properties: { hours: number[]; selected: number }): JSX.Element {
@@ -109,15 +109,23 @@ export function DayHours(properties: {
         <label class="hour-select">
           <span class="label-large">Start</span>
           <select
-            onChange={change((plan, hour) => ({ ...plan, dayStart: sanitizeDayStart(hour) }))}
+            onChange={change((plan, hour) => ({
+              ...plan,
+              dayHours: { ...plan.dayHours, start: sanitizeDayStart(hour) },
+            }))}
           >
-            <HourOptions hours={STARTS} selected={properties.plan.dayStart} />
+            <HourOptions hours={STARTS} selected={properties.plan.dayHours.start} />
           </select>
         </label>
         <label class="hour-select">
           <span class="label-large">End</span>
-          <select onChange={change((plan, hour) => ({ ...plan, dayEnd: sanitizeDayEnd(hour) }))}>
-            <HourOptions hours={ENDS} selected={properties.plan.dayEnd} />
+          <select
+            onChange={change((plan, hour) => ({
+              ...plan,
+              dayHours: { ...plan.dayHours, end: sanitizeDayEnd(hour) },
+            }))}
+          >
+            <HourOptions hours={ENDS} selected={properties.plan.dayHours.end} />
           </select>
         </label>
       </section>

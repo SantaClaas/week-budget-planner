@@ -1,6 +1,6 @@
 import type { Activity } from "../plan/activity/index.ts";
 import type { Block } from "../plan/block/index.ts";
-import type { Plan } from "../plan/index.ts";
+import type { DayHours, Plan } from "../plan/index.ts";
 import type { Result } from "../result.ts";
 
 /**
@@ -29,14 +29,13 @@ type EntityChange<Value extends Entity> = {
   index: number;
 };
 
-/** The plan's own fields a change can set, besides its lists. */
-type Fields = Pick<Plan, "dayStart" | "dayEnd" | "exampleLoadedAt">;
+/**
+ * The plan's own fields a change set, besides its lists. Each end of the day hours is a field of
+ * its own, so another tab can change one end without keeping this tab from undoing the other.
+ */
+type Fields = { dayHours: Partial<DayHours> } & Partial<Pick<Plan, "exampleLoadedAt">>;
 
-const FIELD_NAMES = [
-  "dayStart",
-  "dayEnd",
-  "exampleLoadedAt",
-] as const satisfies readonly (keyof Fields)[];
+const DAY_HOURS_ENDS = ["start", "end"] as const satisfies readonly (keyof DayHours)[];
 
 /**
  * The ids of the activities in the list both before and after a change, in each order: what a
@@ -51,7 +50,7 @@ export type Step = {
   order: Order;
   blocks: EntityChange<Block>[];
   /** The fields the change set: their values before and after. */
-  fields: { before: Partial<Fields>; after: Partial<Fields> };
+  fields: { before: Fields; after: Fields };
 };
 
 /** Whether two records hold the same values, or are both missing. */
@@ -105,21 +104,31 @@ function compareOrder(before: readonly Entity[], after: readonly Entity[]): Orde
   return isSameOrder(order.before, order.after) ? undefined : order;
 }
 
-/** What the change from `before` to `after` did. */
-export function record(before: Plan, after: Plan): Step {
-  const fields: Step["fields"] = { before: {}, after: {} };
-  for (const name of FIELD_NAMES) {
-    if (before[name] === after[name]) continue;
+/** The plan's own fields the change from `before` to `after` set, with their values before and after. */
+function compareFields(before: Plan, after: Plan): Step["fields"] {
+  const fields: Step["fields"] = { before: { dayHours: {} }, after: { dayHours: {} } };
+  for (const end of DAY_HOURS_ENDS) {
+    if (before.dayHours[end] === after.dayHours[end]) continue;
 
-    Object.assign(fields.before, { [name]: before[name] });
-    Object.assign(fields.after, { [name]: after[name] });
+    fields.before.dayHours[end] = before.dayHours[end];
+    fields.after.dayHours[end] = after.dayHours[end];
   }
 
+  if (before.exampleLoadedAt !== after.exampleLoadedAt) {
+    fields.before.exampleLoadedAt = before.exampleLoadedAt;
+    fields.after.exampleLoadedAt = after.exampleLoadedAt;
+  }
+
+  return fields;
+}
+
+/** What the change from `before` to `after` did. */
+export function record(before: Plan, after: Plan): Step {
   return {
     activities: compareLists(before.activities, after.activities),
     order: compareOrder(before.activities, after.activities),
     blocks: compareLists(before.blocks, after.blocks),
-    fields,
+    fields: compareFields(before, after),
   };
 }
 
@@ -128,7 +137,8 @@ export const isEmpty = (step: Step): boolean =>
   step.activities.length === 0 &&
   step.order === undefined &&
   step.blocks.length === 0 &&
-  Object.keys(step.fields.after).length === 0;
+  Object.keys(step.fields.after.dayHours).length === 0 &&
+  !("exampleLoadedAt" in step.fields.after);
 
 /** Whether every entity the changes touched is still as the change left it. */
 const isListUnchanged = <Value extends Entity>(
@@ -221,9 +231,12 @@ function revertOrder<Value extends Entity>(list: readonly Value[], order: Order)
  *   step.
  */
 export function revert(plan: Plan, step: Step): Result<Plan, "conflict"> {
-  const isFieldUnchanged = FIELD_NAMES.every(
-    (name) => !(name in step.fields.after) || plan[name] === step.fields.after[name],
-  );
+  const { after } = step.fields;
+  const isFieldUnchanged =
+    DAY_HOURS_ENDS.every(
+      (end) => after.dayHours[end] === undefined || plan.dayHours[end] === after.dayHours[end],
+    ) &&
+    (!("exampleLoadedAt" in after) || plan.exampleLoadedAt === after.exampleLoadedAt);
   const isUnchanged =
     isFieldUnchanged &&
     isListUnchanged(plan.activities, step.activities) &&
@@ -231,9 +244,11 @@ export function revert(plan: Plan, step: Step): Result<Plan, "conflict"> {
     isListUnchanged(plan.blocks, step.blocks);
   if (!isUnchanged) return "conflict";
 
+  const { dayHours, ...before } = step.fields.before;
   const reverted: Plan = {
     ...plan,
-    ...step.fields.before,
+    ...before,
+    dayHours: { ...plan.dayHours, ...dayHours },
     activities: revertOrder(revertList(plan.activities, step.activities), step.order),
     blocks: revertList(plan.blocks, step.blocks),
   };

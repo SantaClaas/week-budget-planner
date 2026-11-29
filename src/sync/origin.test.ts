@@ -126,10 +126,10 @@ describe("the counter's values", () => {
   });
 });
 
-/** This device's own change at `changedAt`. */
-const createOriginAt = (changedAt: number) => ({
-  changedAt: createChangeNumber(changedAt),
-  changedBy: null,
+/** This device's own change at `counter`. */
+const createOriginAt = (counter: number) => ({
+  counter: createChangeNumber(counter),
+  sender: null,
 });
 
 describe("the latest change among the rows", () => {
@@ -153,12 +153,15 @@ describe("noting an action", () => {
     const device = createTestDevice(phone, convertPlan(plan));
     act(device, 1_763_200_000_000, (shown) => shown);
     act(device, 1_763_200_000_001, moveBlock("1", 0));
-    const one = { changedAt: 2, changedBy: null };
+    const one = { counter: 2, sender: null };
     expect([...device.origins.blocks]).toEqual([["1", one]]);
     expect(device.origins.activities.size).toBe(0);
-    expect(device.origins.settings).toEqual({ changedAt: 0, changedBy: null });
-    act(device, 1_763_200_000_002, (shown) => ({ ...shown, dayStart: sanitizeDayStart(6) }));
-    expect(device.origins.settings).toEqual({ changedAt: 3, changedBy: null });
+    expect(device.origins.settings).toEqual({ counter: 0, sender: null });
+    act(device, 1_763_200_000_002, (shown) => ({
+      ...shown,
+      dayHours: { ...shown.dayHours, start: sanitizeDayStart(6) },
+    }));
+    expect(device.origins.settings).toEqual({ counter: 3, sender: null });
     expect(device.origins.blocks.get(requireValue(plan.blocks[0], "block").id)).toEqual(one);
   });
 });
@@ -169,7 +172,7 @@ describe("noting a merge", () => {
     const receiver = createTestDevice(laptop, convertPlan(plan));
     act(sender, 1_763_200_000_000, moveBlock("1", 0));
     sync(sender, receiver);
-    expect([...receiver.origins.blocks]).toEqual([["1", { changedAt: 1, changedBy: phone }]]);
+    expect([...receiver.origins.blocks]).toEqual([["1", { counter: 1, sender: phone }]]);
     // Work came along with its block, the same as the laptop holds it, so nothing was written.
     expect(receiver.origins.activities.size).toBe(0);
   });
@@ -182,7 +185,7 @@ describe("noting a merge", () => {
     act(receiver, 1_763_200_000_005, renameWork("Job"));
     sync(sender, receiver);
     const work = requireValue(plan.activities[0], "activity").id;
-    expect(receiver.origins.activities.get(work)).toEqual({ changedAt: 2, changedBy: null });
+    expect(receiver.origins.activities.get(work)).toEqual({ counter: 2, sender: null });
     expect(receiver.rows.activities.get(work)).toMatchObject({
       name: { value: "Job" },
       hue: { value: 152 },
@@ -201,14 +204,20 @@ describe("noting a merge", () => {
     sync(sender, receiver);
     // The laptop's later name wins, so its row stays its own change 1.
     const work = requireValue(plan.activities[0], "activity").id;
-    expect(receiver.origins.activities.get(work)).toEqual({ changedAt: 1, changedBy: null });
+    expect(receiver.origins.activities.get(work)).toEqual({ counter: 1, sender: null });
   });
 
   it("notes settings and a device that came out as neither side's as this device's own", () => {
     const sender = createTestDevice(phone, convertPlan(plan));
     const receiver = createTestDevice(laptop, convertPlan(plan));
-    act(sender, 1_763_200_000_000, (shown) => ({ ...shown, dayStart: sanitizeDayStart(6) }));
-    act(receiver, 1_763_200_000_005, (shown) => ({ ...shown, dayEnd: sanitizeDayEnd(20) }));
+    act(sender, 1_763_200_000_000, (shown) => ({
+      ...shown,
+      dayHours: { ...shown.dayHours, start: sanitizeDayStart(6) },
+    }));
+    act(receiver, 1_763_200_000_005, (shown) => ({
+      ...shown,
+      dayHours: { ...shown.dayHours, end: sanitizeDayEnd(20) },
+    }));
     const device = createDevice("d", createStamp(1_763_200_000_000, 0, "phone"));
     const renamedHere: DeviceRow = {
       ...device,
@@ -228,9 +237,11 @@ describe("noting a merge", () => {
     const change = { ...takeSnapshot(sender.rows), devices: [removedThere] };
     const merged = merge(held, change);
     const origins = noteMerge(held, merged, change, receiver.origins, createChangeNumber(4), phone);
-    expect(merged.settings).toMatchObject({ dayStart: { value: 6 }, dayEnd: { value: 20 } });
-    expect(origins.settings).toEqual({ changedAt: 4, changedBy: null });
-    expect(origins.devices.get(device.id)).toEqual({ changedAt: 4, changedBy: null });
+    expect(merged.settings).toMatchObject({
+      dayHours: { start: { value: 6 }, end: { value: 20 } },
+    });
+    expect(origins.settings).toEqual({ counter: 4, sender: null });
+    expect(origins.devices.get(device.id)).toEqual({ counter: 4, sender: null });
   });
 
   it("leaves a device the merge didn't alter as it was", () => {
@@ -238,7 +249,7 @@ describe("noting a merge", () => {
     const rows = { ...convertPlan(plan), devices: new Map([[device.id, device]]) };
     const origins = {
       ...createEmptyOrigins(),
-      devices: new Map([[device.id, { changedAt: createChangeNumber(1), changedBy: null }]]),
+      devices: new Map([[device.id, { counter: createChangeNumber(1), sender: null }]]),
     };
     const change = { ...takeSnapshot(rows), devices: [createDevice("d")] };
     const noted = noteMerge(
@@ -249,14 +260,17 @@ describe("noting a merge", () => {
       createChangeNumber(2),
       phone,
     );
-    expect(noted.devices.get(device.id)).toEqual({ changedAt: 1, changedBy: null });
+    expect(noted.devices.get(device.id)).toEqual({ counter: 1, sender: null });
   });
 
   it("notes settings and devices the same way", () => {
     const sender = createTestDevice(phone, convertPlan(plan));
     const receiver = createTestDevice(laptop, convertPlan(plan));
     const device = createDevice("d", createStamp(1_763_200_000_000, 0, "phone"));
-    act(sender, 1_763_200_000_000, (shown) => ({ ...shown, dayStart: sanitizeDayStart(6) }));
+    act(sender, 1_763_200_000_000, (shown) => ({
+      ...shown,
+      dayHours: { ...shown.dayHours, start: sanitizeDayStart(6) },
+    }));
     const change = { ...takeSnapshot(sender.rows), devices: [device] };
     const merged = merge(receiver.rows, change);
     const origins = noteMerge(
@@ -267,8 +281,8 @@ describe("noting a merge", () => {
       createChangeNumber(4),
       phone,
     );
-    expect(origins.settings).toEqual({ changedAt: 4, changedBy: phone });
-    expect(origins.devices.get(device.id)).toEqual({ changedAt: 4, changedBy: phone });
+    expect(origins.settings).toEqual({ counter: 4, sender: phone });
+    expect(origins.devices.get(device.id)).toEqual({ counter: 4, sender: phone });
   });
 });
 
@@ -276,7 +290,10 @@ describe("collecting what another device hasn't got", () => {
   it("gives every row that changed after the point it has, as it is now", () => {
     const device = createTestDevice(phone, convertPlan(plan));
     act(device, 1_763_200_000_000, moveBlock("1", 0));
-    act(device, 1_763_200_000_001, (shown) => ({ ...shown, dayStart: sanitizeDayStart(6) }));
+    act(device, 1_763_200_000_001, (shown) => ({
+      ...shown,
+      dayHours: { ...shown.dayHours, start: sanitizeDayStart(6) },
+    }));
     act(device, 1_763_200_000_002, moveBlock("1", 60));
     expect(listIds(collectSince(device.rows, device.origins, NO_CHANGE, laptop))).toEqual({
       activities: ["work"],
@@ -329,7 +346,7 @@ describe("collecting what another device hasn't got", () => {
     sync(laptopDevice, tabletDevice);
     const block = requireValue(plan.blocks[0], "block").id;
     expect(tabletDevice.rows.blocks.get(block)?.time.value.start).toBe(0);
-    expect(tabletDevice.origins.blocks.get(block)).toEqual({ changedAt: 1, changedBy: laptop });
+    expect(tabletDevice.origins.blocks.get(block)).toEqual({ counter: 1, sender: laptop });
   });
 
   it("sorts what it gives by id", () => {

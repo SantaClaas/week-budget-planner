@@ -19,7 +19,10 @@ const plan: Plan = {
 };
 
 const listIds = (shown: Plan): string[] => shown.activities.map((activity) => activity.id);
-const setDayStart = (shown: Plan): Plan => ({ ...shown, dayStart: sanitizeDayStart(9) });
+const setDayStart = (shown: Plan): Plan => ({
+  ...shown,
+  dayHours: { ...shown.dayHours, start: sanitizeDayStart(9) },
+});
 const rename = (shown: Plan, id: string, name: string): Plan =>
   activityList.update(shown, createActivityId(id), {
     ...(shown.activities.find((activity) => activity.id === id) ?? work),
@@ -92,9 +95,12 @@ describe("replaying an action on a plan that changed since", () => {
   });
 
   it("sets the day hours the action set, and keeps the end set since", () => {
-    const now = { ...plan, dayEnd: sanitizeDayEnd(20) };
-    const replayed = replay(now, plan, { ...plan, dayStart: sanitizeDayStart(9) });
-    expect(replayed).toMatchObject({ dayStart: 9, dayEnd: 20 });
+    const now = { ...plan, dayHours: { ...plan.dayHours, end: sanitizeDayEnd(20) } };
+    const replayed = replay(now, plan, {
+      ...plan,
+      dayHours: { ...plan.dayHours, start: sanitizeDayStart(9) },
+    });
+    expect(replayed).toMatchObject({ dayHours: { start: 9, end: 20 } });
   });
 
   describe.each([
@@ -129,7 +135,7 @@ describe("replaying an action on a plan that changed since", () => {
       ...plan,
       blocks: [createBlock({ ...first, activityId: "work", ...changed }), ...rest],
     };
-    const otherAction = { ...plan, dayStart: sanitizeDayStart(9) };
+    const otherAction = { ...plan, dayHours: { ...plan.dayHours, start: sanitizeDayStart(9) } };
     expect(replay(moved, plan, otherAction).blocks[0]).toEqual(moved.blocks[0]);
     expect(replay(otherAction, plan, moved).blocks[0]).toEqual(moved.blocks[0]);
   });
@@ -149,7 +155,7 @@ describe("replaying an action on a plan that changed since", () => {
 
   it("removes the block the action removed, and keeps the others", () => {
     const after = { ...plan, blocks: plan.blocks.slice(1) };
-    const now = { ...plan, dayEnd: sanitizeDayEnd(20) };
+    const now = { ...plan, dayHours: { ...plan.dayHours, end: sanitizeDayEnd(20) } };
     expect(replay(now, plan, after).blocks.map((block) => block.id)).toEqual(["2"]);
   });
 

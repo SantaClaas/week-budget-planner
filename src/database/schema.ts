@@ -106,6 +106,7 @@ const createOriginColumns = () => ({
  */
 const checkOrigin = (
   table: string,
+  // oxlint-disable-next-line week-budget-planner/no-shared-prefix -- Drizzle's names for the columns changed_at and changed_by, which the repository reads into an Origin.
   columns: { changedAt: AnySQLiteColumn; changedBy: AnySQLiteColumn },
 ) => [
   check(`${table}_changed_at`, sql`${columns.changedAt} >= 0`),
