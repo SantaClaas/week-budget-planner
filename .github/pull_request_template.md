@@ -7,7 +7,8 @@ the issue it's for. Decisions a reviewer should weigh go here too, each with its
 
 <!--
 Two ways through the diff, each a short numbered list of files or folders with a few words on what
-to look at. A small change may need only one of them, or a single line.
+to look at. A small change may need only one of them, or a single line. Written by hand until a
+review tool can give the order itself (SantaClaas/week-budget-planner#155).
 -->
 
 **Bottom-up**, from the pieces to what they make, the way a file reads (see "Declare before use" in
