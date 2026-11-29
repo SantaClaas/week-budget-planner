@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { parseArguments } from "./build-metrics.ts";
-import { parseHistory } from "./metric/history.ts";
+import { parse as parseHistory } from "./metric/history.ts";
 
 describe("metrics script CLI and history", () => {
   it("parses record, render and backfill flags", () => {

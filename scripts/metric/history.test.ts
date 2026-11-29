@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { formatHistory, mergeHistory, parseHistory, parseSnapshotLine } from "./history.ts";
+import {
+  parseSnapshotLine,
+  format as formatHistory,
+  merge as mergeHistory,
+  parse as parseHistory,
+} from "./history.ts";
 import { createSnapshot, type Snapshot } from "./statistics.ts";
 
 function buildSnapshot(commit: string, date: string, subject: string): Snapshot {

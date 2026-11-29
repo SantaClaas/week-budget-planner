@@ -156,7 +156,7 @@ export function parseSnapshotLine(line: string): Snapshot {
 }
 
 /** Parses a full history.jsonl string into Snapshots. */
-export function parseHistory(text: string): Snapshot[] {
+export function parse(text: string): Snapshot[] {
   return text
     .split("\n")
     .values()
@@ -167,7 +167,7 @@ export function parseHistory(text: string): Snapshot[] {
 }
 
 /** Formats Snapshots as newline-delimited JSON with a trailing newline. */
-export function formatHistory(snapshots: readonly Snapshot[]): string {
+export function format(snapshots: readonly Snapshot[]): string {
   if (snapshots.length === 0) return "";
 
   return `${snapshots.map((snapshot) => JSON.stringify(snapshot)).join("\n")}\n`;
@@ -177,10 +177,7 @@ export function formatHistory(snapshots: readonly Snapshot[]): string {
  * Merges incoming snapshots into existing history, replacing any entry with the same commit hash
  * and preserving chronological order by ISO timestamp (then existing order for ties).
  */
-export function mergeHistory(
-  existing: readonly Snapshot[],
-  incoming: readonly Snapshot[],
-): Snapshot[] {
+export function merge(existing: readonly Snapshot[], incoming: readonly Snapshot[]): Snapshot[] {
   const order = new Map<string, number>();
   const byCommit = new Map<string, Snapshot>();
   let sequence = 0;
@@ -206,10 +203,10 @@ export function mergeHistory(
 }
 
 /** Reads history.jsonl from disk, returning an empty list when the file does not exist yet. */
-export function readHistoryFile(path: string): Snapshot[] {
+export function readFile(path: string): Snapshot[] {
   if (!existsSync(path)) return [];
 
-  return parseHistory(readFileSync(path, "utf8"));
+  return parse(readFileSync(path, "utf8"));
 }
 
 /** Previously recorded coverage and bundle measurements keyed by full commit hash. */
@@ -285,7 +282,7 @@ export function readExistingMeasurements(path: string): PreservedMeasurements {
 }
 
 /** Writes snapshots to history.jsonl, creating parent directories if needed. */
-export function writeHistoryFile(path: string, snapshots: readonly Snapshot[]): void {
+export function writeFile(path: string, snapshots: readonly Snapshot[]): void {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, formatHistory(snapshots));
+  writeFileSync(path, format(snapshots));
 }

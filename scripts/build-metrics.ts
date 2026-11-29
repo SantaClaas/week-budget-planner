@@ -25,12 +25,12 @@ import { collectBundleMetrics } from "./metric/bundle.ts";
 import { renderAllCharts } from "./metric/chart.ts";
 import { collectRustCoverage, collectTypeScriptCoverage } from "./metric/coverage.ts";
 import {
-  formatHistory,
-  mergeHistory,
   readExistingMeasurements,
-  readHistoryFile,
-  writeHistoryFile,
   type PreservedMeasurements,
+  format as formatHistory,
+  merge as mergeHistory,
+  readFile as readHistoryFile,
+  writeFile as writeHistoryFile,
 } from "./metric/history.ts";
 import { renderReport } from "./metric/report.ts";
 import { measureRust, type RustMetrics } from "./metric/rust.ts";
