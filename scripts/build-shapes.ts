@@ -44,7 +44,8 @@ const MATERIAL_SHAPES =
 type Point = { x: number; y: number };
 
 /** One cubic Bézier curve, as the Kotlin program prints it: [x0, y0, c0x, c0y, c1x, c1y, x1, y1]. */
-type Cubic = { start: Point; control0: Point; control1: Point; end: Point };
+/** A curve's start, its two control points in order, and its end. */
+type Cubic = { start: Point; controls: [Point, Point]; end: Point };
 
 /** Checks the Kotlin program's output: every shape name maps to a list of 8 numbers per curve. */
 function readCubics(value: unknown): Map<string, Cubic[]> {
@@ -72,8 +73,7 @@ function readCubics(value: unknown): Map<string, Cubic[]> {
         });
         return {
           start: readPoint(0),
-          control0: readPoint(2),
-          control1: readPoint(4),
+          controls: [readPoint(2), readPoint(4)],
           end: readPoint(6),
         };
       }),
@@ -206,8 +206,8 @@ const lines = [...cubics].map(([name, curves]) => {
   if (first === undefined) throw new Error(`The shape ${name} has no curves.`);
 
   const segments = curves.map(
-    ({ control0, control1, end }) =>
-      `curve to ${formatPoint(end)} with ${formatPoint(control0)} / ${formatPoint(control1)}`,
+    ({ controls: [startControl, endControl], end }) =>
+      `curve to ${formatPoint(end)} with ${formatPoint(startControl)} / ${formatPoint(endControl)}`,
   );
   return `  --shape-${name}: shape(from ${formatPoint(first.start)}, ${segments.join(", ")}, close);`;
 });

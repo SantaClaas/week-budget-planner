@@ -3,11 +3,14 @@ import type { IdGenerator } from "./id.ts";
 import { sanitizePlan } from "./sanitize.ts";
 import { createEmptyPlan, type Plan } from "./index.ts";
 
+/** The newest version of the stored format this app reads and writes. */
+const LATEST_VERSION = 2;
+
 /** The stored format, as in examples/example-week.json, with keys in a stable order. */
 export function serialize(plan: Plan): string {
   return JSON.stringify(
     {
-      version: 2,
+      version: LATEST_VERSION,
       exampleLoadedAt: plan.exampleLoadedAt,
       dayHours: { start: plan.dayHours.start, end: plan.dayHours.end },
       activities: plan.activities.map(({ id, name, hue, shape, mode, budgetMinutes, days }) => ({
@@ -31,9 +34,6 @@ export function serialize(plan: Plan): string {
     2,
   );
 }
-
-/** The newest version of the stored format this app reads and writes. */
-const LATEST_VERSION = 2;
 
 /** Whether a newer version of the app wrote the data: a `version` above the latest. */
 const isFromNewerVersion = (data: unknown): boolean =>

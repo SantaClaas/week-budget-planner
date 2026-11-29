@@ -41,6 +41,13 @@ new RuleTester().run("no-shared-prefix", rule, {
       code: "type Flags = { hasName: boolean; hasHue: boolean; canSave: boolean; canUndo: boolean };",
       filename,
     },
+    // An optional function, written as a union for exactOptionalPropertyTypes.
+    {
+      code: "type Handlers = { createA: (() => void) | undefined; createB?: (() => void) | null };",
+      filename,
+    },
+    // A getter and its setter are one property.
+    { code: "class Plan { get dayHours() { return 0; } set dayHours(value) {} }", filename },
     // A key written as a string belongs to a format at the edge.
     { code: 'type Exception = { "approved-by": string; "approved-on": string };', filename },
     // A computed key is no name.
@@ -58,6 +65,14 @@ new RuleTester().run("no-shared-prefix", rule, {
     { code: "class Origin { changedAt = 0; changedBy = null; }", filename, errors: 1 },
     // The word alone and a longer name.
     { code: "type Row = { placed: string; placedMinutes: number };", filename, errors: 1 },
+    // Numbered siblings, split at the digit as function-starts-with-verb splits a name.
+    { code: "type Cubic = { control0: Point; control1: Point };", filename, errors: 1 },
+    // A class's getters are properties.
+    {
+      code: "class Plan { get dayStart() { return 7; } get dayEnd() { return 22; } }",
+      filename,
+      errors: 1,
+    },
     // A type written inline, in a parameter.
     {
       code: "function read(record: { changedAt: number; changedBy: string }) {}",
