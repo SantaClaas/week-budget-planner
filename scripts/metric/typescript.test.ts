@@ -9,8 +9,9 @@ import { measureTypeScript } from "./typescript.ts";
 const APP_CODE = `// Leading comment does not count.
 export function evaluate(a: boolean, b: boolean, c: boolean, items: number[]): number {
   /* Multi-line
+
      comment ignored */
-  const doubled = items.map((item) => item * 2);
+  const doubled = items.map((item) => item * 2); // trailing comment
   if (a && b || c) {
     for (const value of doubled) {
       if (value > 10) return value;
@@ -19,7 +20,7 @@ export function evaluate(a: boolean, b: boolean, c: boolean, items: number[]): n
   return a ? 1 : 0;
 }
 
-export const readConstant = (name: string): string => \`\${name} #1f2328\`;
+export const readConstant = (name: string): string => \`\${name} #1f2328 // not a comment\`;
 `;
 
 const TEST_CODE = `import { describe, expect, it } from "vitest";
@@ -65,7 +66,7 @@ describe("TypeScript function metrics", () => {
     expect(evaluate).toMatchObject({
       file: "src/example.ts",
       segment: "app",
-      // 9 non-comment lines (excludes the 2-line block comment inside evaluate).
+      // 9 non-comment lines (excludes the block comment inside evaluate).
       lines: 9,
       // 1 base + 1 outer if + 2 logical ops (&&, ||) + 1 for-of + 1 inner if + 1 ternary = 7
       cyclomatic: 7,
@@ -85,6 +86,8 @@ describe("TypeScript function metrics", () => {
     expect(result.measurements.filter((item) => item.segment === "app")).toHaveLength(2);
     // 9 lines in evaluate + 1 line in readConstant (comments and blanks excluded).
     expect(result.lineCounts.get("app")).toBe(10);
+    // 1 leading comment + 2 non-blank lines in block comment + 1 trailing comment (ignores string).
+    expect(result.commentLineCounts.get("app")).toBe(4);
   });
 
   it("measures test callbacks without counting describe wrappers as giant functions", () => {
@@ -94,5 +97,6 @@ describe("TypeScript function metrics", () => {
     expect(testMeasurements).toHaveLength(1);
     expect(testMeasurements[0]?.lines).toBe(3);
     expect(result.lineCounts.get("typescript-tests")).toBe(6);
+    expect(result.commentLineCounts.get("typescript-tests")).toBe(0);
   });
 });

@@ -28,6 +28,7 @@ pub fn parse_value(input: &str) -> Result<usize, ()> {
 
 #[cfg(test)]
 mod tests {
+    // Test helper comment.
     #[test]
     fn checks_parse_value() {
         let _ = super::parse_value("hi");
@@ -37,11 +38,15 @@ mod tests {
 
     const result = measureRustSource(source, "crates/server/src/example.rs", false);
     expect(result.testSubmodules).toEqual(["extra_tests"]);
-    expect(result.testLineRanges).toEqual([{ start: 24, end: 29 }]);
+    expect(result.testLineRanges).toEqual([{ start: 24, end: 30 }]);
     // 2 lines (`#[cfg(test)]` + `mod extra_tests;`) + 13 lines in `parse_value` + `#[cfg(test)]` above `mod tests` = 16.
     expect(result.shippedLines).toBe(16);
-    // 6 lines inside `mod tests { ... }` (lines 24..29).
+    // 6 code lines inside `mod tests { ... }` (the comment line does not count as code).
     expect(result.testLines).toBe(6);
+    // 3 shipped comment lines: `/// Doc ...`, `// Line ...`, `/* Nested ... */`.
+    expect(result.shippedCommentLines).toBe(3);
+    // 1 comment line inside `mod tests`.
+    expect(result.testCommentLines).toBe(1);
 
     const shipped = result.measurements.find((item) => item.name === "parse_value");
     expect(shipped).toMatchObject({

@@ -6,6 +6,8 @@ import { dirname } from "node:path";
 
 import { ROLLUPS, SEGMENTS, type Rollup, type Segment } from "./segment.ts";
 import type {
+  BundleMetrics,
+  ByteSize,
   CoverageRatio,
   CoverageTotals,
   Distribution,
@@ -61,12 +63,36 @@ function parseCoverageTotals(value: unknown): CoverageTotals {
   };
 }
 
+function parseByteSize(value: unknown): ByteSize {
+  if (!isRecord(value)) throw new Error("Expected byte size object.");
+
+  return {
+    raw: readNumber(value, "raw"),
+    gzip: readNumber(value, "gzip"),
+  };
+}
+
+function parseBundleMetrics(value: unknown): BundleMetrics {
+  if (!isRecord(value)) throw new Error("Expected bundle metrics object.");
+
+  return {
+    initial: parseByteSize(value["initial"]),
+    app: parseByteSize(value["app"]),
+    javascript: parseByteSize(value["javascript"]),
+    css: parseByteSize(value["css"]),
+    fonts: parseByteSize(value["fonts"]),
+    wasm: parseByteSize(value["wasm"]),
+    total: parseByteSize(value["total"]),
+  };
+}
+
 function parseSummary(value: unknown): Summary {
   if (!isRecord(value)) throw new Error("Expected summary object.");
 
   const summary: Summary = {
     files: readNumber(value, "files"),
     lines: readNumber(value, "lines"),
+    comments: readNumber(value, "comments"),
     functions: readNumber(value, "functions"),
     length: parseDistribution(value["length"]),
     cyclomatic: parseDistribution(value["cyclomatic"]),
@@ -116,13 +142,16 @@ export function parseSnapshotLine(line: string): Snapshot {
     if (combined[rollup] === undefined) throw new Error(`Missing rollup "${rollup}".`);
   }
 
-  return {
+  const snapshot: Snapshot = {
     commit: readString(parsed, "commit"),
     date: readString(parsed, "date"),
     subject: readString(parsed, "subject"),
     segments,
     combined,
   };
+  if (parsed["bundle"] !== undefined) snapshot.bundle = parseBundleMetrics(parsed["bundle"]);
+
+  return snapshot;
 }
 
 /** Parses a full history.jsonl string into Snapshots. */

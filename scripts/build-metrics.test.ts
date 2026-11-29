@@ -7,20 +7,32 @@ import { parseHistory } from "./metric/history.ts";
 
 describe("metrics script CLI and history", () => {
   it("parses record, render and backfill flags", () => {
-    expect(parseArguments([])).toEqual({ type: "record", includeCoverage: true });
-    expect(parseArguments(["--no-coverage"])).toEqual({ type: "record", includeCoverage: false });
+    expect(parseArguments([])).toEqual({
+      type: "record",
+      includeCoverage: true,
+      includeBundle: true,
+    });
+    expect(parseArguments(["--no-coverage", "--no-bundle"])).toEqual({
+      type: "record",
+      includeCoverage: false,
+      includeBundle: false,
+    });
     expect(parseArguments(["--render"])).toEqual({ type: "render" });
-    expect(parseArguments(["--backfill", "25", "--coverage-every", "5"])).toEqual({
+    expect(
+      parseArguments(["--backfill", "25", "--coverage-every", "5", "--bundle-every", "10"]),
+    ).toEqual({
       type: "backfill",
       count: 25,
       revision: "HEAD",
       coverageEvery: 5,
+      bundleEvery: 10,
     });
     expect(parseArguments(["--backfill", "all", "--from", "main"])).toEqual({
       type: "backfill",
       count: "all",
       revision: "main",
       coverageEvery: 0,
+      bundleEvery: 0,
     });
   });
 
@@ -31,6 +43,9 @@ describe("metrics script CLI and history", () => {
     );
     expect(() => parseArguments(["--coverage-every", "abc"])).toThrow(
       "--coverage-every expects a positive integer.",
+    );
+    expect(() => parseArguments(["--bundle-every", "0"])).toThrow(
+      "--bundle-every expects a positive integer.",
     );
   });
 

@@ -22,8 +22,24 @@ function buildSnapshot(commit: string, date: string, subject: string): Snapshot 
       "typescript-tests": 0,
       "rust-tests": 0,
     },
+    commentLineCounts: {
+      app: 5,
+      "rust-crates": 0,
+      tooling: 0,
+      "typescript-tests": 0,
+      "rust-tests": 0,
+    },
     measurements: [],
     coverageBySegment: {},
+    bundle: {
+      initial: { raw: 50_000, gzip: 15_000 },
+      app: { raw: 120_000, gzip: 40_000 },
+      javascript: { raw: 80_000, gzip: 25_000 },
+      css: { raw: 25_000, gzip: 8000 },
+      fonts: { raw: 10_000, gzip: 10_000 },
+      wasm: { raw: 500_000, gzip: 200_000 },
+      total: { raw: 620_000, gzip: 240_000 },
+    },
   });
 }
 

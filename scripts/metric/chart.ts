@@ -2,7 +2,12 @@
 // Produces self-contained, zero-script SVGs that adapt to light and dark color schemes and use
 // distinct colors plus dash patterns so series stay distinguishable without relying on color alone.
 
-import { calculateCoveragePercent, type Snapshot, type Summary } from "./statistics.ts";
+import {
+  calculateCoveragePercent,
+  roundOneDecimal,
+  type Snapshot,
+  type Summary,
+} from "./statistics.ts";
 
 /** One line series plotted across the commit timeline. */
 type ChartSeries = {
@@ -37,10 +42,14 @@ const escapeXml = (text: string): string =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
-const formatAxisNumber = (value: number, unit: string): string => {
+function formatAxisNumber(value: number, unit: string): string {
   const formatted = Number.isInteger(value) ? value.toString() : value.toFixed(1);
-  return unit === "%" ? `${formatted}%` : formatted;
-};
+  if (unit === "%") return `${formatted}%`;
+
+  if (unit === "KB") return `${formatted} KB`;
+
+  return formatted;
+}
 
 function chooseNiceFactor(normalized: number): number {
   if (normalized <= 1) return 1;
@@ -259,11 +268,16 @@ const SERIES_STYLE = {
 /** All timeline SVG files generated from a metrics history. */
 export type RenderedCharts = {
   linesOfCode: string;
+  commentLines: string;
+  bundleSize: string;
   coverage: string;
   functionLength: string;
   cognitiveComplexity: string;
   cyclomaticComplexity: string;
 };
+
+const convertToKilobytes = (bytes: number | undefined): number | undefined =>
+  bytes === undefined ? undefined : roundOneDecimal(bytes / 1000);
 
 function createSixSeries(
   snapshots: readonly Snapshot[],
@@ -303,7 +317,7 @@ function createSixSeries(
   ];
 }
 
-/** Renders all five timeline SVG charts for the metrics dashboard. */
+/** Renders all seven timeline SVG charts for the metrics dashboard. */
 export function renderAllCharts(snapshots: readonly Snapshot[]): RenderedCharts {
   const commits = snapshots.map(({ commit, date }) => ({ commit, date }));
   const spanLabel =
@@ -323,6 +337,69 @@ export function renderAllCharts(snapshots: readonly Snapshot[]): RenderedCharts 
         values: snapshots.map((snapshot) => snapshot.combined.all.lines),
       },
       ...createSixSeries(snapshots, (summary) => summary.lines),
+    ],
+  });
+
+  const commentLines = renderLineChart({
+    title: "Lines of comments over commits",
+    subtitle: spanLabel,
+    unit: "lines",
+    commits,
+    series: [
+      {
+        label: "All comments",
+        ...SERIES_STYLE.all,
+        values: snapshots.map((snapshot) => snapshot.combined.all.comments),
+      },
+      ...createSixSeries(snapshots, (summary) => summary.comments),
+    ],
+  });
+
+  const bundleSize = renderLineChart({
+    title: "App bundle size over commits (KB, excl. WASM)",
+    subtitle: spanLabel,
+    unit: "KB",
+    commits,
+    series: [
+      {
+        label: "App bundle (raw)",
+        ...SERIES_STYLE.all,
+        values: snapshots.map((snapshot) => convertToKilobytes(snapshot.bundle?.app.raw)),
+      },
+      {
+        label: "App bundle (gzip)",
+        color: SERIES_STYLE.all.color,
+        darkColor: SERIES_STYLE.all.darkColor,
+        dash: "6 3",
+        strokeWidth: 2,
+        values: snapshots.map((snapshot) => convertToKilobytes(snapshot.bundle?.app.gzip)),
+      },
+      {
+        label: "Initial load (raw)",
+        ...SERIES_STYLE.shipped,
+        values: snapshots.map((snapshot) => convertToKilobytes(snapshot.bundle?.initial.raw)),
+      },
+      {
+        label: "Initial load (gzip)",
+        color: SERIES_STYLE.shipped.color,
+        darkColor: SERIES_STYLE.shipped.darkColor,
+        dash: "6 3",
+        strokeWidth: 2,
+        values: snapshots.map((snapshot) => convertToKilobytes(snapshot.bundle?.initial.gzip)),
+      },
+      {
+        label: "JavaScript (gzip)",
+        color: SERIES_STYLE.app.color,
+        darkColor: SERIES_STYLE.app.darkColor,
+        dash: "2 3",
+        strokeWidth: 1.8,
+        values: snapshots.map((snapshot) => convertToKilobytes(snapshot.bundle?.javascript.gzip)),
+      },
+      {
+        label: "CSS (gzip)",
+        ...SERIES_STYLE.tooling,
+        values: snapshots.map((snapshot) => convertToKilobytes(snapshot.bundle?.css.gzip)),
+      },
     ],
   });
 
@@ -394,5 +471,13 @@ export function renderAllCharts(snapshots: readonly Snapshot[]): RenderedCharts 
     ),
   });
 
-  return { linesOfCode, coverage, functionLength, cognitiveComplexity, cyclomaticComplexity };
+  return {
+    linesOfCode,
+    commentLines,
+    bundleSize,
+    coverage,
+    functionLength,
+    cognitiveComplexity,
+    cyclomaticComplexity,
+  };
 }

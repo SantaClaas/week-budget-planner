@@ -9,6 +9,7 @@ function buildSampleSnapshot(
   date: string,
   subject: string,
   coveredLines?: number,
+  initialRawBytes?: number,
 ): Snapshot {
   return createSnapshot({
     commit,
@@ -27,6 +28,13 @@ function buildSampleSnapshot(
       tooling: 40,
       "typescript-tests": 90,
       "rust-tests": 30,
+    },
+    commentLineCounts: {
+      app: 15,
+      "rust-crates": 10,
+      tooling: 8,
+      "typescript-tests": 6,
+      "rust-tests": 3,
     },
     measurements: [
       {
@@ -61,6 +69,21 @@ function buildSampleSnapshot(
               functions: { covered: 4, total: 5 },
             },
           },
+    bundle:
+      initialRawBytes === undefined
+        ? undefined
+        : {
+            initial: { raw: initialRawBytes, gzip: Math.round(initialRawBytes / 3) },
+            app: { raw: initialRawBytes * 2, gzip: Math.round((initialRawBytes * 2) / 3) },
+            javascript: { raw: initialRawBytes, gzip: Math.round(initialRawBytes / 3) },
+            css: { raw: 25_000, gzip: 6000 },
+            fonts: { raw: 36_000, gzip: 36_000 },
+            wasm: { raw: 11_600_000, gzip: 3_950_000 },
+            total: {
+              raw: initialRawBytes * 2 + 11_600_000,
+              gzip: Math.round((initialRawBytes * 2) / 3) + 3_950_000,
+            },
+          },
   });
 }
 
@@ -89,15 +112,18 @@ describe("metrics SVG charts and Markdown report", () => {
     expect(svg).toContain("<circle ");
   });
 
-  it("renders all five dashboard charts and the Markdown report with deltas", () => {
+  it("renders all seven dashboard charts and the Markdown report with deltas", () => {
     const snapshots = [
-      buildSampleSnapshot("1111111aaaa", "2026-11-25T10:00:00Z", "Initial", 70),
+      buildSampleSnapshot("1111111aaaa", "2026-11-25T10:00:00Z", "Initial", 70, 300_000),
       buildSampleSnapshot("2222222bbbb", "2026-11-27T10:00:00Z", "Intermediate"),
-      buildSampleSnapshot("3333333cccc", "2026-11-29T10:00:00Z", "Latest | with pipe", 80),
+      buildSampleSnapshot("3333333cccc", "2026-11-29T10:00:00Z", "Latest | with pipe", 80, 330_000),
     ];
 
     const charts = renderAllCharts(snapshots);
     expect(charts.linesOfCode).toContain("Lines of code over commits");
+    expect(charts.commentLines).toContain("Lines of comments over commits");
+    expect(charts.bundleSize).toContain("App bundle size over commits");
+    expect(charts.bundleSize).toContain("330 KB");
     expect(charts.coverage).toContain("Line coverage over commits");
     expect(charts.functionLength).toContain("Function length over commits");
     expect(charts.cognitiveComplexity).toContain("Cognitive complexity over commits");
@@ -107,7 +133,10 @@ describe("metrics SVG charts and Markdown report", () => {
     expect(markdown).toContain("These numbers are observations, not targets.");
     expect(markdown).toContain("Latest \\| with pipe");
     expect(markdown).toContain("80.0% (+6.7%)");
+    expect(markdown).toContain("330.0 KB (+30.0 KB)");
     expect(markdown).toContain("![Lines of code over commits](metrics/lines-of-code.svg)");
+    expect(markdown).toContain("![Lines of comments over commits](metrics/comment-lines.svg)");
+    expect(markdown).toContain("![App bundle size over commits](metrics/bundle-size.svg)");
     expect(markdown).toContain("![Line coverage over commits](metrics/coverage.svg)");
   });
 });
