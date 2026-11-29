@@ -124,7 +124,7 @@ A package the app or its build depends on publishes a malicious version.
 **What protects against it** (see [`docs/guidelines/workflows.md`](../guidelines/workflows.md)):
 
 - Every action is pinned to a commit hash, and Dependabot proposes updates only a week after a release.
-- The workflows grant no permissions by default, each job only the ones it needs, and the checkout keeps no credentials. Only the deploy job can publish, through the `github-pages` environment, and it never runs for a pull request.
+- The workflows grant no permissions by default, each job only the ones it needs, and the checkout keeps no credentials. Only the deploy job can publish, through the `github-pages` environment, and it never runs for a pull request. [`.github/workflows/metrics.yml`](../../.github/workflows/metrics.yml) takes `contents: write` on pushes to `main` (never pull requests) only to commit updated [`docs/METRICS.md`](../METRICS.md) and [`docs/metrics/`](../metrics/) files, and pushes with `GITHUB_TOKEN`, which cannot trigger another workflow run.
 - CI lints the workflows with actionlint and zizmor.
 
 **Gap, open question:** who can push to `main`, and how the account that can is protected (two-factor authentication, branch protection, required checks), lives in GitHub's settings and isn't recorded here. A push to `main` deploys.

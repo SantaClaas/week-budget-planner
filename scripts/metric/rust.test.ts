@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+
+import { measureRustSource } from "./rust.ts";
+
+describe("Rust function metrics", () => {
+  it("separates shipped functions from #[cfg(test)] modules and tracks test line ranges", () => {
+    const source = `
+#[cfg(test)]
+mod extra_tests;
+
+/// Doc comments do not count as code lines.
+pub fn parse_value(input: &str) -> Result<usize, ()> {
+    // Line comment ignored.
+    if input.is_empty() {
+        return Err(());
+    }
+
+    /* Nested /* block */ comment ignored. */
+    let raw = r#"if while for && || ?"#;
+    let letter = 'a';
+    let _pair = (raw, letter);
+    match input.len() {
+        1 => Ok(1),
+        2 => Ok(2),
+        _ => Ok(3),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn checks_parse_value() {
+        let _ = super::parse_value("hi");
+    }
+}
+`;
+
+    const result = measureRustSource(source, "crates/server/src/example.rs", false);
+    expect(result.testSubmodules).toEqual(["extra_tests"]);
+    expect(result.testLineRanges).toEqual([{ start: 24, end: 29 }]);
+
+    const shipped = result.measurements.find((item) => item.name === "parse_value");
+    expect(shipped).toMatchObject({
+      segment: "rust-crates",
+      lines: 13,
+      // 1 base + 1 if + 2 extra match branches = 4
+      cyclomatic: 4,
+      // 1 if + 1 match = 2
+      cognitive: 2,
+    });
+
+    const testFunction = result.measurements.find((item) => item.name === "checks_parse_value");
+    expect(testFunction).toMatchObject({
+      segment: "rust-tests",
+      lines: 3,
+      cyclomatic: 1,
+      cognitive: 0,
+    });
+  });
+
+  it("handles lifetimes, raw identifiers, let-else, ? operator and nested complexity", () => {
+    const source = `
+pub fn inspect<'a>(r#type: &'a str, flag: bool, other: bool) -> Result<(), ()> {
+    let Some(first) = r#type.chars().next() else {
+        return Err(());
+    };
+    if flag && other || first == 'x' {
+        for index in 0..3 {
+            if index > 1 {
+                check()?;
+            } else if index == 1 {
+                check()?;
+            } else {
+                break;
+            }
+        }
+    }
+    Ok(())
+}
+`;
+    const result = measureRustSource(source, "crates/server/src/inspect.rs", false);
+    expect(result.measurements).toHaveLength(1);
+    const measured = result.measurements[0];
+    expect(measured).toMatchObject({
+      name: "inspect",
+      segment: "rust-crates",
+      // 1 base + 1 let-else + 1 outer if + 2 logical ops + 1 for + 1 inner if + 1 else-if + 2 ? = 10
+      cyclomatic: 10,
+      // 1 let-else + 1 outer if + 2 logical sequence transitions (&&, ||)
+      // + (1 + 1 nesting) for + (1 + 2 nesting) inner if + 1 else-if + 1 else = 11
+      cognitive: 11,
+    });
+  });
+
+  it("skips trait signatures without bodies and function pointer types", () => {
+    const source = `
+trait Handler {
+    fn handle(&self, callback: fn(usize) -> usize);
+}
+
+fn concrete() {
+    let _f: fn(i32) -> i32 = |x| x + 1;
+}
+`;
+    const result = measureRustSource(source, "crates/server/src/trait.rs", false);
+    expect(result.measurements.map((item) => item.name)).toEqual(["concrete"]);
+  });
+});

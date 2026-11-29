@@ -1,0 +1,76 @@
+name: Update codebase metrics
+
+# Measures function length, complexity and test coverage across TypeScript and Rust on every push
+# to main, appends the commit to docs/metrics/history.jsonl, and regenerates docs/METRICS.md and
+# its SVG timelines. These metrics are observations, not pass/fail gates (see docs/METRICS.md and
+# docs/guidelines/tests.md).
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/METRICS.md"
+      - "docs/metrics/**"
+  workflow_dispatch:
+
+permissions: {}
+
+# Run sequentially so concurrent pushes to main record each commit cleanly without colliding.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  metrics:
+    name: Collect metrics and update dashboard
+    runs-on: ubuntu-latest
+    # Stops a job that hangs. Rust instrumented compilation plus Vitest coverage takes a few minutes.
+    timeout-minutes: 25
+    permissions:
+      contents: write # Commits updated docs/METRICS.md and docs/metrics/ back to main.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # No pnpm cache on main (see docs/guidelines/workflows.md).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          check-latest: true
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      # Official LLVM tools for the pinned Rust toolchain (rust-toolchain.toml), used by llvm-cov.
+      - run: rustup component add llvm-tools
+      - run: pnpm metrics
+      - name: Commit and push updated metrics
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          if git diff --quiet -- docs/METRICS.md docs/metrics/ && [[ -z "$(git ls-files --others --exclude-standard -- docs/METRICS.md docs/metrics/)" ]]; then
+            echo "No metric changes to commit."
+            exit 0
+          fi
+
+          # Capture the freshly recorded snapshot line so we can replay it cleanly if main moved
+          # while this job was running.
+          snapshot_file="${RUNNER_TEMP}/snapshot.jsonl"
+          grep "\"commit\":\"${COMMIT_SHA}\"" docs/metrics/history.jsonl | tail -n 1 > "$snapshot_file"
+
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w 0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch origin main
+          remote_head=$(git rev-parse origin/main)
+          local_head=$(git rev-parse HEAD)
+          if [[ "$remote_head" != "$local_head" ]]; then
+            git checkout --force --detach origin/main
+            mkdir -p docs/metrics
+            cat "$snapshot_file" >> docs/metrics/history.jsonl
+            pnpm metrics:render
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/METRICS.md docs/metrics/
+          short_sha="${COMMIT_SHA:0:7}"
+          git commit -m "Update codebase metrics for $short_sha"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:main

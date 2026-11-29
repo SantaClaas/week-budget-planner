@@ -12,7 +12,8 @@
     "vitest.mutation.config.ts",
     "src/transport/check.ts",
   ],
-  // System tools, not packages: build-shapes.ts compiles Google's Kotlin sources with java, and
-  // build-transport.ts writes the transport's JavaScript with wasm-bindgen (crates/transport).
-  "ignoreBinaries": ["java", "wasm-bindgen"],
+  // System tools, not packages: build-shapes.ts compiles Google's Kotlin sources with java,
+  // build-transport.ts writes the transport's JavaScript with wasm-bindgen (crates/transport), and
+  // metric/coverage.ts asks rustc where llvm-tools lives.
+  "ignoreBinaries": ["java", "rustc", "wasm-bindgen"],
 }
