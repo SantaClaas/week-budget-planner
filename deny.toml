@@ -8,9 +8,12 @@ yanked = "deny"
 # An ignore for an advisory no crate in the tree has any more fails, so it's removed once it's
 # not needed.
 unused-ignored-advisory = "deny"
-# None today: iroh 1.5.0 dropped paste, and chrono is left only under Windows-only crates, which
-# the check doesn't reach.
-ignore = []
+ignore = [
+  # chrono is marked unmaintained. Since iroh 1.5.0 only Windows-only crates under iroh's network
+  # watcher (netwatch, wmi) use it, with no vulnerability reported. Drop this once iroh moves off
+  # it.
+  { id = "RUSTSEC-2026-0543", reason = "unmaintained, not vulnerable; only through iroh" },
+]
 
 [licenses]
 # Licenses that let the project use, change and ship the code without conditions it can't meet. A
