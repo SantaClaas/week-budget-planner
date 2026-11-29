@@ -10,8 +10,8 @@ import { defineRule } from "@oxlint/plugins";
  *
  * - **Methods and properties whose type is a function**, since a function starts with a verb, and
  *   `createActivityId` beside `createBlockId` says what each does, not that they're one thing.
- * - **The predicates' and handlers' words** `is`, `has`, `can` and `on`, which start a boolean or
- *   an event handler, never a group.
+ * - **Booleans and handlers**, which start with the auxiliary verbs `is`, `has` and `can`, or with
+ *   the preposition `on`: only a noun groups.
  *
  * It goes by shape: it sees the declared names, not what they mean. It doesn't check object
  * literals, which fill a type declared elsewhere, where the rule already looked. A key written as a
