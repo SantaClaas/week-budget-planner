@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 340" width="820" height="340" role="img" aria-labelledby="chart-title chart-desc">
   <title id="chart-title">Line coverage over commits</title>
-  <desc id="chart-desc">463 commits (2026-10-08 to 2026-11-29) · Observations, not a target</desc>
+  <desc id="chart-desc">467 commits (2026-10-08 to 2026-11-29) · Observations, not a target</desc>
   <style>
     .bg { fill: #ffffff; stroke: #d8dee4; }
     .title { font: 600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2328; }
@@ -28,7 +28,7 @@
   </style>
   <rect class="bg" x="0.5" y="0.5" width="819" height="339" rx="8" />
   <text class="title" x="66" y="26">Line coverage over commits</text>
-  <text class="subtitle" x="794" y="26" text-anchor="end">463 commits (2026-10-08 to 2026-11-29) · Observations, not a target</text>
+  <text class="subtitle" x="794" y="26" text-anchor="end">467 commits (2026-10-08 to 2026-11-29) · Observations, not a target</text>
   <line class="line s0" x1="66" y1="44" x2="88" y2="44" stroke-width="2.4" />
   <text class="legend-text" x="94" y="48">Shipped (TS + Rust) (51.7%)</text>
   <line class="line s1" x1="308" y1="44" x2="330" y2="44" stroke-width="1.9" />
@@ -36,7 +36,7 @@
   <line class="line s2" x1="550" y1="44" x2="572" y2="44" stroke-width="1.9" stroke-dasharray="6 3" />
   <text class="legend-text" x="578" y="48">Rust crates (60.4%)</text>
   <line class="line s3" x1="66" y1="62" x2="88" y2="62" stroke-width="1.8" stroke-dasharray="2 3" />
-  <text class="legend-text" x="94" y="66">Tooling (77%)</text>
+  <text class="legend-text" x="94" y="66">Tooling (76%)</text>
   <line class="grid" x1="66" y1="282.0" x2="794" y2="282.0" />
   <text class="axis" x="56" y="286.0" text-anchor="end">0%</text>
   <line class="grid" x1="66" y1="233.5" x2="794" y2="233.5" />
@@ -51,35 +51,36 @@
   <line class="tick" x1="66.0" y1="282" x2="66.0" y2="287" />
   <text class="axis" x="66.0" y="302" text-anchor="middle">10-08</text>
   <text class="subaxis" x="66.0" y="317" text-anchor="middle">b638edd</text>
-  <line class="tick" x1="211.0" y1="282" x2="211.0" y2="287" />
-  <text class="axis" x="211.0" y="302" text-anchor="middle">10-20</text>
-  <text class="subaxis" x="211.0" y="317" text-anchor="middle">146cdca</text>
-  <line class="tick" x1="357.5" y1="282" x2="357.5" y2="287" />
-  <text class="axis" x="357.5" y="302" text-anchor="middle">10-31</text>
-  <text class="subaxis" x="357.5" y="317" text-anchor="middle">bbe0a21</text>
-  <line class="tick" x1="502.5" y1="282" x2="502.5" y2="287" />
-  <text class="axis" x="502.5" y="302" text-anchor="middle">11-11</text>
-  <text class="subaxis" x="502.5" y="317" text-anchor="middle">b16bca1</text>
-  <line class="tick" x1="649.0" y1="282" x2="649.0" y2="287" />
-  <text class="axis" x="649.0" y="302" text-anchor="middle">11-20</text>
-  <text class="subaxis" x="649.0" y="317" text-anchor="middle">a96b7f1</text>
+  <line class="tick" x1="211.3" y1="282" x2="211.3" y2="287" />
+  <text class="axis" x="211.3" y="302" text-anchor="middle">10-20</text>
+  <text class="subaxis" x="211.3" y="317" text-anchor="middle">42a269d</text>
+  <line class="tick" x1="356.6" y1="282" x2="356.6" y2="287" />
+  <text class="axis" x="356.6" y="302" text-anchor="middle">10-31</text>
+  <text class="subaxis" x="356.6" y="317" text-anchor="middle">fb1e975</text>
+  <line class="tick" x1="503.4" y1="282" x2="503.4" y2="287" />
+  <text class="axis" x="503.4" y="302" text-anchor="middle">11-11</text>
+  <text class="subaxis" x="503.4" y="317" text-anchor="middle">1c44d92</text>
+  <line class="tick" x1="648.7" y1="282" x2="648.7" y2="287" />
+  <text class="axis" x="648.7" y="302" text-anchor="middle">11-20</text>
+  <text class="subaxis" x="648.7" y="317" text-anchor="middle">484e519</text>
   <line class="tick" x1="794.0" y1="282" x2="794.0" y2="287" />
   <text class="axis" x="794.0" y="302" text-anchor="middle">11-29</text>
-  <text class="subaxis" x="794.0" y="317" text-anchor="middle">b49aa6f</text>
-  <polyline class="line s0" points="302.4,102.5 459.9,167.0 538.7,207.1 617.5,206.5 685.3,186.4 696.3,185.6 712.1,184.6 727.8,190.8 743.6,191.0 759.3,188.9 775.1,182.1 789.3,182.1 794.0,181.7" stroke-width="2.4" />
+  <text class="subaxis" x="794.0" y="317" text-anchor="middle">8dafab0</text>
+  <polyline class="line s0" points="300.3,102.5 456.6,167.0 534.7,207.1 612.8,206.5 680.0,186.4 690.9,185.6 706.5,184.6 722.1,190.8 737.8,191.0 753.4,188.9 769.0,182.1 783.1,182.1 787.8,181.7 794.0,181.7" stroke-width="2.4" />
   <circle class="d0" cx="794.0" cy="181.7" r="3.2" />
-  <polyline class="line s1" points="302.4,102.5 459.9,167.0 538.7,207.1 617.5,206.5 685.3,189.5 696.3,189.5 712.1,189.5 727.8,195.1 743.6,195.3 759.3,192.8 775.1,184.6 789.3,184.6 794.0,184.2" stroke-width="1.9" />
+  <polyline class="line s1" points="300.3,102.5 456.6,167.0 534.7,207.1 612.8,206.5 680.0,189.5 690.9,189.5 706.5,189.5 722.1,195.1 737.8,195.3 753.4,192.8 769.0,184.6 783.1,184.6 787.8,184.2 794.0,184.2" stroke-width="1.9" />
   <circle class="d1" cx="794.0" cy="184.2" r="3.2" />
-  <polyline class="line s2" points="685.3,139.6 696.3,148.3 712.1,150.7 727.8,164.8 743.6,164.8 759.3,164.8 775.1,164.8 789.3,164.8 794.0,164.8" stroke-width="1.9" stroke-dasharray="6 3" />
-  <circle class="d2" cx="685.3" cy="139.6" r="3.2" />
-  <circle class="d2" cx="696.3" cy="148.3" r="3.2" />
-  <circle class="d2" cx="712.1" cy="150.7" r="3.2" />
-  <circle class="d2" cx="727.8" cy="164.8" r="3.2" />
-  <circle class="d2" cx="743.6" cy="164.8" r="3.2" />
-  <circle class="d2" cx="759.3" cy="164.8" r="3.2" />
-  <circle class="d2" cx="775.1" cy="164.8" r="3.2" />
-  <circle class="d2" cx="789.3" cy="164.8" r="3.2" />
+  <polyline class="line s2" points="680.0,139.6 690.9,148.3 706.5,150.7 722.1,164.8 737.8,164.8 753.4,164.8 769.0,164.8 783.1,164.8 787.8,164.8 794.0,164.8" stroke-width="1.9" stroke-dasharray="6 3" />
+  <circle class="d2" cx="680.0" cy="139.6" r="3.2" />
+  <circle class="d2" cx="690.9" cy="148.3" r="3.2" />
+  <circle class="d2" cx="706.5" cy="150.7" r="3.2" />
+  <circle class="d2" cx="722.1" cy="164.8" r="3.2" />
+  <circle class="d2" cx="737.8" cy="164.8" r="3.2" />
+  <circle class="d2" cx="753.4" cy="164.8" r="3.2" />
+  <circle class="d2" cx="769.0" cy="164.8" r="3.2" />
+  <circle class="d2" cx="783.1" cy="164.8" r="3.2" />
+  <circle class="d2" cx="787.8" cy="164.8" r="3.2" />
   <circle class="d2" cx="794.0" cy="164.8" r="3.2" />
-  <polyline class="line s3" points="302.4,217.6 459.9,150.3 538.7,149.7 617.5,136.5 685.3,135.7 696.3,134.8 712.1,133.4 727.8,139.4 743.6,139.4 759.3,139.4 775.1,136.3 789.3,134.4 794.0,132.6" stroke-width="1.8" stroke-dasharray="2 3" />
-  <circle class="d3" cx="794.0" cy="132.6" r="3.2" />
+  <polyline class="line s3" points="300.3,217.6 456.6,150.3 534.7,149.7 612.8,136.5 680.0,135.7 690.9,134.8 706.5,133.4 722.1,139.4 737.8,139.4 753.4,139.4 769.0,136.3 783.1,134.4 787.8,132.6 794.0,134.6" stroke-width="1.8" stroke-dasharray="2 3" />
+  <circle class="d3" cx="794.0" cy="134.6" r="3.2" />
 </svg>
