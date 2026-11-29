@@ -46,9 +46,9 @@ describe("budget", () => {
       withinBudget: 1,
       overBudget: 0,
     });
-    const overBudget = splitProgress(twelveHours, sanitizePlaced(750));
-    expect(overBudget.withinBudget).toBeCloseTo(0.96);
-    expect(overBudget.overBudget).toBeCloseTo(0.04);
+    const split = splitProgress(twelveHours, sanitizePlaced(750));
+    expect(split.withinBudget).toBeCloseTo(0.96);
+    expect(split.overBudget).toBeCloseTo(0.04);
   });
 
   it("splits the progress bar without a budget: empty, or all over budget once something is placed", () => {

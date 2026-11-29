@@ -87,11 +87,11 @@ export function start(): Transport {
 
   // Each call passes a handle's number in a new object: the page's handles carry their dispose
   // function, which a message can't carry.
-  const release = (stream: StreamHandle): Promise<Answer<"release">> =>
-    callWorker(() => proxy.release({ stream: stream.stream }), LOCAL_TIMEOUT_MILLISECONDS);
-  const disconnect = (connection: ConnectionHandle): Promise<Answer<"disconnect">> =>
+  const release = (handle: StreamHandle): Promise<Answer<"release">> =>
+    callWorker(() => proxy.release({ stream: handle.stream }), LOCAL_TIMEOUT_MILLISECONDS);
+  const disconnect = (handle: ConnectionHandle): Promise<Answer<"disconnect">> =>
     callWorker(
-      () => proxy.disconnect({ connection: connection.connection }),
+      () => proxy.disconnect({ connection: handle.connection }),
       LOCAL_TIMEOUT_MILLISECONDS,
     );
 
@@ -109,9 +109,9 @@ export function start(): Transport {
         [Symbol.asyncDispose]: async () => void (await disconnect(connected)),
       };
     },
-    async open(connection, timeout) {
+    async open(handle, timeout) {
       const opened = await callWorker(
-        () => proxy.open({ connection: connection.connection }, timeout),
+        () => proxy.open({ connection: handle.connection }, timeout),
         timeout,
       );
       if (typeof opened === "string") return opened;
@@ -121,12 +121,12 @@ export function start(): Transport {
         [Symbol.asyncDispose]: async () => void (await release(opened)),
       };
     },
-    send: (stream, bytes, timeout) =>
-      callWorker(() => proxy.send({ stream: stream.stream }, bytes, timeout), timeout),
-    finish: (stream) =>
-      callWorker(() => proxy.finish({ stream: stream.stream }), LOCAL_TIMEOUT_MILLISECONDS),
-    receive: (stream, limit, timeout) =>
-      callWorker(() => proxy.receive({ stream: stream.stream }, limit, timeout), timeout),
+    send: (handle, bytes, timeout) =>
+      callWorker(() => proxy.send({ stream: handle.stream }, bytes, timeout), timeout),
+    finish: (handle) =>
+      callWorker(() => proxy.finish({ stream: handle.stream }), LOCAL_TIMEOUT_MILLISECONDS),
+    receive: (handle, limit, timeout) =>
+      callWorker(() => proxy.receive({ stream: handle.stream }, limit, timeout), timeout),
     release,
     disconnect,
     async stop() {

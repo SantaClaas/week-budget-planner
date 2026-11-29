@@ -44,12 +44,14 @@ export default defineRule({
             case "TSTypeAliasDeclaration":
             case "TSInterfaceDeclaration":
               return parent.id === node;
-            case "Property":
+            case "Property": {
               // In an object literal the key is ours. In a pattern, `{ kind }` declares it, while
               // `{ kind: part }` takes someone else's field under a name of its own.
-              return parent.parent.type === "ObjectExpression"
-                ? parent.key === node
-                : parent.value === node;
+              const property = parent;
+              return property.parent.type === "ObjectExpression"
+                ? property.key === node
+                : property.value === node;
+            }
             case "PropertyDefinition":
             case "MethodDefinition":
             case "TSPropertySignature":

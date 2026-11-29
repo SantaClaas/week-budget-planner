@@ -106,8 +106,8 @@ export default defineRule({
       TSPropertySignature(node) {
         if (node.key.type !== "Identifier" || node.computed) return;
 
-        const type = node.typeAnnotation?.typeAnnotation;
-        if (type?.type !== "TSFunctionType" || type.params.length === 0) return;
+        const annotation = node.typeAnnotation?.typeAnnotation;
+        if (annotation?.type !== "TSFunctionType" || annotation.params.length === 0) return;
 
         check(node.key, node.key.name);
       },
