@@ -221,14 +221,14 @@ No commits have been recorded yet. Run \`pnpm metrics\` to record the current co
 
   const combinedOrder: readonly Rollup[] = ["all", "shipped", "typescript", "rust"];
   const combinedRows = combinedOrder.map((rollup) => {
-    const meta = ROLLUP_LABELS[rollup];
+    const labels = ROLLUP_LABELS[rollup];
     const previousCovered = findPreviousCoveredSnapshot(
       snapshots,
       (snapshot) => snapshot.combined[rollup],
     );
     return formatSummaryRow(
-      meta.label,
-      meta.scope,
+      labels.label,
+      labels.scope,
       latest.combined[rollup],
       previous?.combined[rollup],
       previousCovered?.combined[rollup],
@@ -243,14 +243,14 @@ No commits have been recorded yet. Run \`pnpm metrics\` to record the current co
     "rust-tests",
   ];
   const segmentRows = segmentOrder.map((segment) => {
-    const meta = SEGMENT_LABELS[segment];
+    const labels = SEGMENT_LABELS[segment];
     const previousCovered = findPreviousCoveredSnapshot(
       snapshots,
       (snapshot) => snapshot.segments[segment],
     );
     return formatSummaryRow(
-      meta.label,
-      meta.scope,
+      labels.label,
+      labels.scope,
       latest.segments[segment],
       previous?.segments[segment],
       previousCovered?.segments[segment],

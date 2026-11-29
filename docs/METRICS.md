@@ -6,7 +6,7 @@ A timeline of lines of code, comment lines, bundle size, function length, comple
 
 **These numbers are observations, not targets.** As [`docs/guidelines/tests.md`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [`docs/guidelines/principles.md`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
-Latest recorded commit: `3a588da` (2026-11-29) — Refuse a property that repeats its type's name, as Clippy does for a field (460 commits tracked).
+Latest recorded commit: `b49aa6f` (2026-11-29) — Tighten no-shared-prefix and pin the day hours' undo and refusals (463 commits tracked).
 
 ## Current snapshot
 
@@ -16,32 +16,32 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Rollup | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All code** | All TypeScript + Rust segments | 279 | 25866 (+65) | 4544 (+17) | 2298 (+8) | 6 / 21 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 56.2% (+0.4%) (3029/5394) | 55.9% (+0.4%) (945/1692) |
-| **Shipped** | App (`src/`, service worker) + Rust crates | 132 | 11214 | 3054 | 1041 | 5 / 22 / 265 | 1 / 3 / 15 | 2 / 4 / 13 | 51.5% (2257/4380) | 49.7% (688/1383) |
-| **TypeScript** | App + Tooling + TS tests | 254 | 24348 (+65) | 4253 (+17) | 2196 (+8) | 6 / 21 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 55.7% (+0.4%) (2690/4833) | 55.5% (+0.4%) (870/1568) |
-| **Rust** | Rust crates + Rust tests | 25 | 1518 | 291 | 102 | 8 / 20.9 / 44 | 0 / 2 / 5 | 1 / 4 / 11 | 60.4% (339/561) | 60.5% (75/124) |
+| **All code** | All TypeScript + Rust segments | 281 | 26220 (+39) | 4622 (+18) | 2322 (+2) | 6 / 21 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 56.6% (+0.4%) (3083/5449) | 56.2% (+0.3%) (959/1707) |
+| **Shipped** | App (`src/`, service worker) + Rust crates | 132 | 11264 (+2) | 3073 | 1046 | 5 / 22 / 265 | 1 / 3 / 15 | 2 / 4.5 / 13 | 51.7% (+0.2%) (2270/4393) | 49.9% (+0.2%) (691/1386) |
+| **TypeScript** | App + Tooling + TS tests | 256 | 24702 (+39) | 4331 (+18) | 2219 (+2) | 6 / 21 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 56.1% (+0.4%) (2744/4888) | 55.8% (+0.3%) (884/1583) |
+| **Rust** | Rust crates + Rust tests | 25 | 1518 | 291 | 103 | 8 / 20.8 / 44 | 0 / 2 / 5 | 1 / 4 / 11 | 60.4% (339/561) | 60.5% (75/124) |
 
 ### By segment
 
 | Segment | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 119 | 10297 | 2777 | 983 | 5 / 22 / 265 | 1 / 3 / 15 | 2 / 4 / 13 | 50.2% (1918/3819) | 48.7% (613/1259) |
-| **Rust crates (shipped)** | `crates/` non-test functions | 13 | 917 | 277 | 58 | 8 / 20.3 / 44 | 0 / 3 / 5 | 2 / 5 / 11 | 60.4% (339/561) | 60.5% (75/124) |
-| **Tooling** | `scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs | 35 | 2586 (+55) | 684 (+15) | 215 (+8) | 8 / 24 / 86 | 1 / 6 / 25 | 2 / 6 / 23 | 76.1% (+1%) (772/1014) | 83.2% (+0.7%) (257/309) |
-| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 100 | 11465 (+10) | 792 (+2) | 998 | 7 / 20 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
+| **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 119 | 10347 (+2) | 2796 | 987 | 5 / 22 / 265 | 1 / 3.4 / 15 | 2 / 4 / 13 | 50.4% (+0.2%) (1931/3832) | 48.8% (+0.1%) (616/1262) |
+| **Rust crates (shipped)** | `crates/` non-test functions | 13 | 917 | 277 | 59 | 8 / 20.2 / 44 | 0 / 2 / 5 | 2 / 5 / 11 | 60.4% (339/561) | 60.5% (75/124) |
+| **Tooling** | `scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs | 36 | 2658 (+8) | 723 (+14) | 226 (+1) | 8 / 24 / 86 | 1 / 6 / 25 | 2 / 6.5 (-0.1) / 23 | 77.0% (+0.9%) (813/1056) | 83.5% (+0.3%) (268/321) |
+| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 101 | 11697 (+29) | 812 (+4) | 1006 (+1) | 7 / 20 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
 | **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 12 | 601 | 14 | 44 | 9 / 20.7 / 38 | 0 / 1 / 3 | 1 / 2 / 6 | — | — |
 
 ### Bundle size
 
 | Bucket | Scope | Uncompressed | Gzip |
 | --- | --- | ---: | ---: |
-| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 390.1 KB | 127.6 KB (-4 B) |
-| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.21 MB (-48 B) | 409.2 KB (+2 B) |
-| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 951.1 KB (-48 B) | 255.7 KB (+3 B) |
+| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 390.8 KB (+680 B) | 127.8 KB (+197 B) |
+| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.22 MB (+1.1 KB) | 409.5 KB (+286 B) |
+| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 952.2 KB (+1.1 KB) | 256.0 KB (+287 B) |
 | **CSS** | Stylesheets (`assets/*.css`) | 137.9 KB | 30.7 KB |
 | **Fonts** | Web fonts (`assets/*.woff2`) | 120.9 KB | 120.9 KB |
 | **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB | 3.96 MB |
-| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.83 MB (-48 B) | 4.36 MB (+2 B) |
+| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.83 MB (+1.1 KB) | 4.36 MB (+286 B) |
 
 ## Timelines
 
@@ -63,21 +63,21 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Commit | Date | Lines (shipped) | Comments | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Initial bundle (raw / gzip) | Subject |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `3a588da` | 2026-11-29 | 25866 (11214) | 4544 | 2298 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | 51.5% | 390.1 KB / 127.6 KB | Refuse a property that repeats its type's name, as Clippy does for a fi… |
-| `8c42577` | 2026-11-29 | 25801 (11214) | 4527 | 2290 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Name the node an identifier is part of for its role, instead of aliasin… |
-| `773f54e` | 2026-11-29 | 25803 (11214) | 4526 | 2290 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Refuse a property read from a variable of its own name |
-| `cd26a39` | 2026-11-29 | 25746 (11214) | 4510 | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Take curve25519-dalek 5.1.0 for RUSTSEC-2026-0620, before the week is up |
-| `0b76c86` | 2026-11-29 | 25746 (11214) | 4510 | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Point the template's review order at the issue for a review tool |
-| `47bcd7a` | 2026-11-29 | 25746 (11214) | 4510 | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Add a pull request template with a bottom-up and a top-down review order |
-| `33d80a9` | 2026-11-29 | 25746 (11214) | 4510 | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Keep the chrono ignore, which Windows-only crates under iroh still need |
-| `960dc9a` | 2026-11-29 | 25746 (11214) | 4510 | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Drop the two advisory ignores iroh 1.5.0 makes unneeded |
-| `b8b82ca` | 2026-11-29 | 25746 (11214) | 4510 | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Take iroh and iroh-relay 1.5.0 |
-| `50c985c` | 2026-11-29 | 25746 (11214) | 4510 | 2285 (1041) | 5 / 22 | 1 / 3 | 2 / 4 | 51.5% | 390.1 KB / 127.6 KB | Add the self-service sync protocol state machine and simulation |
-| `6cf31fc` | 2026-11-28 | 23710 (10709) | 4369 | 2191 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Count and map iterators lazily, and refuse toArray() before chained ste… |
-| `e27904a` | 2026-11-28 | 23589 (10709) | 4355 | 2186 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Take the device migration test's origins with toArray() |
-| `ce478cd` | 2026-11-28 | 23589 (10709) | 4355 | 2186 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Report an iterator spread into an array, which toArray() says |
-| `112f123` | 2026-11-28 | 23522 (10709) | 4346 | 2182 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Refuse "kind" as a name, and rename the ones there were |
-| `d467ba3` | 2026-11-28 | 23431 (10709) | 4322 | 2177 (1010) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Take an array with toArray, count code points lazily, and type a test d… |
+| `b49aa6f` | 2026-11-29 | 26220 (11264) | 4622 | 2322 (1046) | 5 / 22 | 1 / 3 | 2 / 4.5 | 51.7% | 390.8 KB / 127.8 KB | Tighten no-shared-prefix and pin the day hours' undo and refusals |
+| `c7e1ac1` | 2026-11-29 | 26181 (11262) | 4604 | 2320 (1046) | 5 / 22 | 1 / 3 | 2 / 4.5 | — | — | Keep the guidelines free of history, and say why only a noun groups |
+| `e3ccce9` | 2026-11-29 | 26181 (11262) | 4604 | 2320 (1046) | 5 / 22 | 1 / 3 | 2 / 4.5 | — | — | Refuse properties that start with the same word, and group the day hours |
+| `3a588da` | 2026-11-29 | 25866 (11214) | 4544 | 2299 (1042) | 5 / 22 | 1 / 3 | 2 / 4 | 51.5% | 390.1 KB / 127.6 KB | Refuse a property that repeats its type's name, as Clippy does for a fi… |
+| `8c42577` | 2026-11-29 | 25801 (11214) | 4527 | 2291 (1042) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Name the node an identifier is part of for its role, instead of aliasin… |
+| `773f54e` | 2026-11-29 | 25803 (11214) | 4526 | 2291 (1042) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Refuse a property read from a variable of its own name |
+| `cd26a39` | 2026-11-29 | 25746 (11214) | 4510 | 2286 (1042) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Take curve25519-dalek 5.1.0 for RUSTSEC-2026-0620, before the week is up |
+| `0b76c86` | 2026-11-29 | 25746 (11214) | 4510 | 2286 (1042) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Point the template's review order at the issue for a review tool |
+| `47bcd7a` | 2026-11-29 | 25746 (11214) | 4510 | 2286 (1042) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Add a pull request template with a bottom-up and a top-down review order |
+| `33d80a9` | 2026-11-29 | 25746 (11214) | 4510 | 2286 (1042) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Keep the chrono ignore, which Windows-only crates under iroh still need |
+| `960dc9a` | 2026-11-29 | 25746 (11214) | 4510 | 2286 (1042) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Drop the two advisory ignores iroh 1.5.0 makes unneeded |
+| `b8b82ca` | 2026-11-29 | 25746 (11214) | 4510 | 2286 (1042) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Take iroh and iroh-relay 1.5.0 |
+| `50c985c` | 2026-11-29 | 25746 (11214) | 4510 | 2286 (1042) | 5 / 22 | 1 / 3 | 2 / 4 | 51.5% | 390.1 KB / 127.6 KB | Add the self-service sync protocol state machine and simulation |
+| `6cf31fc` | 2026-11-28 | 23710 (10709) | 4369 | 2192 (1011) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Count and map iterators lazily, and refuse toArray() before chained ste… |
+| `e27904a` | 2026-11-28 | 23589 (10709) | 4355 | 2187 (1011) | 5 / 22 | 1 / 3 | 2 / 4 | — | — | Take the device migration test's origins with toArray() |
 
 ## How each metric is counted
 

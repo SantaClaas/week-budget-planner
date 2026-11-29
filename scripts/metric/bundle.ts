@@ -160,7 +160,10 @@ export function measureBundleDirectory(directory: string): BundleMetrics {
 }
 
 /** Runs a production Vite build into a temporary folder and measures the resulting bundle sizes. */
-export function collectBundleMetrics(folder: string, viteBin: string): BundleMetrics | undefined {
+export function collectBundleMetrics(
+  folder: string,
+  viteBinary: string,
+): BundleMetrics | undefined {
   const hasViteConfig =
     existsSync(join(folder, "vite.config.ts")) || existsSync(join(folder, "vite.config.js"));
   if (!hasViteConfig || !existsSync(join(folder, "index.html"))) return undefined;
@@ -173,7 +176,7 @@ export function collectBundleMetrics(folder: string, viteBin: string): BundleMet
 
   execFileSync(
     process.execPath,
-    [viteBin, "build", "--configLoader", "native", "--outDir", outputDirectory, "--emptyOutDir"],
+    [viteBinary, "build", "--configLoader", "native", "--outDir", outputDirectory, "--emptyOutDir"],
     { cwd: folder, stdio: ["ignore", "pipe", "pipe"] },
   );
 
