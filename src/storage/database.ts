@@ -6,12 +6,12 @@ import { createRandomNodeId } from "../database/node.ts";
 import { loadPlan, saveAction } from "../database/plan-repository.ts";
 import { replay } from "../merge/replay.ts";
 import * as size from "../database/size.ts";
-import { randomIds } from "../plan/id.ts";
 import type { Plan } from "../plan/index.ts";
 import { broadcastMessage, listenForBroadcasts } from "../broadcast/index.ts";
 import type { Result } from "../result.ts";
 import * as jsonFile from "./json-file.ts";
 import { createExportName, type PlanStore } from "./plan-store.ts";
+import { randomIds } from "../plan/index.ts";
 
 /**
  * The lock every tab's save holds while it reads the rows and writes the change, so no other save

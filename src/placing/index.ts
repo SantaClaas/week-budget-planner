@@ -5,12 +5,14 @@ import type { Activity } from "../plan/activity/index.ts";
 import { calculateWeeklyBudget, readPlaced, sumPlacedByActivity } from "../plan/budget.ts";
 import type { Block } from "../plan/block/index.ts";
 import * as list from "../plan/block/list.ts";
-import { randomIds, type ActivityId } from "../plan/id.ts";
 import type { Plan } from "../plan/index.ts";
-import type { DayIndex, DayMinute, Length } from "../plan/time.ts";
+import type { Length } from "../plan/time.ts";
 import type { Planner } from "../planner/index.ts";
 import { announceChange } from "../week/layout.ts";
 import * as selection from "../week/selection.ts";
+import { type DayIndex, type DayMinute } from "../plan/day.ts";
+import { randomIds } from "../plan/index.ts";
+import { type ActivityId } from "../plan/activity/id.ts";
 
 /**
  * Adding blocks without the Add block chooser (see Adding blocks in docs/spec/interactions.md):

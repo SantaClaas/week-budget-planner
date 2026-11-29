@@ -8,11 +8,15 @@
 import * as list from "../plan/block/list.ts";
 import type { Plan } from "../plan/index.ts";
 import type { Slot } from "../plan/slot.ts";
-import { sanitizeDayIndex, sanitizeDayMinute, snapDown } from "../plan/time.ts";
+import { snapDown } from "../plan/time.ts";
 import type { BlockPart } from "../plan/week.ts";
 import type { Planner } from "../planner/index.ts";
 import * as changing from "../progress/changing.ts";
 import { drag, measureGrab, readMinute, type Grip, type PointerPlace } from "./drag.ts";
+import {
+  sanitizeIndex as sanitizeDayIndex,
+  sanitizeMinute as sanitizeDayMinute,
+} from "../plan/day.ts";
 
 /** How far the pointer moves before a press becomes a drag, so a click stays a click. */
 export const DRAG_THRESHOLD_PIXELS = 4;

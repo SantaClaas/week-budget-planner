@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { advance, issueNext } from "./clock.ts";
-import { LOWEST, compare, sanitizeTime } from "./stamp.ts";
+import { LOWEST, compare } from "./stamp/index.ts";
 import { createNodeId, createStamp, requireValue } from "./test-data.ts";
+import { sanitize as sanitizeTime } from "./stamp/time.ts";
 
 const node = createNodeId("me");
 const createTime = (milliseconds: number) =>

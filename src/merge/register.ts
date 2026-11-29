@@ -2,7 +2,7 @@
 // in docs/spec/merge.md).
 import type { Result } from "../result.ts";
 import { readExact } from "./record.ts";
-import { compare as compareStamps, parse as parseStamp, type Stamp } from "./stamp.ts";
+import { compare as compareStamps, parse as parseStamp, type Stamp } from "./stamp/index.ts";
 
 /** A plain value, as JSON holds it. */
 type Plain = string | number | boolean | null;

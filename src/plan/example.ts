@@ -1,7 +1,7 @@
 import exampleWeek from "../../examples/example-week.json";
-import type { ActivityId, IdGenerator } from "./id.ts";
 import { sanitizePlan } from "./sanitize.ts";
-import { createEmptyPlan, type Plan } from "./index.ts";
+import { createEmptyPlan, type Plan, type IdGenerator } from "./index.ts";
+import { type ActivityId } from "./activity/id.ts";
 
 /**
  * The example week from examples/example-week.json, marked as loaded at `now`, with new ids for

@@ -18,9 +18,9 @@ import { SettingsPage } from "./settings/SettingsPage.tsx";
 import type { PlanStore } from "./storage/plan-store.ts";
 import * as snackbar from "./snackbar/index.ts";
 import { Snackbar } from "./snackbar/Snackbar.tsx";
-import { sanitizeDayIndex } from "./plan/time.ts";
 import { TopAppBar } from "./top-app-bar/TopAppBar.tsx";
 import { animate } from "./week/transition.ts";
+import { sanitizeIndex as sanitizeDayIndex } from "./plan/day.ts";
 
 /** The path the app is served from, `/week-budget-planner/` (see vite.config.ts). */
 const BASE = import.meta.env.BASE_URL;

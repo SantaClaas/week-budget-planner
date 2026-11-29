@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  formatClock,
-  formatClockDatetime,
-  formatClockRange,
-  formatClockRangeToParts,
-  formatCount,
-  formatDayCount,
-  formatLength,
-  formatLengthDatetime,
-  formatWeekday,
-} from "./format.ts";
+  format as formatClock,
+  formatRange as formatClockRange,
+  formatRangeToParts as formatClockRangeToParts,
+} from "./clock.ts";
+import {
+  formatDuration as formatLengthDatetime,
+  formatTime as formatClockDatetime,
+} from "./datetime.ts";
+import { formatCount, formatDayCount, formatLength, formatWeekday } from "./index.ts";
 
 describe("format", () => {
   it("formats lengths with Intl", () => {

@@ -1,4 +1,4 @@
-import type { Format } from "../plan/format.ts";
+import type { Format } from "../plan/format/index.ts";
 
 /** Sizes under a megabyte read in kilobytes, the rest in megabytes. */
 const MEGABYTE = 1_000_000;

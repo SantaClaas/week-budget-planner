@@ -1,8 +1,8 @@
-import { randomIds } from "../plan/id.ts";
 import * as planFile from "../plan/file.ts";
 import type { Plan } from "../plan/index.ts";
 import type { Result } from "../result.ts";
 import { createExportName, type ExportedFile, type ImportProblem } from "./plan-store.ts";
+import { randomIds } from "../plan/index.ts";
 
 /** The plan as a `.json` file, the export below the full level. */
 

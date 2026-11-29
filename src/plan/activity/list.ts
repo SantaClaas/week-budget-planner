@@ -1,8 +1,8 @@
 // The plan's list of activities: adding, changing and removing one. Each function gives back a new
 // plan and leaves the one it was given as it was (see "A pure core" in docs/guidelines/principles.md).
-import type { ActivityId } from "../id.ts";
 import type { Plan } from "../index.ts";
 import type { Activity } from "./index.ts";
+import { type ActivityId } from "./id.ts";
 
 /** The plan with `activity` at the end of its list. */
 export const add = (plan: Plan, activity: Activity): Plan => ({

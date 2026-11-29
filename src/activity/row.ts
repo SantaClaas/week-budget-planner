@@ -10,7 +10,7 @@ import {
   summarize,
   sumPlacedByActivity,
 } from "../plan/budget.ts";
-import { formatCount, formatDayCount, formatLength, type Format } from "../plan/format.ts";
+import { formatCount, formatDayCount, formatLength, type Format } from "../plan/format/index.ts";
 import type { Plan } from "../plan/index.ts";
 import type { Placed, WeeklyBudget } from "../plan/time.ts";
 

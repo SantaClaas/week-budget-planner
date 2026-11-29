@@ -16,14 +16,14 @@ import { make } from "../merge/change.ts";
 import { advance, issueNext } from "../merge/clock.ts";
 import { convertPlan, readPlan, type Rows } from "../merge/index.ts";
 import type { DeviceRow } from "../merge/row.ts";
-import { LOWEST, sanitizeTime, type NodeId, type Stamp } from "../merge/stamp.ts";
+import { LOWEST, type NodeId, type Stamp } from "../merge/stamp/index.ts";
 import { createDevice, createNodeId, requireValue } from "../merge/test-data.ts";
 import * as activityList from "../plan/activity/list.ts";
 import { PALETTE } from "../plan/activity/look.ts";
 import * as blockList from "../plan/block/list.ts";
 import { createEmptyPlan, type Plan } from "../plan/index.ts";
 import { createActivity, createBlock } from "../plan/test-data.ts";
-import { DAY, SLOT, sanitizeDayEnd, sanitizeDayStart } from "../plan/time.ts";
+import { DAY, SLOT } from "../plan/time.ts";
 import { parseGroupId } from "./group.ts";
 import type { Message } from "./message.ts";
 import {
@@ -41,6 +41,11 @@ import {
   type ProtocolEffect,
   type ProtocolState,
 } from "./protocol.ts";
+import { sanitize as sanitizeTime } from "../merge/stamp/time.ts";
+import {
+  sanitizeEnd as sanitizeDayEnd,
+  sanitizeStart as sanitizeDayStart,
+} from "../plan/day-hours.ts";
 
 const RUNS = 400;
 const BATCH = 25;

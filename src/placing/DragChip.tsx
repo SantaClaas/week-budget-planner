@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { Show } from "solid-js";
 
 import { findColor } from "../plan/activity/look.ts";
-import { formatLength } from "../plan/format.ts";
+import { formatLength } from "../plan/format/index.ts";
 import type { Plan } from "../plan/index.ts";
 import * as placing from "./index.ts";
 

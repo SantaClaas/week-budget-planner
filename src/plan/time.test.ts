@@ -3,8 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   parseBudgetMinutes,
   parseDayCount,
-  parseDayEnd,
-  parseDayStart,
   sanitizeBudgetMinutes,
   sanitizePlaced,
   sanitizeTotalBudget,
@@ -12,6 +10,7 @@ import {
   snapDown,
   snap,
 } from "./time.ts";
+import { parseEnd as parseDayEnd, parseStart as parseDayStart } from "./day-hours.ts";
 
 describe("time", () => {
   it("snaps to 15 minutes", () => {

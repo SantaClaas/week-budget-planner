@@ -5,30 +5,23 @@
  * docs/spec/accessibility.md).
  */
 import type { Activity } from "../plan/activity/index.ts";
-import {
-  formatClock,
-  formatClockDatetime,
-  formatClockRangeToParts,
-  formatLength,
-  formatLengthDatetime,
-  formatWeekday,
-  type Datetime,
-  type Format,
-} from "../plan/format.ts";
+import { formatLength, formatWeekday, type Format } from "../plan/format/index.ts";
 import type { Block } from "../plan/block/index.ts";
-import type { BlockId } from "../plan/id.ts";
 import type { Plan } from "../plan/index.ts";
 import { layoutLanes, type Lane } from "../plan/lane.ts";
-import {
-  DAY,
-  sanitizeHour,
-  wrapDayIndex,
-  type DayIndex,
-  type DayMinute,
-  type Hour,
-  type Length,
-} from "../plan/time.ts";
+import { DAY, sanitizeHour, type Hour, type Length } from "../plan/time.ts";
 import { findPartsOnDay, sumDayTotals, type BlockPart } from "../plan/week.ts";
+import {
+  format as formatClock,
+  formatRangeToParts as formatClockRangeToParts,
+} from "../plan/format/clock.ts";
+import {
+  formatTime as formatClockDatetime,
+  formatDuration as formatLengthDatetime,
+  type Datetime,
+} from "../plan/format/datetime.ts";
+import { wrapIndex as wrapDayIndex, type DayIndex, type DayMinute } from "../plan/day.ts";
+import { type BlockId } from "../plan/block/id.ts";
 
 /** A piece of visible text, in a `<time>` element when it has a `datetime` value. */
 export type TimeText = { text: string; datetime?: Datetime };

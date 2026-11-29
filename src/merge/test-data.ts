@@ -14,11 +14,10 @@ import {
   create,
   parseCounter,
   parseNodeId,
-  parseTime,
-  sanitizeTime,
   type NodeId,
   type Stamp,
-} from "./stamp.ts";
+} from "./stamp/index.ts";
+import { parse as parseTime, sanitize as sanitizeTime } from "./stamp/time.ts";
 
 /** The value, or a throw when the test data doesn't have it. */
 export function requireValue<Value>(value: Value | null | undefined, what: string): Value {

@@ -1,17 +1,12 @@
+import * as activityId from "./activity/id.ts";
 import type { Activity } from "./activity/index.ts";
+import * as blockId from "./block/id.ts";
 import type { Block } from "./block/index.ts";
-import { sanitizeDayEnd, sanitizeDayStart, type Hour } from "./time.ts";
-
-/**
- * The day hours, the hours you're usually awake and planning (see docs/spec/glossary.md): the
- * week opens scrolled to them, and the first free slot only looks inside them.
- */
-export type DayHours = {
-  /** Their first hour, 0 to 12. */
-  start: Hour;
-  /** Their end, 13 to 24. */
-  end: Hour;
-};
+import {
+  sanitizeEnd as sanitizeDayEnd,
+  sanitizeStart as sanitizeDayStart,
+  type DayHours,
+} from "./day-hours.ts";
 
 /** The one reusable week: its activities, their blocks and the day hours (see docs/spec/glossary.md). */
 export type Plan = {
@@ -36,3 +31,19 @@ export function createEmptyPlan(): Plan {
     exampleLoadedAt: null,
   };
 }
+
+/**
+ * Makes new ids for a plan's activities and blocks. Code that needs one takes an `IdGenerator` as an
+ * argument, so it stays pure: the app passes {@link randomIds}, and a test passes ids it can predict
+ * (see "A pure core, with side effects at the edges" in docs/guidelines/principles.md).
+ */
+export type IdGenerator = {
+  readonly createActivityId: () => activityId.ActivityId;
+  readonly createBlockId: () => blockId.BlockId;
+};
+
+/** New random 12-character ids. */
+export const randomIds: IdGenerator = {
+  createActivityId: activityId.create,
+  createBlockId: blockId.create,
+};

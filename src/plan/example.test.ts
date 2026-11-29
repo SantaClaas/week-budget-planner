@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import exampleWeek from "../../examples/example-week.json";
 import { createExampleWeek, keepExampleWeek, startEmpty } from "./example.ts";
-import { randomIds } from "./id.ts";
 import type { Plan } from "./index.ts";
 import { createDayHours, createPredictableIds } from "./test-data.ts";
+import { randomIds } from "./index.ts";
 
 const now = Temporal.Instant.from("2026-10-20T08:00:00Z");
 

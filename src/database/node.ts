@@ -2,9 +2,9 @@
 // argument (see "A pure core, with side effects at the edges" in docs/guidelines/principles.md).
 import { customAlphabet } from "nanoid";
 
-import { parseNodeId, type NodeId } from "../merge/stamp.ts";
+import { parseNodeId, type NodeId } from "../merge/stamp/index.ts";
 
-/** Twelve letters and digits, the characters a node id may hold (see merge/stamp.ts). */
+/** Twelve letters and digits, the characters a node id may hold (see merge/stamp/index.ts). */
 const createNodeText = customAlphabet(
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
   12,

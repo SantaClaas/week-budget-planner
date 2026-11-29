@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 
 import type { Activity } from "../plan/activity/index.ts";
-import type { ActivityId } from "../plan/id.ts";
+import { type ActivityId } from "../plan/activity/id.ts";
 
 /**
  * Which activity form is open: the new-activity form, the form of the activity being edited, or

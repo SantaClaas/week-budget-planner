@@ -6,9 +6,8 @@ import { advance, issueNext } from "../merge/clock.ts";
 import { convertPlan, readPlan, type Change, type Rows } from "../merge/index.ts";
 import type { DeviceKey } from "../device/index.ts";
 import type { ActivityRow, BlockRow, DeviceRow, SettingsRow } from "../merge/row.ts";
-import { LOWEST, sanitizeTime, type NodeId, type Stamp } from "../merge/stamp.ts";
-import type { ActivityId, BlockId, IdGenerator } from "../plan/id.ts";
-import { createEmptyPlan, type Plan } from "../plan/index.ts";
+import { LOWEST, type NodeId, type Stamp } from "../merge/stamp/index.ts";
+import { createEmptyPlan, type Plan, type IdGenerator } from "../plan/index.ts";
 import { sanitizePlan } from "../plan/sanitize.ts";
 import {
   NO_CHANGE,
@@ -22,6 +21,9 @@ import {
 } from "../sync/origin.ts";
 import type { Database } from "./drizzle.ts";
 import { activities, blocks, devices, node, progress, settings } from "./schema.ts";
+import { sanitize as sanitizeTime } from "../merge/stamp/time.ts";
+import { type ActivityId } from "../plan/activity/id.ts";
+import { type BlockId } from "../plan/block/id.ts";
 
 /** The id of the one row of the settings and the node tables. */
 const SINGLE_ROW_ID = 1;

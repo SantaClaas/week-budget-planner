@@ -8,12 +8,11 @@ import * as placing from "../placing/index.ts";
 import type { Activity } from "../plan/activity/index.ts";
 import { fitToDayHours, pickDefaultLength } from "../plan/block/length.ts";
 import * as list from "../plan/block/list.ts";
-import { randomIds } from "../plan/id.ts";
 import { summarize } from "../plan/budget.ts";
-import { formatLength, formatLengthDatetime } from "../plan/format.ts";
+import { formatLength } from "../plan/format/index.ts";
 import type { Block } from "../plan/block/index.ts";
 import type { Plan } from "../plan/index.ts";
-import type { DayIndex, Length as BlockLength } from "../plan/time.ts";
+import type { Length as BlockLength } from "../plan/time.ts";
 import type { Planner } from "../planner/index.ts";
 import * as changing from "../progress/changing.ts";
 import { Progress } from "../progress/Progress.tsx";
@@ -25,6 +24,9 @@ import { EmptyWeek } from "../week/EmptyWeek.tsx";
 import { Week, type WeekPreview } from "../week/Week.tsx";
 import { animate } from "../week/transition.ts";
 import { ClearWeek, DayHours } from "../week/WeekTools.tsx";
+import { formatDuration as formatLengthDatetime } from "../plan/format/datetime.ts";
+import { type DayIndex } from "../plan/day.ts";
+import { randomIds } from "../plan/index.ts";
 
 /** A length in a `<time>` element: "20 hr". */
 function Length(properties: { minutes: number }): JSX.Element {

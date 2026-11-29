@@ -1,7 +1,8 @@
 import type { Activity } from "../plan/activity/index.ts";
 import type { Block } from "../plan/block/index.ts";
-import type { DayHours, Plan } from "../plan/index.ts";
+import type { Plan } from "../plan/index.ts";
 import type { Result } from "../result.ts";
+import { type DayHours } from "../plan/day-hours.ts";
 
 /**
  * The undo steps (see History in docs/spec/interactions.md and Writes and undo in

@@ -4,7 +4,7 @@ import { createSignal, For, onSettled } from "solid-js";
 import { Icon } from "../icons/Icon.tsx";
 import type { Activity } from "../plan/activity/index.ts";
 import { findColor } from "../plan/activity/look.ts";
-import { formatLength } from "../plan/format.ts";
+import { formatLength } from "../plan/format/index.ts";
 import type { Plan } from "../plan/index.ts";
 import type { Slot } from "../plan/slot.ts";
 import { MAX_LENGTH, SLOT, clamp, sanitizeLength, type Length } from "../plan/time.ts";

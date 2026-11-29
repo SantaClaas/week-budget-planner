@@ -1,25 +1,18 @@
 import { sanitizeActivityName } from "./activity/name.ts";
 import { pickDefaultLook } from "./activity/look.ts";
-import {
-  sanitizeActivityId,
-  sanitizeBlockId,
-  type ActivityId,
-  type BlockId,
-  type IdGenerator,
-} from "./id.ts";
-import {
-  sanitizeBudgetMinutes,
-  sanitizeDayCount,
-  sanitizeDayEnd,
-  sanitizeDayIndex,
-  sanitizeDayMinute,
-  sanitizeDayStart,
-  sanitizeLength,
-} from "./time.ts";
+import { sanitizeBudgetMinutes, sanitizeDayCount, sanitizeLength } from "./time.ts";
 import { isHue, isShape } from "./activity/look.ts";
-import { createEmptyPlan, type DayHours, type Plan } from "./index.ts";
+import { createEmptyPlan, type Plan, type IdGenerator } from "./index.ts";
 import { type Activity } from "./activity/index.ts";
 import { type Block } from "./block/index.ts";
+import {
+  sanitizeEnd as sanitizeDayEnd,
+  sanitizeStart as sanitizeDayStart,
+  type DayHours,
+} from "./day-hours.ts";
+import { sanitizeIndex as sanitizeDayIndex, sanitizeMinute as sanitizeDayMinute } from "./day.ts";
+import { sanitize as sanitizeActivityId, type ActivityId } from "./activity/id.ts";
+import { sanitize as sanitizeBlockId, type BlockId } from "./block/id.ts";
 
 /** A valid instant as a normalized ISO 8601 time in UTC, or null. */
 function readTime(value: unknown): string | null {

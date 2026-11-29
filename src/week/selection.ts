@@ -1,6 +1,5 @@
 import { createSignal } from "solid-js";
-
-import type { BlockId } from "../plan/id.ts";
+import { type BlockId } from "../plan/block/id.ts";
 
 // The one selected block of the week (see Editing blocks in docs/spec/interactions.md). The drag
 // controller and the keys both select, from different places, so it's app-wide state: a global,

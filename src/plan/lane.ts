@@ -1,5 +1,5 @@
-import type { BlockId } from "./id.ts";
 import type { BlockPart } from "./week.ts";
+import { type BlockId } from "./block/id.ts";
 
 /** Where a part sits among the parts it overlaps: lane `index` of `count`, side by side. */
 export type Lane = { index: number; count: number };

@@ -6,7 +6,7 @@ import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import { parse as parseChange } from "../merge/check.ts";
 import { findLatestStamp, takeSnapshot } from "../merge/index.ts";
-import { read as readStamp, type NodeId, type Stamp } from "../merge/stamp.ts";
+import { read as readStamp, type NodeId, type Stamp } from "../merge/stamp/index.ts";
 import type { Result } from "../result.ts";
 import {
   createLocalQueryService,

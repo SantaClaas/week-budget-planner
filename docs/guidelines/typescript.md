@@ -15,7 +15,13 @@ How TypeScript (and the little plain JavaScript) in this project is named, typed
 
 **A function starts with a verb in the imperative mood**, usually followed by the noun it acts on: `openStorage`, `loadPlan`, `saveColorScheme`, `moveBlock`.
 
-**Repeated nouns point to a module.** When several functions share a noun (`openStorage`, `readStorage`, `wipeStorage`), that noun may want to be a module of its own, with the functions inside it. The module name already says the noun, so the functions inside drop it: the `storage` module exports `open`, `read` and `wipe`.
+**Repeated nouns point to a module.** When several functions share a noun (`openStorage`, `readStorage`, `wipeStorage`), that noun may want to be a module of its own, with the functions inside it. The module name already says the noun, so the functions inside drop it: the `storage` module exports `open`, `read` and `wipe`. It's the noun after the verb that groups functions, never the verb: `createActivityId` and `createBlockId` are two nouns, which belong with the activity and the block, each in its own `id` module.
+
+The lint rule `week-budget-planner/no-shared-noun` (in [`oxlint-plugins/`](../../oxlint-plugins/)) fails on three or more functions a module exports, or methods of one type, whose names go on from their verb with the same noun, the first word after the verb. Its message asks for a module of that noun, or, where the module already is that noun, for the functions to drop it.
+
+- **Three, not two:** the guidelines wait for about three repeats before pulling something out (see Refactoring in [`docs/guidelines/principles.md`](principles.md)).
+- **Only what a module exports:** functions it keeps to itself are how it works inside, and a module's split shows in what it offers.
+- **It goes by shape.** It compares words, not meaning, so `sanitizeDayIndex` and `sanitizeDayStart` share `Day` although one is about where a block is and the other about the day hours. Splitting by the noun is usually right all the same. A name someone else chose, such as the `Storage` interface's `getItem`, `setItem` and `removeItem` in a test's stand-in, disables the rule on its line and says why. Words that only join a verb to what follows (`For`, `To`, `Until` and the like) aren't nouns.
 
 **Resolve clashes at the import.** Rust writes `storage::open`. TypeScript has no module paths at call sites, so the import puts the noun back:
 
@@ -55,7 +61,7 @@ The lint rule `week-budget-planner/no-repeated-name` (in [`oxlint-plugins/`](../
 
 The lint rule `week-budget-planner/no-shared-prefix` (in [`oxlint-plugins/`](../../oxlint-plugins/)) fails on two or more properties of one object type, interface or class whose names start with the same camelCase word, split at a capital, a digit or an underscore as `function-starts-with-verb` splits a name: the word alone counts (`placed` beside `placedMinutes`), and so do numbered siblings (`control0` beside `control1`). A class's getter and setter are a property.
 
-- **Only a noun groups, so names that start with something else pass.** A method, or a property whose type is a function, starts with a verb: `createActivityId` beside `createBlockId` are two things to do, not one thing. A boolean starts with the auxiliary verb `is`, `has` or `can`, and a handler with the preposition `on`.
+- **Only a noun groups, so names that start with something else pass.** A method, or a property whose type is a function, starts with a verb, and the verb groups nothing: the noun after it does, which `no-shared-noun` checks (see Repeated nouns point to a module above). A boolean starts with the auxiliary verb `is`, `has` or `can`, and a handler with the preposition `on`.
 - **It goes by shape.** It sees the declared names, not object literals, which fill a type declared elsewhere, and not keys written as strings, which belong to a format at an edge. A name someone else chose, such as Drizzle's keys for the `changed_at` and `changed_by` columns, disables the rule on its line and says why.
 
 ### Storage keys
@@ -185,4 +191,4 @@ A rule that goes by shape says in its doc comment where it can guess wrong. When
 
 - Check the value: a type guard (`isSqlValue`, `isRecord`), a sanitizer or parser for branded types, or a check that throws with a clear message.
 - For a value that may be missing, handle the missing case (`?? fallback`, an early return, or a helper like the tests' `requireValue()` that throws).
-- Where an assertion is truly needed, at the edge of a library whose types are wrong or missing, or in a brand module's `brand()` helper, disable the rule on that line with the reason, and cover what it relies on with a test (see Where rules are enforced). Today there are ten, and each says why: the six brand helpers (ids, time values, activity names, `datetime` values, and the merge's stamps and order keys), Drizzle's untyped `construct()` and its row type, the RPC proxy, and the service worker's `self`.
+- Where an assertion is truly needed, at the edge of a library whose types are wrong or missing, or in a brand module's `brand()` helper, disable the rule on that line with the reason, and cover what it relies on with a test (see Where rules are enforced). Each says why. Every brand module has one, in its `brand()` helper (an activity's and a block's id, the plan's time values, a day and a minute in it, an activity's name, a `datetime` value, a stamp and its time, an order key, a device's values, a change number); the others are at the edges of libraries: Drizzle's untyped `construct()` and its row type, the RPC proxy, and the service worker's `self`.
