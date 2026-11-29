@@ -1,6 +1,6 @@
 # The transport
 
-The browser's side of the transport: an iroh node built from the [`iroh`](https://crates.io/crates/iroh) crate (1.4.1) into a WebAssembly module of our own with wasm-bindgen, with no npm wrapper around iroh. Why iroh, and what a browser node can and can't do, is in Transport under [Phase 3](../../docs/spec/network.md#phase-3-table-service-the-server) in [`docs/spec/network.md`](../../docs/spec/network.md). How the Rust is written is in [`docs/guidelines/rust.md`](../../docs/guidelines/rust.md).
+The browser's side of the transport: an iroh node built from the [`iroh`](https://crates.io/crates/iroh) crate (1.5.0) into a WebAssembly module of our own with wasm-bindgen, with no npm wrapper around iroh. Why iroh, and what a browser node can and can't do, is in Transport under [Phase 3](../../docs/spec/network.md#phase-3-table-service-the-server) in [`docs/spec/network.md`](../../docs/spec/network.md). How the Rust is written is in [`docs/guidelines/rust.md`](../../docs/guidelines/rust.md).
 
 ## What it does
 
@@ -48,7 +48,7 @@ cargo install --locked wasm-bindgen-cli@0.2.130
 pnpm transport
 ```
 
-The module comes out at 2.6 MB, 743 KB with Brotli, and its JavaScript at 55 KB, 8 KB with Brotli (2026-11-21). The spike's 668 KB had binaryen's `wasm-opt -Oz` on top, which isn't used yet: it would be one more tool to install and pin ([SantaClaas/week-budget-planner#135](https://github.com/SantaClaas/week-budget-planner/issues/135)).
+The module comes out at 2.6 MB, 745 KB with Brotli, and its JavaScript at 55 KB, 8 KB with Brotli (iroh 1.5.0, 2026-11-29). The spike's 668 KB had binaryen's `wasm-opt -Oz` on top, which isn't used yet: it would be one more tool to install and pin ([SantaClaas/week-budget-planner#135](https://github.com/SantaClaas/week-budget-planner/issues/135)).
 
 ## How it's loaded
 
