@@ -42,7 +42,7 @@ const readActivity = (record: ActivityRecord): ActivityRow => ({
   hue: { value: record.hue, stamp: record.hueStamp },
   shape: { value: record.shape, stamp: record.shapeStamp },
   budget: {
-    value: { mode: record.mode, budgetMinutes: record.budgetMinutes, days: record.days },
+    value: { mode: record.mode, minutes: record.budgetMinutes, days: record.days },
     stamp: record.budgetStamp,
   },
   order: { value: record.orderKey, stamp: record.orderStamp },
@@ -196,7 +196,7 @@ export function buildChangeStatements(
       shape: row.shape.value,
       shapeStamp: row.shape.stamp,
       mode: row.budget.value.mode,
-      budgetMinutes: row.budget.value.budgetMinutes,
+      budgetMinutes: row.budget.value.minutes,
       days: row.budget.value.days,
       budgetStamp: row.budget.stamp,
       orderKey: row.order.value,

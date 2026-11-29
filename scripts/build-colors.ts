@@ -193,24 +193,30 @@ function writeRule(selector: string, declarations: string[], indent: string): st
 
 const aliasColors: Colors = ALIASES.map(([token, light, dark]) => [token, { light, dark }]);
 
-/** One set of colors (the scheme's, or one activity color's) at every level. */
-type Levels = { standard: Colors; levels: { name: string; colors: Colors }[] };
+/**
+ * One set of colors (the scheme's, or one activity color's) at every level: at the standard one,
+ * and at each level the Contrast setting adjusts to.
+ */
+type Levels = { standard: Colors; adjusted: { name: string; colors: Colors }[] };
 
 function readLevels(readColors: (level: number) => Colors): Levels {
   return {
     standard: readColors(STANDARD),
-    levels: LEVELS.map(({ name, contrastLevel }) => ({ name, colors: readColors(contrastLevel) })),
+    adjusted: LEVELS.map(({ name, contrastLevel }) => ({
+      name,
+      colors: readColors(contrastLevel),
+    })),
   };
 }
 
 /** The tokens whose value changes at some level, in the order they're listed. */
 function findChangingTokens(sets: Levels[]): string[] {
   const changing = new Set<string>();
-  for (const { standard, levels } of sets) {
+  for (const { standard, adjusted } of sets) {
     const standardValues = new Map(
       standard.values().map(([token, pair]) => [token, writeValue(pair)]),
     );
-    for (const { colors } of levels) {
+    for (const { colors } of adjusted) {
       for (const [token, pair] of colors) {
         if (standardValues.get(token) !== writeValue(pair)) changing.add(token);
       }
@@ -227,11 +233,11 @@ function findChangingTokens(sets: Levels[]): string[] {
 }
 
 /** The values: a variable per level for each token that changes, the value itself for the rest. */
-function writeValues({ standard, levels }: Levels, changing: string[]): string[] {
+function writeValues({ standard, adjusted }: Levels, changing: string[]): string[] {
   return standard.flatMap(([token, pair]) => {
     if (!changing.includes(token)) return [`--${token}: ${writeValue(pair)};`];
 
-    const atLevels = levels.map(({ name, colors }) => {
+    const atLevels = adjusted.map(({ name, colors }) => {
       const value = colors.find(([other]) => other === token)?.[1] ?? pair;
       return `${nameLevelToken(token, name)}: ${writeValue(value)};`;
     });

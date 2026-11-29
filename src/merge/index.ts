@@ -156,7 +156,7 @@ export function readPlan(rows: Rows): Plan {
       hue: row.hue.value,
       shape: row.shape.value,
       mode: row.budget.value.mode,
-      budgetMinutes: row.budget.value.budgetMinutes,
+      budgetMinutes: row.budget.value.minutes,
       days: row.budget.value.days,
     })),
     blocks: blocks.map((row) => ({
@@ -195,7 +195,7 @@ export function convertPlan(plan: Plan): Rows {
       shape: createUnstamped(activity.shape),
       budget: createUnstamped({
         mode: activity.mode,
-        budgetMinutes: activity.budgetMinutes,
+        minutes: activity.budgetMinutes,
         days: activity.days,
       }),
       order: createUnstamped(key),

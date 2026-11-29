@@ -37,7 +37,7 @@ import { merge as mergeRegisters, parse as parseRegister, type Register } from "
 /** An activity's budget: one register, since a per-day budget's limit depends on the mode. */
 export type Budget = {
   readonly mode: Mode;
-  readonly budgetMinutes: BudgetMinutes;
+  readonly minutes: BudgetMinutes;
   readonly days: DayCount;
 };
 
@@ -181,9 +181,9 @@ const parseMode = (value: unknown): Mode | undefined =>
   value === "week" || value === "day" ? value : undefined;
 
 function parseBudget(value: unknown): Budget | undefined {
-  const fields = readExact(value, ["mode", "budgetMinutes", "days"]);
+  const fields = readExact(value, ["mode", "minutes", "days"]);
   const mode = parseMode(fields?.["mode"]);
-  const minutes = fields?.["budgetMinutes"];
+  const minutes = fields?.["minutes"];
   const days = fields?.["days"];
   if (mode === undefined || typeof minutes !== "number" || typeof days !== "number")
     return undefined;
@@ -195,7 +195,7 @@ function parseBudget(value: unknown): Budget | undefined {
   // The parser rounds to the slot; a value it changed isn't one the app could have written.
   if (budgetMinutes !== minutes) return undefined;
 
-  return { mode, budgetMinutes, days: dayCount };
+  return { mode, minutes: budgetMinutes, days: dayCount };
 }
 
 function parseActivityExistence(value: unknown): ActivityExistence | undefined {
