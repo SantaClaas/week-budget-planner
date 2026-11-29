@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 340" width="820" height="340" role="img" aria-labelledby="chart-title chart-desc">
   <title id="chart-title">App bundle size over commits (KB, excl. WASM)</title>
-  <desc id="chart-desc">467 commits (2026-10-08 to 2026-11-29)</desc>
+  <desc id="chart-desc">468 commits (2026-10-08 to 2026-11-29)</desc>
   <style>
     .bg { fill: #ffffff; stroke: #d8dee4; }
     .title { font: 600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2328; }
@@ -28,17 +28,17 @@
   </style>
   <rect class="bg" x="0.5" y="0.5" width="819" height="339" rx="8" />
   <text class="title" x="66" y="26">App bundle size over commits (KB, excl. WASM)</text>
-  <text class="subtitle" x="794" y="26" text-anchor="end">467 commits (2026-10-08 to 2026-11-29)</text>
+  <text class="subtitle" x="794" y="26" text-anchor="end">468 commits (2026-10-08 to 2026-11-29)</text>
   <line class="line s0" x1="66" y1="44" x2="88" y2="44" stroke-width="2.6" />
-  <text class="legend-text" x="94" y="48">App bundle (raw) (1215.8 KB)</text>
+  <text class="legend-text" x="94" y="48">App bundle (raw) (1216 KB)</text>
   <line class="line s1" x1="308" y1="44" x2="330" y2="44" stroke-width="2" stroke-dasharray="6 3" />
-  <text class="legend-text" x="336" y="48">App bundle (gzip) (409.5 KB)</text>
+  <text class="legend-text" x="336" y="48">App bundle (gzip) (409.6 KB)</text>
   <line class="line s2" x1="550" y1="44" x2="572" y2="44" stroke-width="2.4" />
   <text class="legend-text" x="578" y="48">Initial load (raw) (390.8 KB)</text>
   <line class="line s3" x1="66" y1="62" x2="88" y2="62" stroke-width="2" stroke-dasharray="6 3" />
-  <text class="legend-text" x="94" y="66">Initial load (gzip) (127.8 KB)</text>
+  <text class="legend-text" x="94" y="66">Initial load (gzip) (127.9 KB)</text>
   <line class="line s4" x1="308" y1="62" x2="330" y2="62" stroke-width="1.8" stroke-dasharray="2 3" />
-  <text class="legend-text" x="336" y="66">JavaScript (gzip) (256 KB)</text>
+  <text class="legend-text" x="336" y="66">JavaScript (gzip) (256.1 KB)</text>
   <line class="line s5" x1="550" y1="62" x2="572" y2="62" stroke-width="1.8" stroke-dasharray="2 3" />
   <text class="legend-text" x="578" y="66">CSS (gzip) (30.7 KB)</text>
   <line class="grid" x1="66" y1="282.0" x2="794" y2="282.0" />
@@ -55,31 +55,31 @@
   <line class="tick" x1="66.0" y1="282" x2="66.0" y2="287" />
   <text class="axis" x="66.0" y="302" text-anchor="middle">10-08</text>
   <text class="subaxis" x="66.0" y="317" text-anchor="middle">b638edd</text>
-  <line class="tick" x1="211.3" y1="282" x2="211.3" y2="287" />
-  <text class="axis" x="211.3" y="302" text-anchor="middle">10-20</text>
-  <text class="subaxis" x="211.3" y="317" text-anchor="middle">42a269d</text>
-  <line class="tick" x1="356.6" y1="282" x2="356.6" y2="287" />
-  <text class="axis" x="356.6" y="302" text-anchor="middle">10-31</text>
-  <text class="subaxis" x="356.6" y="317" text-anchor="middle">fb1e975</text>
-  <line class="tick" x1="503.4" y1="282" x2="503.4" y2="287" />
-  <text class="axis" x="503.4" y="302" text-anchor="middle">11-11</text>
-  <text class="subaxis" x="503.4" y="317" text-anchor="middle">1c44d92</text>
-  <line class="tick" x1="648.7" y1="282" x2="648.7" y2="287" />
-  <text class="axis" x="648.7" y="302" text-anchor="middle">11-20</text>
-  <text class="subaxis" x="648.7" y="317" text-anchor="middle">484e519</text>
+  <line class="tick" x1="211.0" y1="282" x2="211.0" y2="287" />
+  <text class="axis" x="211.0" y="302" text-anchor="middle">10-20</text>
+  <text class="subaxis" x="211.0" y="317" text-anchor="middle">42a269d</text>
+  <line class="tick" x1="357.5" y1="282" x2="357.5" y2="287" />
+  <text class="axis" x="357.5" y="302" text-anchor="middle">10-31</text>
+  <text class="subaxis" x="357.5" y="317" text-anchor="middle">3ef3342</text>
+  <line class="tick" x1="502.5" y1="282" x2="502.5" y2="287" />
+  <text class="axis" x="502.5" y="302" text-anchor="middle">11-11</text>
+  <text class="subaxis" x="502.5" y="317" text-anchor="middle">1c44d92</text>
+  <line class="tick" x1="649.0" y1="282" x2="649.0" y2="287" />
+  <text class="axis" x="649.0" y="302" text-anchor="middle">11-20</text>
+  <text class="subaxis" x="649.0" y="317" text-anchor="middle">3965ee8</text>
   <line class="tick" x1="794.0" y1="282" x2="794.0" y2="287" />
   <text class="axis" x="794.0" y="302" text-anchor="middle">11-29</text>
-  <text class="subaxis" x="794.0" y="317" text-anchor="middle">8dafab0</text>
-  <polyline class="line s0" points="230.0,262.8 253.5,249.3 276.9,250.9 300.3,250.9 323.8,204.4 347.2,203.8 370.6,203.4 394.1,201.4 417.5,200.9 440.9,184.2 464.4,182.7 487.8,179.0 511.2,172.6 534.7,171.4 558.1,170.6 581.5,170.3 605.0,170.3 628.4,169.1 651.8,166.9 675.3,166.9 680.0,166.9 698.7,166.8 722.1,166.2 745.6,166.8 769.0,164.2 783.1,164.2 787.8,164.1 794.0,164.1" stroke-width="2.6" />
-  <circle class="d0" cx="794.0" cy="164.1" r="3.2" />
-  <polyline class="line s1" points="230.0,264.4 253.5,260.5 276.9,264.1 300.3,264.1 323.8,253.0 347.2,252.6 370.6,252.5 394.1,251.6 417.5,251.4 440.9,247.5 464.4,247.1 487.8,246.1 511.2,244.6 534.7,244.4 558.1,244.2 581.5,244.1 605.0,244.1 628.4,243.6 651.8,243.1 675.3,243.0 680.0,243.0 698.7,243.0 722.1,242.8 745.6,243.0 769.0,242.3 783.1,242.3 787.8,242.3 794.0,242.3" stroke-width="2" stroke-dasharray="6 3" />
+  <text class="subaxis" x="794.0" y="317" text-anchor="middle">7062b5c</text>
+  <polyline class="line s0" points="229.7,262.8 253.1,249.3 276.4,250.9 299.8,250.9 323.2,204.4 346.6,203.8 370.0,203.4 393.4,201.4 416.7,200.9 440.1,184.2 463.5,182.7 486.9,179.0 510.3,172.6 533.7,171.4 557.0,170.6 580.4,170.3 603.8,170.3 627.2,169.1 650.6,166.9 674.0,166.9 678.6,166.9 697.3,166.8 720.7,166.2 744.1,166.8 767.5,164.2 781.5,164.2 786.2,164.1 792.4,164.1 794.0,164.0" stroke-width="2.6" />
+  <circle class="d0" cx="794.0" cy="164.0" r="3.2" />
+  <polyline class="line s1" points="229.7,264.4 253.1,260.5 276.4,264.1 299.8,264.1 323.2,253.0 346.6,252.6 370.0,252.5 393.4,251.6 416.7,251.4 440.1,247.5 463.5,247.1 486.9,246.1 510.3,244.6 533.7,244.4 557.0,244.2 580.4,244.1 603.8,244.1 627.2,243.6 650.6,243.1 674.0,243.0 678.6,243.0 697.3,243.0 720.7,242.8 744.1,243.0 767.5,242.3 781.5,242.3 786.2,242.3 792.4,242.3 794.0,242.3" stroke-width="2" stroke-dasharray="6 3" />
   <circle class="d1" cx="794.0" cy="242.3" r="3.2" />
-  <polyline class="line s2" points="230.0,274.5 253.5,273.9 276.9,275.1 300.3,275.1 323.8,273.9 347.2,273.7 370.6,273.7 394.1,273.6 417.5,273.4 440.9,257.8 464.4,256.4 487.8,252.6 511.2,246.8 534.7,245.5 558.1,244.6 581.5,244.3 605.0,244.3 628.4,244.3 651.8,244.3 675.3,244.2 680.0,244.2 698.7,244.2 722.1,244.3 745.6,244.2 769.0,244.2 783.1,244.2 787.8,244.1 794.0,244.1" stroke-width="2.4" />
+  <polyline class="line s2" points="229.7,274.5 253.1,273.9 276.4,275.1 299.8,275.1 323.2,273.9 346.6,273.7 370.0,273.7 393.4,273.6 416.7,273.4 440.1,257.8 463.5,256.4 486.9,252.6 510.3,246.8 533.7,245.5 557.0,244.6 580.4,244.3 603.8,244.3 627.2,244.3 650.6,244.3 674.0,244.2 678.6,244.2 697.3,244.2 720.7,244.3 744.1,244.2 767.5,244.2 781.5,244.2 786.2,244.1 792.4,244.1 794.0,244.1" stroke-width="2.4" />
   <circle class="d2" cx="794.0" cy="244.1" r="3.2" />
-  <polyline class="line s3" points="230.0,276.1 253.5,275.9 276.9,277.1 300.3,277.1 323.8,276.6 347.2,276.5 370.6,276.5 394.1,276.5 417.5,276.5 440.9,272.9 464.4,272.6 487.8,271.5 511.2,270.2 534.7,269.9 558.1,269.7 581.5,269.7 605.0,269.7 628.4,269.7 651.8,269.7 675.3,269.7 680.0,269.7 698.7,269.7 722.1,269.7 745.6,269.7 769.0,269.6 783.1,269.6 787.8,269.6 794.0,269.6" stroke-width="2" stroke-dasharray="6 3" />
+  <polyline class="line s3" points="229.7,276.1 253.1,275.9 276.4,277.1 299.8,277.1 323.2,276.6 346.6,276.5 370.0,276.5 393.4,276.5 416.7,276.5 440.1,272.9 463.5,272.6 486.9,271.5 510.3,270.2 533.7,269.9 557.0,269.7 580.4,269.7 603.8,269.7 627.2,269.7 650.6,269.7 674.0,269.7 678.6,269.7 697.3,269.7 720.7,269.7 744.1,269.7 767.5,269.6 781.5,269.6 786.2,269.6 792.4,269.6 794.0,269.6" stroke-width="2" stroke-dasharray="6 3" />
   <circle class="d3" cx="794.0" cy="269.6" r="3.2" />
-  <polyline class="line s4" points="230.0,281.0 253.5,277.1 276.9,276.0 300.3,276.0 323.8,264.9 347.2,264.5 370.6,264.4 394.1,263.6 417.5,263.3 440.9,261.9 464.4,261.5 487.8,260.6 511.2,259.3 534.7,259.2 558.1,259.0 581.5,259.0 605.0,259.0 628.4,258.5 651.8,257.9 675.3,257.9 680.0,257.9 698.7,257.9 722.1,257.7 745.6,257.9 769.0,257.2 783.1,257.2 787.8,257.2 794.0,257.2" stroke-width="1.8" stroke-dasharray="2 3" />
+  <polyline class="line s4" points="229.7,281.0 253.1,277.1 276.4,276.0 299.8,276.0 323.2,264.9 346.6,264.5 370.0,264.4 393.4,263.6 416.7,263.3 440.1,261.9 463.5,261.5 486.9,260.6 510.3,259.3 533.7,259.2 557.0,259.0 580.4,259.0 603.8,259.0 627.2,258.5 650.6,257.9 674.0,257.9 678.6,257.9 697.3,257.9 720.7,257.7 744.1,257.9 767.5,257.2 781.5,257.2 786.2,257.2 792.4,257.2 794.0,257.2" stroke-width="1.8" stroke-dasharray="2 3" />
   <circle class="d4" cx="794.0" cy="257.2" r="3.2" />
-  <polyline class="line s5" points="230.0,282.0 253.5,282.0 276.9,282.0 300.3,282.0 323.8,282.0 347.2,282.0 370.6,282.0 394.1,282.0 417.5,282.0 440.9,279.6 464.4,279.5 487.8,279.4 511.2,279.2 534.7,279.1 558.1,279.1 581.5,279.0 605.0,279.0 628.4,279.0 651.8,279.0 675.3,279.0 680.0,279.0 698.7,279.0 722.1,279.0 745.6,279.0 769.0,279.0 783.1,279.0 787.8,279.0 794.0,279.0" stroke-width="1.8" stroke-dasharray="2 3" />
+  <polyline class="line s5" points="229.7,282.0 253.1,282.0 276.4,282.0 299.8,282.0 323.2,282.0 346.6,282.0 370.0,282.0 393.4,282.0 416.7,282.0 440.1,279.6 463.5,279.5 486.9,279.4 510.3,279.2 533.7,279.1 557.0,279.1 580.4,279.0 603.8,279.0 627.2,279.0 650.6,279.0 674.0,279.0 678.6,279.0 697.3,279.0 720.7,279.0 744.1,279.0 767.5,279.0 781.5,279.0 786.2,279.0 792.4,279.0 794.0,279.0" stroke-width="1.8" stroke-dasharray="2 3" />
   <circle class="d5" cx="794.0" cy="279.0" r="3.2" />
 </svg>
