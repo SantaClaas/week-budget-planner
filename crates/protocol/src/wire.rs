@@ -17,8 +17,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::message::{
-    Activity, ActivityExistence, Block, BlockExistence, BlockTime, Budget, Change, Device,
-    Identity, Membership, Message, Reason, Register, Settings, Status,
+    Activity, ActivityExistence, Block, BlockExistence, BlockTime, Budget, Change, DayHours,
+    Device, Identity, Membership, Message, Reason, Register, Settings, Status,
 };
 use crate::stamp::{Node, Stamp};
 
@@ -67,9 +67,14 @@ struct WireBlock {
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct WireDayHours {
+    start: Reference<u8>,
+    end: Reference<u8>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct WireSettings {
-    day_start: Reference<u8>,
-    day_end: Reference<u8>,
+    day_hours: WireDayHours,
     example_loaded_at: Reference<Option<String>>,
 }
 
@@ -272,8 +277,10 @@ fn encode_block(table: &mut Table, block: &Block) -> Result<WireBlock, Error> {
 
 fn encode_settings(table: &mut Table, settings: &Settings) -> Result<WireSettings, Error> {
     Ok(WireSettings {
-        day_start: table.encode(&settings.day_start)?,
-        day_end: table.encode(&settings.day_end)?,
+        day_hours: WireDayHours {
+            start: table.encode(&settings.day_hours.start)?,
+            end: table.encode(&settings.day_hours.end)?,
+        },
         example_loaded_at: table.encode(&settings.example_loaded_at)?,
     })
 }
@@ -349,8 +356,10 @@ fn decode_block(stamps: &Stamps, block: WireBlock) -> Result<Block, Error> {
 
 fn decode_settings(stamps: &Stamps, settings: WireSettings) -> Result<Settings, Error> {
     Ok(Settings {
-        day_start: stamps.decode(settings.day_start)?,
-        day_end: stamps.decode(settings.day_end)?,
+        day_hours: DayHours {
+            start: stamps.decode(settings.day_hours.start)?,
+            end: stamps.decode(settings.day_hours.end)?,
+        },
         example_loaded_at: stamps.decode(settings.example_loaded_at)?,
     })
 }
@@ -532,8 +541,10 @@ mod test {
                 }
             }],
             "settings": {
-                "dayStart": { "value": 7, "stamp": LOWEST },
-                "dayEnd": { "value": 22, "stamp": PHONE },
+                "dayHours": {
+                    "start": { "value": 7, "stamp": LOWEST },
+                    "end": { "value": 22, "stamp": PHONE }
+                },
                 "exampleLoadedAt": { "value": "2026-11-15T10:00:00Z", "stamp": PHONE }
             },
             "devices": [{
@@ -603,8 +614,10 @@ mod test {
                         "activities": [],
                         "blocks": [],
                         "settings": {
-                            "dayStart": { "value": 0, "stamp": LOWEST },
-                            "dayEnd": { "value": 24, "stamp": LOWEST },
+                            "dayHours": {
+                                "start": { "value": 0, "stamp": LOWEST },
+                                "end": { "value": 24, "stamp": LOWEST }
+                            },
                             "exampleLoadedAt": { "value": null, "stamp": PHONE }
                         },
                         "devices": []

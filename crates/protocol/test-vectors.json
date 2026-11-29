@@ -285,13 +285,15 @@
             }
           ],
           "settings": {
-            "dayEnd": {
-              "stamp": "1763200000000-000003-phone",
-              "value": 22
-            },
-            "dayStart": {
-              "stamp": "0000000000000-000000-",
-              "value": 7
+            "dayHours": {
+              "end": {
+                "stamp": "1763200000000-000003-phone",
+                "value": 22
+              },
+              "start": {
+                "stamp": "0000000000000-000000-",
+                "value": 7
+              }
             },
             "exampleLoadedAt": {
               "stamp": "1763200000000-000003-phone",
@@ -313,13 +315,15 @@
           "blocks": [],
           "devices": [],
           "settings": {
-            "dayEnd": {
-              "stamp": "0000000000000-000000-",
-              "value": 24
-            },
-            "dayStart": {
-              "stamp": "0000000000000-000000-",
-              "value": 0
+            "dayHours": {
+              "end": {
+                "stamp": "0000000000000-000000-",
+                "value": 24
+              },
+              "start": {
+                "stamp": "0000000000000-000000-",
+                "value": 0
+              }
             },
             "exampleLoadedAt": {
               "stamp": "1763200000000-000003-phone",
