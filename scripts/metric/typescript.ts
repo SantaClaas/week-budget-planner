@@ -4,7 +4,7 @@
 // Files are opened through the repository's tsconfig references (the same API scripts/check-must-use.ts
 // uses), so every app, tooling, worker and test file is parsed with its real syntax settings.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import {
@@ -74,6 +74,7 @@ type LogicalOperator =
 /** Result of measuring all TypeScript and JavaScript files in a repository folder. */
 export type TypeScriptMetrics = {
   fileCounts: Map<Segment, number>;
+  lineCounts: Map<Segment, number>;
   measurements: FunctionMeasurement[];
 };
 
@@ -91,14 +92,21 @@ const isFunctionNode = (node: Node): node is FunctionNode =>
   isSetAccessorDeclaration(node) ||
   isConstructorDeclaration(node);
 
-/** Reads the referenced project configs from a folder's root tsconfig.json. */
+/**
+ * Reads the project configs to open from a folder's root tsconfig.json. Returns an empty list on
+ * early commits before TypeScript was set up, and falls back to the root tsconfig itself when it
+ * has no `references`.
+ */
 function readConfigs(folder: string): string[] {
-  const parsed: unknown = JSON.parse(readFileSync(join(folder, "tsconfig.json"), "utf8"));
+  const rootConfig = join(folder, "tsconfig.json");
+  if (!existsSync(rootConfig)) return [];
+
+  const parsed: unknown = JSON.parse(readFileSync(rootConfig, "utf8"));
   const references =
     typeof parsed === "object" && parsed !== null && "references" in parsed
       ? parsed.references
       : undefined;
-  if (!Array.isArray(references)) throw new Error("tsconfig.json has no references.");
+  if (!Array.isArray(references)) return [rootConfig];
 
   return references.map((reference: unknown) => {
     if (typeof reference !== "object" || reference === null || !("path" in reference)) {
@@ -369,15 +377,16 @@ function measureComplexity(body: Node): { cyclomatic: number; cognitive: number 
   return { cyclomatic, cognitive };
 }
 
-/** Measures every qualifying function inside one parsed TypeScript/TSX/JS source file. */
+/** Measures every qualifying function and counts code lines inside one parsed TS/TSX/JS file. */
 function measureSourceFile(
   sourceFile: SourceFile,
   filePath: string,
   segment: Segment,
-): FunctionMeasurement[] {
+): { lines: number; measurements: FunctionMeasurement[] } {
   const text = sourceFile.text;
   const lineStarts = computeLineStarts(text);
   const codeLines = buildCodeLineMask(sourceFile);
+  const fileLines = countCodeLinesInRange(codeLines, 1, codeLines.length);
   const measurements: FunctionMeasurement[] = [];
 
   const visit = (node: Node, parent?: Node): void => {
@@ -404,19 +413,22 @@ function measureSourceFile(
   };
 
   visit(sourceFile);
-  return measurements;
+  return { lines: fileLines, measurements };
 }
 
 /** Measures all TypeScript, TSX and JavaScript files in the repository folder's tsconfig projects. */
 export function measureTypeScript(folder: string): TypeScriptMetrics {
+  const fileCounts = new Map<Segment, number>();
+  const lineCounts = new Map<Segment, number>();
+  const measurements: FunctionMeasurement[] = [];
   const configs = readConfigs(folder);
+  if (configs.length === 0) return { fileCounts, lineCounts, measurements };
+
   using resources = new DisposableStack();
   const api = resources.adopt(new API({ cwd: folder }), (opened) => {
     opened.close();
   });
   const snapshot = api.updateSnapshot({ openProjects: configs });
-  const fileCounts = new Map<Segment, number>();
-  const measurements: FunctionMeasurement[] = [];
   const seen = new Set<string>();
 
   for (const config of configs) {
@@ -434,10 +446,12 @@ export function measureTypeScript(folder: string): TypeScriptMetrics {
       const sourceFile = project.program.getSourceFile(name);
       if (sourceFile === undefined) continue;
 
+      const measured = measureSourceFile(sourceFile, relativePath, segment);
       fileCounts.set(segment, (fileCounts.get(segment) ?? 0) + 1);
-      measurements.push(...measureSourceFile(sourceFile, relativePath, segment));
+      lineCounts.set(segment, (lineCounts.get(segment) ?? 0) + measured.lines);
+      measurements.push(...measured.measurements);
     }
   }
 
-  return { fileCounts, measurements };
+  return { fileCounts, lineCounts, measurements };
 }

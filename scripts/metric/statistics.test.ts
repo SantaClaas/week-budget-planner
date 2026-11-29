@@ -93,6 +93,13 @@ describe("metric statistics", () => {
         "typescript-tests": 1,
         "rust-tests": 1,
       },
+      lineCounts: {
+        app: 100,
+        "rust-crates": 200,
+        tooling: 50,
+        "typescript-tests": 80,
+        "rust-tests": 70,
+      },
       measurements,
       coverageBySegment: {
         app: { lines: { covered: 8, total: 10 }, functions: { covered: 1, total: 1 } },
@@ -102,11 +109,15 @@ describe("metric statistics", () => {
     });
 
     expect(snapshot.combined.shipped.functions).toBe(2);
+    expect(snapshot.combined.shipped.lines).toBe(300);
     expect(snapshot.combined.shipped.length.median).toBe(15);
     expect(snapshot.combined.shipped.coverage?.lines).toEqual({ covered: 26, total: 30 });
     expect(snapshot.combined.typescript.functions).toBe(3);
+    expect(snapshot.combined.typescript.lines).toBe(230);
     expect(snapshot.combined.rust.functions).toBe(2);
+    expect(snapshot.combined.rust.lines).toBe(270);
     expect(snapshot.combined.all.functions).toBe(5);
+    expect(snapshot.combined.all.lines).toBe(500);
     expect(snapshot.combined.all.coverage?.lines).toEqual({ covered: 41, total: 60 });
   });
 });

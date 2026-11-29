@@ -38,6 +38,7 @@ export type Distribution = {
 /** Summary statistics for one segment or combined rollup at one commit. */
 export type Summary = {
   files: number;
+  lines: number;
   functions: number;
   length: Distribution;
   cyclomatic: Distribution;
@@ -117,14 +118,16 @@ export function calculateCoveragePercent(ratio: CoverageRatio | undefined): numb
   return roundOneDecimal((ratio.covered / ratio.total) * 100);
 }
 
-/** Builds a summary from raw function measurements, file count and optional coverage counts. */
+/** Builds a summary from raw function measurements, file/line counts and optional coverage counts. */
 function summarizeMeasurements(
   files: number,
+  lines: number,
   measurements: readonly FunctionMeasurement[],
   coverage?: CoverageTotals,
 ): Summary {
   const summary: Summary = {
     files,
+    lines,
     functions: measurements.length,
     length: summarizeDistribution(measurements.map((item) => item.lines)),
     cyclomatic: summarizeDistribution(measurements.map((item) => item.cyclomatic)),
@@ -141,6 +144,7 @@ export type CommitInput = {
   date: string;
   subject: string;
   fileCounts: Readonly<Record<Segment, number>>;
+  lineCounts: Readonly<Record<Segment, number>>;
   measurements: readonly FunctionMeasurement[];
   coverageBySegment: Readonly<Partial<Record<Segment, CoverageTotals>>>;
 };
@@ -157,6 +161,7 @@ export function createSnapshot(input: CommitInput): Snapshot {
   const summarizeSegment = (segment: Segment): Summary =>
     summarizeMeasurements(
       input.fileCounts[segment],
+      input.lineCounts[segment],
       bySegment.get(segment) ?? [],
       input.coverageBySegment[segment],
     );
@@ -164,9 +169,10 @@ export function createSnapshot(input: CommitInput): Snapshot {
   const summarizeRollup = (rollup: Rollup): Summary => {
     const members = ROLLUP_MEMBERS[rollup];
     const files = members.reduce((sum, segment) => sum + input.fileCounts[segment], 0);
+    const lines = members.reduce((sum, segment) => sum + input.lineCounts[segment], 0);
     const measurements = members.flatMap((segment) => bySegment.get(segment) ?? []);
     const coverage = combineCoverage(members.map((segment) => input.coverageBySegment[segment]));
-    return summarizeMeasurements(files, measurements, coverage);
+    return summarizeMeasurements(files, lines, measurements, coverage);
   };
 
   const segments: Record<Segment, Summary> = {

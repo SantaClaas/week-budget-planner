@@ -619,6 +619,7 @@ export type LineRange = {
 /** Result of measuring all Rust source files in a repository folder. */
 export type RustMetrics = {
   fileCounts: Map<Segment, number>;
+  lineCounts: Map<Segment, number>;
   measurements: FunctionMeasurement[];
   testLineRanges: Map<string, LineRange[]>;
   testOnlyFiles: Set<string>;
@@ -629,11 +630,16 @@ export type RustFileMeasurements = {
   measurements: FunctionMeasurement[];
   testSubmodules: string[];
   testLineRanges: LineRange[];
+  shippedLines: number;
+  testLines: number;
 };
 
+const isInRanges = (line: number, ranges: readonly LineRange[]): boolean =>
+  ranges.some((range) => line >= range.start && line <= range.end);
+
 /**
- * Measures every function in one Rust source file, splitting shipped functions from `#[cfg(test)]`
- * modules and `#[test]` functions.
+ * Measures every function and counts non-blank, non-comment code lines in one Rust source file,
+ * splitting shipped code from `#[cfg(test)]` modules and `#[test]` functions.
  */
 export function measureRustSource(
   source: string,
@@ -772,7 +778,24 @@ export function measureRustSource(
   };
 
   scanScope(0, tokens.length, isFileTest);
-  return { measurements, testSubmodules, testLineRanges };
+
+  const distinctLines = new Set<number>();
+  for (const token of tokens) {
+    for (let line = token.line; line <= token.endLine; line += 1) distinctLines.add(line);
+  }
+
+  let shippedLines = 0;
+  let testLines = 0;
+  for (const line of distinctLines) {
+    if (isFileTest || isInRanges(line, testLineRanges)) {
+      testLines += 1;
+      continue;
+    }
+
+    shippedLines += 1;
+  }
+
+  return { measurements, testSubmodules, testLineRanges, shippedLines, testLines };
 }
 
 /** Resolves the repository-relative path of a Rust submodule declared inside `parentPath`. */
@@ -814,6 +837,7 @@ export function measureRust(folder: string): RustMetrics {
   }
 
   const fileCounts = new Map<Segment, number>();
+  const lineCounts = new Map<Segment, number>();
   const measurements: FunctionMeasurement[] = [];
   const testLineRanges = new Map<string, LineRange[]>();
 
@@ -822,6 +846,14 @@ export function measureRust(folder: string): RustMetrics {
     const result = measureRustSource(source, filePath, isTestOnly);
     measurements.push(...result.measurements);
     if (result.testLineRanges.length > 0) testLineRanges.set(filePath, result.testLineRanges);
+
+    if (result.shippedLines > 0) {
+      lineCounts.set("rust-crates", (lineCounts.get("rust-crates") ?? 0) + result.shippedLines);
+    }
+
+    if (result.testLines > 0) {
+      lineCounts.set("rust-tests", (lineCounts.get("rust-tests") ?? 0) + result.testLines);
+    }
 
     const hasShipped = result.measurements.some((item) => item.segment === "rust-crates");
     const hasTests = result.measurements.some((item) => item.segment === "rust-tests");
@@ -834,5 +866,5 @@ export function measureRust(folder: string): RustMetrics {
     }
   }
 
-  return { fileCounts, measurements, testLineRanges, testOnlyFiles };
+  return { fileCounts, lineCounts, measurements, testLineRanges, testOnlyFiles };
 }

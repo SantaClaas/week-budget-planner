@@ -15,6 +15,13 @@ function buildSnapshot(commit: string, date: string, subject: string): Snapshot 
       "typescript-tests": 0,
       "rust-tests": 0,
     },
+    lineCounts: {
+      app: 25,
+      "rust-crates": 0,
+      tooling: 0,
+      "typescript-tests": 0,
+      "rust-tests": 0,
+    },
     measurements: [],
     coverageBySegment: {},
   });

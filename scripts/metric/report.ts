@@ -66,8 +66,9 @@ function formatSummaryRow(
   previous: Summary | undefined,
   previousWithCoverage: Summary | undefined,
 ): string {
+  const lineDelta = formatDelta(current.lines, previous?.lines);
   const functionDelta = formatDelta(current.functions, previous?.functions);
-  return `| **${label}** | ${scope} | ${current.files.toString()} | ${current.functions.toString()}${functionDelta} | ${formatDistribution(current.length, previous?.length)} | ${formatDistribution(current.cognitive, previous?.cognitive)} | ${formatDistribution(current.cyclomatic, previous?.cyclomatic)} | ${formatCoverage(current.coverage?.lines, previousWithCoverage?.coverage?.lines)} | ${formatCoverage(current.coverage?.functions, previousWithCoverage?.coverage?.functions)} |`;
+  return `| **${label}** | ${scope} | ${current.files.toString()} | ${current.lines.toString()}${lineDelta} | ${current.functions.toString()}${functionDelta} | ${formatDistribution(current.length, previous?.length)} | ${formatDistribution(current.cognitive, previous?.cognitive)} | ${formatDistribution(current.cyclomatic, previous?.cyclomatic)} | ${formatCoverage(current.coverage?.lines, previousWithCoverage?.coverage?.lines)} | ${formatCoverage(current.coverage?.functions, previousWithCoverage?.coverage?.functions)} |`;
 }
 
 /** Finds the most recent earlier snapshot that has coverage recorded for `readSummary`. */
@@ -95,7 +96,7 @@ function formatCommitRow(snapshot: Snapshot): string {
   const coverageText = linePercent === undefined ? "—" : `${linePercent.toFixed(1)}%`;
   const subject =
     snapshot.subject.length > 72 ? `${snapshot.subject.slice(0, 71)}…` : snapshot.subject;
-  return `| \`${shortHash}\` | ${date} | ${all.functions.toString()} (${shipped.functions.toString()}) | ${formatNumber(shipped.length.median)} / ${formatNumber(shipped.length.p90)} | ${formatNumber(shipped.cognitive.median)} / ${formatNumber(shipped.cognitive.p90)} | ${formatNumber(shipped.cyclomatic.median)} / ${formatNumber(shipped.cyclomatic.p90)} | ${coverageText} | ${escapeTableCell(subject)} |`;
+  return `| \`${shortHash}\` | ${date} | ${all.lines.toString()} (${shipped.lines.toString()}) | ${all.functions.toString()} (${shipped.functions.toString()}) | ${formatNumber(shipped.length.median)} / ${formatNumber(shipped.length.p90)} | ${formatNumber(shipped.cognitive.median)} / ${formatNumber(shipped.cognitive.p90)} | ${formatNumber(shipped.cyclomatic.median)} / ${formatNumber(shipped.cyclomatic.p90)} | ${coverageText} | ${escapeTableCell(subject)} |`;
 }
 
 /** Renders the complete Markdown content of `docs/METRICS.md`. */
@@ -161,7 +162,7 @@ No commits have been recorded yet. Run \`pnpm metrics\` to record the current co
 
 # Codebase metrics
 
-A timeline of function length, complexity and test coverage across commits, updated automatically on pushes to \`main\` by [\`.github/workflows/metrics.yml\`](../.github/workflows/metrics.yml). The underlying data lives in [\`docs/metrics/history.jsonl\`](metrics/history.jsonl).
+A timeline of lines of code, function length, complexity and test coverage across commits, updated automatically on pushes to \`main\` by [\`.github/workflows/metrics.yml\`](../.github/workflows/metrics.yml). The underlying data lives in [\`docs/metrics/history.jsonl\`](metrics/history.jsonl).
 
 **These numbers are observations, not targets.** As [\`docs/guidelines/tests.md\`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [\`docs/guidelines/principles.md\`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
@@ -173,17 +174,19 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 ### Combined
 
-| Rollup | Scope | Files | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rollup | Scope | Files | Lines | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 ${combinedRows.join("\n")}
 
 ### By segment
 
-| Segment | Scope | Files | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Segment | Scope | Files | Lines | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 ${segmentRows.join("\n")}
 
 ## Timelines
+
+![Lines of code over commits](metrics/lines-of-code.svg)
 
 ![Line coverage over commits](metrics/coverage.svg)
 
@@ -195,8 +198,8 @@ ${segmentRows.join("\n")}
 
 ## Recent commits
 
-| Commit | Date | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Subject |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Commit | Date | Lines (shipped) | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Subject |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 ${recentCommits.join("\n")}
 
 ## How each metric is counted
@@ -207,6 +210,7 @@ ${recentCommits.join("\n")}
   - **Tooling:** \`scripts/\`, \`oxlint-plugins/\`, \`vite-plugins/\` (excluding tests) and root config files.
   - **TypeScript tests:** \`*.test.ts\`, \`*.test.tsx\` and \`e2e/\`.
   - **Rust tests:** \`#[cfg(test)]\` modules, \`#[test]\` functions and \`*_test.rs\` files in \`crates/\`.
+- **Lines of code:** Non-blank, non-comment source lines per segment (standard SLOC), measured from TypeScript 7's parsed AST trivia for TS/TSX/JS and our Rust scanner for \`.rs\`. Excludes blank/whitespace-only lines, line/block/doc comments, \`.d.ts\` declarations, generated \`drizzle/\` migrations, \`dist/\`, \`node_modules/\` and the archived \`prototype/\`.
 - **Function length:** Non-blank, non-comment code lines per function, measured from TypeScript 7's parsed AST and trivia for TS/TSX/JS and our Rust scanner for \`.rs\`. Comments and docstrings never inflate a function's length. Anonymous one-expression callbacks (such as \`.map((x) => x + 1)\`) and \`describe(...)\` suite wrappers are not counted as standalone functions; inline expression callbacks contribute their branches to the enclosing function.
 - **Cyclomatic complexity:** Starts at 1 and adds 1 for each decision point (\`if\`, loops, \`case\` / additional \`match\` branches, \`catch\`, \`let ... else\`, ternary \`?:\`, \`&&\`, \`||\`, \`??\`, and Rust's \`?\`).
 - **Cognitive complexity:** Starts at 0 and weights control-flow nesting (\`+1 + nesting\` for \`if\`, \`switch\`/\`match\`, loops, \`catch\`, ternary \`?:\`; flat \`+1\` for \`else if\`, \`else\`, labeled \`break\`/\`continue\`, and each change of logical operator in a chain).

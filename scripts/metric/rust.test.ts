@@ -38,6 +38,10 @@ mod tests {
     const result = measureRustSource(source, "crates/server/src/example.rs", false);
     expect(result.testSubmodules).toEqual(["extra_tests"]);
     expect(result.testLineRanges).toEqual([{ start: 24, end: 29 }]);
+    // 2 lines (`#[cfg(test)]` + `mod extra_tests;`) + 13 lines in `parse_value` + `#[cfg(test)]` above `mod tests` = 16.
+    expect(result.shippedLines).toBe(16);
+    // 6 lines inside `mod tests { ... }` (lines 24..29).
+    expect(result.testLines).toBe(6);
 
     const shipped = result.measurements.find((item) => item.name === "parse_value");
     expect(shipped).toMatchObject({

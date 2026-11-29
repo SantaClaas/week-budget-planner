@@ -13,7 +13,14 @@ describe("metrics script CLI and history", () => {
     expect(parseArguments(["--backfill", "25", "--coverage-every", "5"])).toEqual({
       type: "backfill",
       count: 25,
+      revision: "HEAD",
       coverageEvery: 5,
+    });
+    expect(parseArguments(["--backfill", "all", "--from", "main"])).toEqual({
+      type: "backfill",
+      count: "all",
+      revision: "main",
+      coverageEvery: 0,
     });
   });
 
