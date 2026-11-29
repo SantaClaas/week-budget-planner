@@ -37,7 +37,7 @@ pub enum Error {
     StampReference,
     /// A key or a group's id wasn't lowercase hexadecimal of its length.
     #[error("not the lowercase hexadecimal of a {0}")]
-    Hex(&'static str),
+    Hexadecimal(&'static str),
     /// A membership carried a proof, which nothing can check yet.
     #[error("a membership proof, which nothing can check yet")]
     Proof,

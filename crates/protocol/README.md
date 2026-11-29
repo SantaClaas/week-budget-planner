@@ -13,7 +13,7 @@ The sync protocol's messages and their wire format, shared by every side that sp
 
 [`test-vectors.json`](test-vectors.json) holds messages with their exact bytes, and bytes that must be refused, each with why. The crate's tests encode and decode every vector, and the app's tests ([`src/sync/message.test.ts`](../../src/sync/message.test.ts)) check that each message is one the app accepts unchanged. Every implementation of the protocol checks against the same file.
 
-The file is written by the tests themselves, from the messages in [`src/wire.rs`](src/wire.rs), and only when asked. After a deliberate change of the layout, which also means a new format or protocol version (see The envelope):
+The file is written by the tests themselves, from the messages in [`src/wire.rs`](src/wire.rs), and only when asked. After a deliberate change of the layout, which also means a new format or protocol version (see [The envelope](../../docs/spec/sync.md#the-envelope)):
 
 ```bash
 UPDATE_TEST_VECTORS=1 cargo test --locked -p week-budget-planner-protocol

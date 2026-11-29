@@ -23,7 +23,7 @@ pub(crate) enum Mode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Budget {
     pub(crate) mode: Mode,
     pub(crate) minutes: u32,
