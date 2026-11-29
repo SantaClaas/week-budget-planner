@@ -21,6 +21,13 @@ function buildSampleSnapshot(
       "typescript-tests": 2,
       "rust-tests": 1,
     },
+    lineCounts: {
+      app: 120,
+      "rust-crates": 80,
+      tooling: 40,
+      "typescript-tests": 90,
+      "rust-tests": 30,
+    },
     measurements: [
       {
         name: "appFn",
@@ -82,7 +89,7 @@ describe("metrics SVG charts and Markdown report", () => {
     expect(svg).toContain("<circle ");
   });
 
-  it("renders all four dashboard charts and the Markdown report with deltas", () => {
+  it("renders all five dashboard charts and the Markdown report with deltas", () => {
     const snapshots = [
       buildSampleSnapshot("1111111aaaa", "2026-11-25T10:00:00Z", "Initial", 70),
       buildSampleSnapshot("2222222bbbb", "2026-11-27T10:00:00Z", "Intermediate"),
@@ -90,6 +97,7 @@ describe("metrics SVG charts and Markdown report", () => {
     ];
 
     const charts = renderAllCharts(snapshots);
+    expect(charts.linesOfCode).toContain("Lines of code over commits");
     expect(charts.coverage).toContain("Line coverage over commits");
     expect(charts.functionLength).toContain("Function length over commits");
     expect(charts.cognitiveComplexity).toContain("Cognitive complexity over commits");
@@ -99,6 +107,7 @@ describe("metrics SVG charts and Markdown report", () => {
     expect(markdown).toContain("These numbers are observations, not targets.");
     expect(markdown).toContain("Latest \\| with pipe");
     expect(markdown).toContain("80.0% (+6.7%)");
+    expect(markdown).toContain("![Lines of code over commits](metrics/lines-of-code.svg)");
     expect(markdown).toContain("![Line coverage over commits](metrics/coverage.svg)");
   });
 });

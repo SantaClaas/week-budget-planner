@@ -66,6 +66,7 @@ function parseSummary(value: unknown): Summary {
 
   const summary: Summary = {
     files: readNumber(value, "files"),
+    lines: readNumber(value, "lines"),
     functions: readNumber(value, "functions"),
     length: parseDistribution(value["length"]),
     cyclomatic: parseDistribution(value["cyclomatic"]),

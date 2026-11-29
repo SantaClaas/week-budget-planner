@@ -25,13 +25,10 @@ export type ChartSpec = {
 };
 
 const WIDTH = 820;
-const HEIGHT = 340;
-const PLOT_LEFT = 62;
+const PLOT_LEFT = 66;
 const PLOT_RIGHT = 794;
-const PLOT_TOP = 88;
-const PLOT_BOTTOM = 282;
+const PLOT_HEIGHT = 194;
 const PLOT_WIDTH = PLOT_RIGHT - PLOT_LEFT;
-const PLOT_HEIGHT = PLOT_BOTTOM - PLOT_TOP;
 
 const escapeXml = (text: string): string =>
   text
@@ -76,8 +73,8 @@ function findX(index: number, total: number): number {
 }
 
 /** Y coordinate for a metric `value` on a `[0, maxValue]` axis. */
-const findY = (value: number, maxValue: number): number =>
-  PLOT_BOTTOM - (Math.max(0, Math.min(value, maxValue)) / maxValue) * PLOT_HEIGHT;
+const findY = (value: number, maxValue: number, plotBottom: number): number =>
+  plotBottom - (Math.max(0, Math.min(value, maxValue)) / maxValue) * PLOT_HEIGHT;
 
 const formatPoint = (coordinate: number): string => coordinate.toFixed(1);
 
@@ -107,6 +104,12 @@ function readLatestValue(values: readonly (number | undefined)[]): number | unde
 
 /** Renders a single multi-series timeline chart as standalone SVG markup. */
 export function renderLineChart(spec: ChartSpec): string {
+  const columns = Math.min(3, Math.max(1, spec.series.length));
+  const legendRows = Math.max(1, Math.ceil(spec.series.length / columns));
+  const plotTop = 52 + legendRows * 18;
+  const plotBottom = plotTop + PLOT_HEIGHT;
+  const height = plotBottom + 58;
+
   const allValues = spec.series
     .values()
     .flatMap((series) => series.values)
@@ -131,7 +134,7 @@ export function renderLineChart(spec: ChartSpec): string {
   const yTicks: string[] = [];
   for (let tick = 0; tick <= 4; tick += 1) {
     const value = tick * scale.step;
-    const y = findY(value, scale.max);
+    const y = findY(value, scale.max, plotBottom);
     yTicks.push(
       `  <line class="grid" x1="${PLOT_LEFT.toString()}" y1="${formatPoint(y)}" x2="${PLOT_RIGHT.toString()}" y2="${formatPoint(y)}" />`,
       `  <text class="axis" x="${(PLOT_LEFT - 10).toString()}" y="${formatPoint(y + 4)}" text-anchor="end">${escapeXml(formatAxisNumber(value, spec.unit))}</text>`,
@@ -145,14 +148,12 @@ export function renderLineChart(spec: ChartSpec): string {
     const shortDate = entry?.date.slice(5, 10) ?? "";
     const shortHash = entry?.commit.slice(0, 7) ?? "";
     return [
-      `  <line class="tick" x1="${formatPoint(x)}" y1="${PLOT_BOTTOM.toString()}" x2="${formatPoint(x)}" y2="${(PLOT_BOTTOM + 5).toString()}" />`,
-      `  <text class="axis" x="${formatPoint(x)}" y="${(PLOT_BOTTOM + 20).toString()}" text-anchor="middle">${escapeXml(shortDate)}</text>`,
-      `  <text class="subaxis" x="${formatPoint(x)}" y="${(PLOT_BOTTOM + 35).toString()}" text-anchor="middle">${escapeXml(shortHash)}</text>`,
+      `  <line class="tick" x1="${formatPoint(x)}" y1="${plotBottom.toString()}" x2="${formatPoint(x)}" y2="${(plotBottom + 5).toString()}" />`,
+      `  <text class="axis" x="${formatPoint(x)}" y="${(plotBottom + 20).toString()}" text-anchor="middle">${escapeXml(shortDate)}</text>`,
+      `  <text class="subaxis" x="${formatPoint(x)}" y="${(plotBottom + 35).toString()}" text-anchor="middle">${escapeXml(shortHash)}</text>`,
     ].join("\n");
   });
 
-  // Two-row legend above the plot area.
-  const columns = Math.min(3, Math.max(1, spec.series.length));
   const columnWidth = Math.floor(PLOT_WIDTH / columns);
   const legendItems = spec.series.map((series, index) => {
     const column = index % columns;
@@ -175,7 +176,10 @@ export function renderLineChart(spec: ChartSpec): string {
     for (const [commitIndex, value] of series.values.entries()) {
       if (value === undefined) continue;
 
-      points.push({ x: findX(commitIndex, spec.commits.length), y: findY(value, scale.max) });
+      points.push({
+        x: findX(commitIndex, spec.commits.length),
+        y: findY(value, scale.max, plotBottom),
+      });
     }
 
     if (points.length === 0) continue;
@@ -201,7 +205,7 @@ export function renderLineChart(spec: ChartSpec): string {
     }
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH.toString()} ${HEIGHT.toString()}" width="${WIDTH.toString()}" height="${HEIGHT.toString()}" role="img" aria-labelledby="chart-title chart-desc">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH.toString()} ${height.toString()}" width="${WIDTH.toString()}" height="${height.toString()}" role="img" aria-labelledby="chart-title chart-desc">
   <title id="chart-title">${escapeXml(spec.title)}</title>
   <desc id="chart-desc">${escapeXml(spec.subtitle)}</desc>
   <style>
@@ -229,12 +233,12 @@ export function renderLineChart(spec: ChartSpec): string {
       ${darkSeriesStyleRules}
     }
   </style>
-  <rect class="bg" x="0.5" y="0.5" width="${(WIDTH - 1).toString()}" height="${(HEIGHT - 1).toString()}" rx="8" />
+  <rect class="bg" x="0.5" y="0.5" width="${(WIDTH - 1).toString()}" height="${(height - 1).toString()}" rx="8" />
   <text class="title" x="${PLOT_LEFT.toString()}" y="26">${escapeXml(spec.title)}</text>
   <text class="subtitle" x="${PLOT_RIGHT.toString()}" y="26" text-anchor="end">${escapeXml(spec.subtitle)}</text>
 ${legendItems.join("\n")}
 ${yTicks.join("\n")}
-  <line class="baseline" x1="${PLOT_LEFT.toString()}" y1="${PLOT_BOTTOM.toString()}" x2="${PLOT_RIGHT.toString()}" y2="${PLOT_BOTTOM.toString()}" />
+  <line class="baseline" x1="${PLOT_LEFT.toString()}" y1="${plotBottom.toString()}" x2="${PLOT_RIGHT.toString()}" y2="${plotBottom.toString()}" />
 ${xTicks.join("\n")}
 ${paths.join("\n")}
 </svg>
@@ -243,7 +247,8 @@ ${paths.join("\n")}
 
 /** Palette chosen for high contrast in both light and dark modes, paired with distinct dash styles. */
 const SERIES_STYLE = {
-  shipped: { color: "#0969da", darkColor: "#58a6ff", strokeWidth: 2.6 },
+  all: { color: "#1f2328", darkColor: "#e6edf3", strokeWidth: 2.6 },
+  shipped: { color: "#0969da", darkColor: "#58a6ff", strokeWidth: 2.4 },
   app: { color: "#1a7f37", darkColor: "#3fb950", strokeWidth: 1.9 },
   rustCrates: { color: "#bc4c00", darkColor: "#f0883e", dash: "6 3", strokeWidth: 1.9 },
   tooling: { color: "#8250df", darkColor: "#bc8cff", dash: "2 3", strokeWidth: 1.8 },
@@ -253,6 +258,7 @@ const SERIES_STYLE = {
 
 /** All timeline SVG files generated from a metrics history. */
 export type RenderedCharts = {
+  linesOfCode: string;
   coverage: string;
   functionLength: string;
   cognitiveComplexity: string;
@@ -297,13 +303,28 @@ function createSixSeries(
   ];
 }
 
-/** Renders all four timeline SVG charts for the metrics dashboard. */
+/** Renders all five timeline SVG charts for the metrics dashboard. */
 export function renderAllCharts(snapshots: readonly Snapshot[]): RenderedCharts {
   const commits = snapshots.map(({ commit, date }) => ({ commit, date }));
   const spanLabel =
     snapshots.length === 0
       ? "No commits yet"
       : `${snapshots.length.toString()} commits (${snapshots[0]?.date.slice(0, 10) ?? ""} to ${snapshots.at(-1)?.date.slice(0, 10) ?? ""})`;
+
+  const linesOfCode = renderLineChart({
+    title: "Lines of code over commits (non-blank, non-comment)",
+    subtitle: spanLabel,
+    unit: "lines",
+    commits,
+    series: [
+      {
+        label: "All code",
+        ...SERIES_STYLE.all,
+        values: snapshots.map((snapshot) => snapshot.combined.all.lines),
+      },
+      ...createSixSeries(snapshots, (summary) => summary.lines),
+    ],
+  });
 
   const coverage = renderLineChart({
     title: "Line coverage over commits",
@@ -373,5 +394,5 @@ export function renderAllCharts(snapshots: readonly Snapshot[]): RenderedCharts 
     ),
   });
 
-  return { coverage, functionLength, cognitiveComplexity, cyclomaticComplexity };
+  return { linesOfCode, coverage, functionLength, cognitiveComplexity, cyclomaticComplexity };
 }

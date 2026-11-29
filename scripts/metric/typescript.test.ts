@@ -83,6 +83,8 @@ describe("TypeScript function metrics", () => {
 
     // Concise `.map((item) => item * 2)` is not counted as its own function.
     expect(result.measurements.filter((item) => item.segment === "app")).toHaveLength(2);
+    // 9 lines in evaluate + 1 line in readConstant (comments and blanks excluded).
+    expect(result.lineCounts.get("app")).toBe(10);
   });
 
   it("measures test callbacks without counting describe wrappers as giant functions", () => {
@@ -91,5 +93,6 @@ describe("TypeScript function metrics", () => {
     );
     expect(testMeasurements).toHaveLength(1);
     expect(testMeasurements[0]?.lines).toBe(3);
+    expect(result.lineCounts.get("typescript-tests")).toBe(6);
   });
 });
