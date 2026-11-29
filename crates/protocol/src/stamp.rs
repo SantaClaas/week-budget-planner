@@ -19,14 +19,6 @@ const MAX_NODE_CHARACTERS: usize = 40;
 #[error("not a stamp: {0:?}")]
 pub struct Invalid(String);
 
-/// A stamp's parts.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) struct Stamp {
-    pub(crate) time: u64,
-    pub(crate) counter: u32,
-    pub(crate) node: Node,
-}
-
 /// A node id: up to 40 ASCII letters and digits, empty only in the lowest stamp.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct Node(String);
@@ -49,6 +41,14 @@ impl FromStr for Node {
 
         Ok(Self(text.to_owned()))
     }
+}
+
+/// A stamp's parts.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct Stamp {
+    pub(crate) time: u64,
+    pub(crate) counter: u32,
+    pub(crate) node: Node,
 }
 
 impl Stamp {
@@ -143,5 +143,16 @@ mod test {
         assert!(Stamp::new(MAX_TIME + 1, 0, node.clone()).is_err());
         assert!(Stamp::new(0, MAX_COUNTER + 1, node).is_err());
         assert!(Stamp::new(1, 0, "".parse().unwrap()).is_err());
+        // Only the lowest stamp, time and counter both zero, goes without a node id.
+        assert!(Stamp::new(0, 1, "".parse().unwrap()).is_err());
+        assert!("0000000000000-000001-".parse::<Stamp>().is_err());
+    }
+
+    #[test]
+    fn keeps_parts_at_the_ends_of_their_range() {
+        let longest = "n".repeat(MAX_NODE_CHARACTERS);
+        let stamp = Stamp::new(MAX_TIME, MAX_COUNTER, longest.parse().unwrap()).unwrap();
+        assert_eq!(stamp.to_string(), format!("9999999999999-999999-{longest}"));
+        assert_eq!(stamp.to_string().parse::<Stamp>().unwrap(), stamp);
     }
 }

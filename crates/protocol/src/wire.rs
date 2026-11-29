@@ -130,33 +130,36 @@ fn check_counter(counter: u64) -> Result<u64, Error> {
 }
 
 /// The bytes of lowercase hexadecimal text, as the app writes a key or a group's id.
-fn decode_hex<const LENGTH: usize>(text: &str, what: &'static str) -> Result<[u8; LENGTH], Error> {
+fn decode_hexadecimal<const LENGTH: usize>(
+    text: &str,
+    what: &'static str,
+) -> Result<[u8; LENGTH], Error> {
     let is_lowercase = text
         .bytes()
         .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
     if text.len() != LENGTH * 2 || !is_lowercase {
-        return Err(Error::Hex(what));
+        return Err(Error::Hexadecimal(what));
     }
 
     let mut bytes = [0; LENGTH];
     let (pairs, _) = text.as_bytes().as_chunks::<2>();
     for (byte, pair) in bytes.iter_mut().zip(pairs) {
         // Two hexadecimal digits, checked above, so the pair is text and a byte.
-        let digits = std::str::from_utf8(pair).map_err(|_| Error::Hex(what))?;
-        *byte = u8::from_str_radix(digits, 16).map_err(|_| Error::Hex(what))?;
+        let digits = std::str::from_utf8(pair).map_err(|_| Error::Hexadecimal(what))?;
+        *byte = u8::from_str_radix(digits, 16).map_err(|_| Error::Hexadecimal(what))?;
     }
 
     Ok(bytes)
 }
 
 /// The hexadecimal digits, by their value.
-const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
+const HEXADECIMAL_DIGITS: &[u8; 16] = b"0123456789abcdef";
 
-fn encode_hex(bytes: &[u8]) -> String {
+fn encode_hexadecimal(bytes: &[u8]) -> String {
     let mut text = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
-        text.push(char::from(HEX_DIGITS[usize::from(byte >> 4)]));
-        text.push(char::from(HEX_DIGITS[usize::from(byte & 0x0f)]));
+        text.push(char::from(HEXADECIMAL_DIGITS[usize::from(byte >> 4)]));
+        text.push(char::from(HEXADECIMAL_DIGITS[usize::from(byte & 0x0f)]));
     }
 
     text
@@ -172,6 +175,18 @@ struct Table {
 }
 
 impl Table {
+    /// The place of a node id in the table, added when it's the first use.
+    fn place_node(&mut self, node: &str) -> Result<u32, Error> {
+        if let Some(&place) = self.node_places.get(node) {
+            return Ok(place);
+        }
+
+        let place = u32::try_from(self.nodes.len()).map_err(|_| Error::TooLarge)?;
+        self.nodes.push(node.to_owned());
+        self.node_places.insert(node.to_owned(), place);
+        Ok(place)
+    }
+
     /// The place of a stamp in the table, added when it's the first use.
     fn refer(&mut self, text: &str) -> Result<u32, Error> {
         if let Some(&place) = self.stamp_places.get(text) {
@@ -190,17 +205,6 @@ impl Table {
         Ok(place)
     }
 
-    fn place_node(&mut self, node: &str) -> Result<u32, Error> {
-        if let Some(&place) = self.node_places.get(node) {
-            return Ok(place);
-        }
-
-        let place = u32::try_from(self.nodes.len()).map_err(|_| Error::TooLarge)?;
-        self.nodes.push(node.to_owned());
-        self.node_places.insert(node.to_owned(), place);
-        Ok(place)
-    }
-
     fn encode<Value: Clone>(
         &mut self,
         register: &Register<Value>,
@@ -216,14 +220,19 @@ impl Table {
 struct Stamps(Vec<String>);
 
 impl Stamps {
+    /// The stamps of the table, each checked, and every node id in it, also one no stamp uses.
     fn read(nodes: &[String], stamps: &[WireStamp]) -> Result<Self, Error> {
+        let nodes = nodes
+            .iter()
+            .map(|text| text.parse())
+            .collect::<Result<Vec<Node>, _>>()?;
         let mut texts = Vec::with_capacity(stamps.len());
         for stamp in stamps {
-            let node: Node = nodes
-                .get(usize::try_from(stamp.node).map_err(|_| Error::StampReference)?)
-                .ok_or(Error::StampReference)?
-                .parse()?;
-            texts.push(Stamp::new(stamp.time, stamp.counter, node)?.to_string());
+            let node = usize::try_from(stamp.node)
+                .ok()
+                .and_then(|place| nodes.get(place))
+                .ok_or(Error::StampReference)?;
+            texts.push(Stamp::new(stamp.time, stamp.counter, node.clone())?.to_string());
         }
 
         Ok(Self(texts))
@@ -272,7 +281,7 @@ fn encode_settings(table: &mut Table, settings: &Settings) -> Result<WireSetting
 fn encode_device(table: &mut Table, device: &Device) -> Result<WireDevice, Error> {
     let membership = &device.membership;
     Ok(WireDevice {
-        key: decode_hex(&device.id, "device key")?,
+        key: decode_hexadecimal(&device.id, "device key")?,
         identity: table.encode(&device.identity)?,
         name: table.encode(&device.name)?,
         membership: Reference {
@@ -353,7 +362,7 @@ fn decode_device(stamps: &Stamps, device: WireDevice) -> Result<Device, Error> {
     }
 
     Ok(Device {
-        id: encode_hex(&device.key),
+        id: encode_hexadecimal(&device.key),
         identity: stamps.decode(device.identity)?,
         name: stamps.decode(device.name)?,
         membership: Register {
@@ -401,7 +410,7 @@ fn encode_message(message: &Message) -> Result<WireMessage, Error> {
             received,
         } => WireMessage::Hello {
             version: *version,
-            group: decode_hex(group_id, "group id")?,
+            group: decode_hexadecimal(group_id, "group id")?,
             counter: check_counter(*counter)?,
             received: check_counter(*received)?,
         },
@@ -425,7 +434,7 @@ fn decode_message(message: WireMessage) -> Result<Message, Error> {
             received,
         } => Message::Hello {
             version,
-            group_id: encode_hex(&group),
+            group_id: encode_hexadecimal(&group),
             counter: check_counter(counter)?,
             received: check_counter(received)?,
         },
@@ -480,7 +489,7 @@ mod test {
     use super::*;
 
     /// The test vectors: messages with their exact bytes, and bytes that must be refused, with why.
-    /// `UPDATE_TEST_VECTORS=1 cargo test -p week-budget-planner-protocol` writes them anew from
+    /// `UPDATE_TEST_VECTORS=1 cargo test --locked -p week-budget-planner-protocol` writes them anew from
     /// `build_vectors`, for a deliberate change of the layout; otherwise the tests check against them.
     const VECTORS_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/test-vectors.json");
 
@@ -492,6 +501,17 @@ mod test {
         json!({
             "version": 1,
             "activities": [{
+                "id": "gym",
+                "name": { "value": "Gym", "stamp": LOWEST },
+                "hue": { "value": 28, "stamp": LOWEST },
+                "shape": { "value": "heart", "stamp": LOWEST },
+                "budget": {
+                    "value": { "mode": "day", "minutes": 90, "days": 3 },
+                    "stamp": LOWEST
+                },
+                "order": { "value": "N", "stamp": LOWEST },
+                "existence": { "value": { "isDeleted": true }, "stamp": PHONE }
+            }, {
                 "id": "work",
                 "name": { "value": "Work", "stamp": PHONE },
                 "hue": { "value": 78, "stamp": LOWEST },
@@ -521,6 +541,19 @@ mod test {
                 "identity": { "value": { "relay": "https://relay.example/" }, "stamp": LAPTOP },
                 "name": { "value": "Firefox on Linux", "stamp": LAPTOP },
                 "membership": { "value": { "status": "member", "proof": null }, "stamp": LAPTOP }
+            }, {
+                "id": "a".repeat(64),
+                "identity": { "value": { "relay": "https://relay.example/" }, "stamp": PHONE },
+                "name": { "value": "Old phone", "stamp": PHONE },
+                "membership": { "value": { "status": "removed", "proof": null }, "stamp": PHONE }
+            }, {
+                "id": "b".repeat(64),
+                "identity": { "value": { "relay": "https://relay.example/" }, "stamp": LAPTOP },
+                "name": { "value": "Library computer", "stamp": LAPTOP },
+                "membership": {
+                    "value": { "status": "temporary", "proof": null },
+                    "stamp": LAPTOP
+                }
             }]
         })
     }
@@ -542,6 +575,10 @@ mod test {
             ),
             ("have", json!({ "type": "have", "received": 300 })),
             (
+                "have, at the highest counter JavaScript holds exactly",
+                json!({ "type": "have", "received": MAX_COUNTER }),
+            ),
+            (
                 "refused, not in the group",
                 json!({ "type": "refused", "reason": "not-in-group" }),
             ),
@@ -556,6 +593,24 @@ mod test {
             (
                 "rows with every kind of row, sharing stamps",
                 json!({ "type": "rows", "change": build_full_change(), "upTo": 34 }),
+            ),
+            (
+                "rows with the settings of a plan without an example week",
+                json!({
+                    "type": "rows",
+                    "change": {
+                        "version": 1,
+                        "activities": [],
+                        "blocks": [],
+                        "settings": {
+                            "dayStart": { "value": 0, "stamp": LOWEST },
+                            "dayEnd": { "value": 24, "stamp": LOWEST },
+                            "exampleLoadedAt": { "value": null, "stamp": PHONE }
+                        },
+                        "devices": []
+                    },
+                    "upTo": 2
+                }),
             ),
         ]
     }
@@ -580,27 +635,39 @@ mod test {
         let messages = build_valid_messages();
         let find =
             |name: &str| encode_value(&messages.iter().find(|(each, _)| *each == name).unwrap().1);
-        let mut newer_hello = find("hello");
-        newer_hello[1] = 2;
-        let mut newer_change = find("rows with an empty change");
-        newer_change[1] = 2;
         let mut trailing = find("have");
         trailing.push(0);
         let mut truncated = find("rows with every kind of row, sharing stamps");
         truncated.pop();
-        let past_javascript = postcard::to_allocvec(&WireMessage::Have {
+        let write = |message: &WireMessage| postcard::to_allocvec(message).unwrap();
+        let past_javascript = write(&WireMessage::Have {
             received: MAX_COUNTER + 1,
-        })
-        .unwrap();
+        });
+        let hello = |counter, received| WireMessage::Hello {
+            version: 1,
+            group: [0; 16],
+            counter,
+            received,
+        };
+        let empty_change = || WireChange {
+            version: 1,
+            nodes: Vec::new(),
+            stamps: Vec::new(),
+            activities: Vec::new(),
+            blocks: Vec::new(),
+            settings: None,
+            devices: Vec::new(),
+        };
         vec![
+            // What follows the version is no layout this one knows, so the version alone refuses it.
             (
                 "a hello from a newer protocol",
-                newer_hello,
+                vec![0, 2, 0xff],
                 "newer-version",
             ),
             (
                 "rows with a change of a newer format",
-                newer_change,
+                vec![1, 2, 0xff],
                 "newer-version",
             ),
             ("a byte after the message", trailing, "trailing-bytes"),
@@ -614,6 +681,29 @@ mod test {
                 "a counter past JavaScript's exact numbers",
                 past_javascript,
                 "counter",
+            ),
+            (
+                "a hello with a counter past JavaScript's exact numbers",
+                write(&hello(MAX_COUNTER + 1, 0)),
+                "counter",
+            ),
+            (
+                "a hello having received past JavaScript's exact numbers",
+                write(&hello(0, MAX_COUNTER + 1)),
+                "counter",
+            ),
+            (
+                "rows up to a counter past JavaScript's exact numbers",
+                write(&WireMessage::Rows {
+                    change: empty_change(),
+                    up_to: MAX_COUNTER + 1,
+                }),
+                "counter",
+            ),
+            (
+                "a node id no app writes, which no stamp uses",
+                encode_altered_rows(|change| change.nodes.push("not valid!".to_owned())),
+                "stamp",
             ),
             (
                 "a register referring past the table",
@@ -644,20 +734,20 @@ mod test {
         let valid: Vec<Value> = build_valid_messages()
             .into_iter()
             .map(|(name, message)| {
-                let bytes = encode_hex(&encode_value(&message));
+                let bytes = encode_hexadecimal(&encode_value(&message));
                 json!({ "name": name, "message": message, "bytes": bytes })
             })
             .collect();
         let invalid: Vec<Value> = build_invalid_bytes()
             .into_iter()
             .map(|(name, bytes, problem)| {
-                json!({ "name": name, "bytes": encode_hex(&bytes), "problem": problem })
+                json!({ "name": name, "bytes": encode_hexadecimal(&bytes), "problem": problem })
             })
             .collect();
         json!({ "valid": valid, "invalid": invalid })
     }
 
-    fn read_hex(text: &str) -> Vec<u8> {
+    fn read_hexadecimal(text: &str) -> Vec<u8> {
         let (pairs, rest) = text.as_bytes().as_chunks::<2>();
         assert!(rest.is_empty(), "odd hexadecimal: {text}");
         pairs
@@ -674,7 +764,7 @@ mod test {
             Error::TrailingBytes => "trailing-bytes",
             Error::Stamp(_) => "stamp",
             Error::StampReference => "stamp-reference",
-            Error::Hex(_) => "hex",
+            Error::Hexadecimal(_) => "hexadecimal",
             Error::Proof => "proof",
             Error::Counter => "counter",
             Error::TooLarge => "too-large",
@@ -700,7 +790,7 @@ mod test {
         let vectors = read_vectors();
         for vector in vectors["valid"].as_array().unwrap() {
             let name = &vector["name"];
-            let bytes = read_hex(vector["bytes"].as_str().unwrap());
+            let bytes = read_hexadecimal(vector["bytes"].as_str().unwrap());
             assert_eq!(encode_value(&vector["message"]), bytes, "encoding {name}");
             let decoded: Value = serde_json::from_str(&crate::decode(&bytes).unwrap()).unwrap();
             assert_eq!(decoded, vector["message"], "decoding {name}");
@@ -711,7 +801,7 @@ mod test {
     fn refuses_each_invalid_vector_for_its_reason() {
         let vectors = read_vectors();
         for vector in vectors["invalid"].as_array().unwrap() {
-            let bytes = read_hex(vector["bytes"].as_str().unwrap());
+            let bytes = read_hexadecimal(vector["bytes"].as_str().unwrap());
             let error = crate::decode(&bytes).unwrap_err();
             assert_eq!(
                 name_problem(&error),
@@ -759,6 +849,28 @@ mod test {
             json!({ "type": "have", "received": 1.5 }),
             json!({ "type": "goodbye" }),
             json!({ "type": "hello", "version": 1, "groupId": "ABC", "counter": 0, "received": 0 }),
+            json!({ "type": "have", "received": MAX_COUNTER + 1 }),
+            json!({
+                "type": "hello",
+                "version": 1,
+                "groupId": "0".repeat(32),
+                "counter": MAX_COUNTER + 1,
+                "received": 0
+            }),
+            json!({
+                "type": "hello",
+                "version": 1,
+                "groupId": "0".repeat(32),
+                "counter": 0,
+                "received": MAX_COUNTER + 1
+            }),
+            json!({
+                "type": "rows",
+                "change": {
+                    "version": 1, "activities": [], "blocks": [], "settings": null, "devices": []
+                },
+                "upTo": MAX_COUNTER + 1
+            }),
         ] {
             assert!(crate::encode(&message.to_string()).is_err(), "{message}");
         }
@@ -767,10 +879,10 @@ mod test {
     #[test]
     fn reads_and_writes_hexadecimal_keys() {
         let key = "00ff10ab".repeat(4);
-        let bytes: [u8; 16] = decode_hex(&key, "group id").unwrap();
-        assert_eq!(encode_hex(&bytes), key);
-        assert!(decode_hex::<16>(&key.to_uppercase(), "group id").is_err());
-        assert!(decode_hex::<16>(&key[1..], "group id").is_err());
-        assert!(decode_hex::<16>(&"g".repeat(32), "group id").is_err());
+        let bytes: [u8; 16] = decode_hexadecimal(&key, "group id").unwrap();
+        assert_eq!(encode_hexadecimal(&bytes), key);
+        assert!(decode_hexadecimal::<16>(&key.to_uppercase(), "group id").is_err());
+        assert!(decode_hexadecimal::<16>(&key[1..], "group id").is_err());
+        assert!(decode_hexadecimal::<16>(&"g".repeat(32), "group id").is_err());
     }
 }
