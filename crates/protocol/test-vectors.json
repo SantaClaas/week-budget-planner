@@ -1,0 +1,208 @@
+{
+  "invalid": [
+    {
+      "bytes": "00020123456789abcdef0123456789abcdef0c07",
+      "name": "a hello from a newer protocol",
+      "problem": "newer-version"
+    },
+    {
+      "bytes": "010200000000000000",
+      "name": "rows with a change of a newer format",
+      "problem": "newer-version"
+    },
+    {
+      "bytes": "02ac0200",
+      "name": "a byte after the message",
+      "problem": "trailing-bytes"
+    },
+    {
+      "bytes": "0101030570686f6e6500066c6170746f700380c0a3b7a833030000000181c0a3b7a83300020104776f726b04576f726b004e01067371756172650100d005050101560000010102623100d8045a0204776f726b000201070116000114323032362d31312d31355431303a30303a30305a00010123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef1668747470733a2f2f72656c61792e6578616d706c652f021046697265666f78206f6e204c696e757802000002",
+      "name": "a message cut short",
+      "problem": "unreadable"
+    },
+    {
+      "bytes": "09",
+      "name": "a message this protocol doesn't have",
+      "problem": "unreadable"
+    },
+    {
+      "bytes": "028080808080808010",
+      "name": "a counter past JavaScript's exact numbers",
+      "problem": "counter"
+    },
+    {
+      "bytes": "0101030570686f6e6500066c6170746f700380c0a3b7a833030000000181c0a3b7a83300020104776f726b04576f726b004e01067371756172650100d005050101560000010102623100d8045a0904776f726b000201070116000114323032362d31312d31355431303a30303a30305a00010123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef1668747470733a2f2f72656c61792e6578616d706c652f021046697265666f78206f6e204c696e75780200000201",
+      "name": "a register referring past the table",
+      "problem": "stamp-reference"
+    },
+    {
+      "bytes": "0101030570686f6e6500066c6170746f700380c0a3b7a833030900000181c0a3b7a83300020104776f726b04576f726b004e01067371756172650100d005050101560000010102623100d8045a0204776f726b000201070116000114323032362d31312d31355431303a30303a30305a00010123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef1668747470733a2f2f72656c61792e6578616d706c652f021046697265666f78206f6e204c696e75780200000201",
+      "name": "a stamp referring past the node ids",
+      "problem": "stamp-reference"
+    },
+    {
+      "bytes": "0101030570686f6e6500066c6170746f700380c0a3b7a833030000c0843d0181c0a3b7a83300020104776f726b04576f726b004e01067371756172650100d005050101560000010102623100d8045a0204776f726b000201070116000114323032362d31312d31355431303a30303a30305a00010123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef1668747470733a2f2f72656c61792e6578616d706c652f021046697265666f78206f6e204c696e75780200000201",
+      "name": "a stamp with a counter out of range",
+      "problem": "stamp"
+    },
+    {
+      "bytes": "0101030570686f6e6500066c6170746f700380c0a3b7a833030000000181c0a3b7a83300020104776f726b04576f726b004e01067371756172650100d005050101560000010102623100d8045a0204776f726b000201070116000114323032362d31312d31355431303a30303a30305a00010123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef1668747470733a2f2f72656c61792e6578616d706c652f021046697265666f78206f6e204c696e7578020001030102030201",
+      "name": "a membership with a proof",
+      "problem": "proof"
+    }
+  ],
+  "valid": [
+    {
+      "bytes": "00010123456789abcdef0123456789abcdef0c07",
+      "message": {
+        "counter": 12,
+        "groupId": "0123456789abcdef0123456789abcdef",
+        "received": 7,
+        "type": "hello",
+        "version": 1
+      },
+      "name": "hello"
+    },
+    {
+      "bytes": "02ac02",
+      "message": {
+        "received": 300,
+        "type": "have"
+      },
+      "name": "have"
+    },
+    {
+      "bytes": "0300",
+      "message": {
+        "reason": "not-in-group",
+        "type": "refused"
+      },
+      "name": "refused, not in the group"
+    },
+    {
+      "bytes": "0301",
+      "message": {
+        "reason": "newer-version",
+        "type": "refused"
+      },
+      "name": "refused, a newer version is needed"
+    },
+    {
+      "bytes": "010100000000000000",
+      "message": {
+        "change": {
+          "activities": [],
+          "blocks": [],
+          "devices": [],
+          "settings": null,
+          "version": 1
+        },
+        "type": "rows",
+        "upTo": 0
+      },
+      "name": "rows with an empty change"
+    },
+    {
+      "bytes": "0101030570686f6e6500066c6170746f700380c0a3b7a833030000000181c0a3b7a83300020104776f726b04576f726b004e01067371756172650100d005050101560000010102623100d8045a0204776f726b000201070116000114323032362d31312d31355431303a30303a30305a00010123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef1668747470733a2f2f72656c61792e6578616d706c652f021046697265666f78206f6e204c696e75780200000222",
+      "message": {
+        "change": {
+          "activities": [
+            {
+              "budget": {
+                "stamp": "0000000000000-000000-",
+                "value": {
+                  "days": 5,
+                  "minutes": 720,
+                  "mode": "week"
+                }
+              },
+              "existence": {
+                "stamp": "0000000000000-000000-",
+                "value": {
+                  "isDeleted": false
+                }
+              },
+              "hue": {
+                "stamp": "0000000000000-000000-",
+                "value": 78
+              },
+              "id": "work",
+              "name": {
+                "stamp": "1763200000000-000003-phone",
+                "value": "Work"
+              },
+              "order": {
+                "stamp": "1763200000000-000003-phone",
+                "value": "V"
+              },
+              "shape": {
+                "stamp": "0000000000000-000000-",
+                "value": "square"
+              }
+            }
+          ],
+          "blocks": [
+            {
+              "existence": {
+                "stamp": "1763200000001-000000-laptop",
+                "value": {
+                  "activityId": "work",
+                  "isDeleted": false
+                }
+              },
+              "id": "b1",
+              "time": {
+                "stamp": "1763200000001-000000-laptop",
+                "value": {
+                  "day": 0,
+                  "length": 90,
+                  "start": 600
+                }
+              }
+            }
+          ],
+          "devices": [
+            {
+              "id": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              "identity": {
+                "stamp": "1763200000001-000000-laptop",
+                "value": {
+                  "relay": "https://relay.example/"
+                }
+              },
+              "membership": {
+                "stamp": "1763200000001-000000-laptop",
+                "value": {
+                  "proof": null,
+                  "status": "member"
+                }
+              },
+              "name": {
+                "stamp": "1763200000001-000000-laptop",
+                "value": "Firefox on Linux"
+              }
+            }
+          ],
+          "settings": {
+            "dayEnd": {
+              "stamp": "1763200000000-000003-phone",
+              "value": 22
+            },
+            "dayStart": {
+              "stamp": "0000000000000-000000-",
+              "value": 7
+            },
+            "exampleLoadedAt": {
+              "stamp": "1763200000000-000003-phone",
+              "value": "2026-11-15T10:00:00Z"
+            }
+          },
+          "version": 1
+        },
+        "type": "rows",
+        "upTo": 34
+      },
+      "name": "rows with every kind of row, sharing stamps"
+    }
+  ]
+}

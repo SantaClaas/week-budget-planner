@@ -4067,6 +4067,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "week-budget-planner-protocol"
+version = "0.1.0"
+dependencies = [
+ "postcard",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "week-budget-planner-server"
 version = "0.1.0"
 dependencies = [
@@ -4094,6 +4104,7 @@ dependencies = [
  "tokio",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "week-budget-planner-protocol",
 ]
 
 [[package]]

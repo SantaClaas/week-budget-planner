@@ -6,7 +6,7 @@
  */
 
 /** What type of failure: `Type` in crates/transport/src/failure.rs. */
-export type FailureType = "timeout" | "unreachable" | "closed" | "invalid";
+export type FailureType = "timeout" | "unreachable" | "closed" | "invalid" | "newer-version";
 
 /** What the module throws when a call fails: `Failure` in crates/transport/src/failure.rs. */
 interface Failure {
@@ -49,4 +49,8 @@ export type Bindings = {
   Node: {
     spawn(secretKey: Uint8Array, relayUrl: string, timeout: number): Promise<Node>;
   };
+  /** A sync message's bytes, from its JSON (crates/transport/src/codec.rs). */
+  encodeMessage(message: string): Uint8Array;
+  /** A sync message's JSON, from all of its bytes, for the app to check strictly. */
+  decodeMessage(bytes: Uint8Array): string;
 };

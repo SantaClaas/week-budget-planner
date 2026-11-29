@@ -15,9 +15,9 @@ export const hashIntegrity = (bytes: Uint8Array): string =>
 /** The virtual module's code when the transport was built: the bindings, the module's URL and hash. */
 export function buildBindings(integrity: string): string {
   return [
-    `import initialize, { Failure, Node } from "/${FOLDER}/transport.js";`,
+    `import initialize, { Failure, Node, decodeMessage, encodeMessage } from "/${FOLDER}/transport.js";`,
     `import url from "/${FOLDER}/transport_bg.wasm?url";`,
-    `export const bindings = { url, integrity: ${JSON.stringify(integrity)}, initialize, Failure, Node };`,
+    `export const bindings = { url, integrity: ${JSON.stringify(integrity)}, initialize, Failure, Node, encodeMessage, decodeMessage };`,
   ].join("\n");
 }
 

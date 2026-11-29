@@ -20,8 +20,11 @@ pub enum Type {
     Unreachable = "unreachable",
     /// The connection or the stream was closed, by either side, or broke.
     Closed = "closed",
-    /// An argument wasn't valid: a key, a node id or a relay URL.
+    /// An argument wasn't valid: a key, a node id or a relay URL, or a message that isn't one.
     Invalid = "invalid",
+    /// A message came from a newer version of the app, which this one can't read (see The envelope
+    /// in docs/spec/sync.md).
+    NewerVersion = "newer-version",
 }
 
 /// A failure: its type, and a message for the console, not for people. JavaScript reads the type as
@@ -54,6 +57,20 @@ impl Failure {
             r#type,
             message: error.to_string(),
         }
+    }
+}
+
+impl From<week_budget_planner_protocol::Error> for Failure {
+    fn from(error: week_budget_planner_protocol::Error) -> Self {
+        let is_newer = matches!(error, week_budget_planner_protocol::Error::NewerVersion);
+        Self::new(
+            if is_newer {
+                Type::NewerVersion
+            } else {
+                Type::Invalid
+            },
+            error,
+        )
     }
 }
 

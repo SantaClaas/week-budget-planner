@@ -2,10 +2,13 @@
 //! WebAssembly module of our own (see crates/transport/README.md and Transport under Phase 3 in
 //! docs/spec/network.md).
 //!
-//! It says nothing about syncing. It makes a node from a key, connects to another node by its id
-//! through the one relay it knows, and sends and receives bytes on streams. Every call that waits
-//! on the network takes a deadline, and every failure comes back as a [`Failure`].
+//! Its node says nothing about syncing. It makes a node from a key, connects to another node by its
+//! id through the one relay it knows, and sends and receives bytes on streams. Every call that
+//! waits on the network takes a deadline, and every failure comes back as a [`Failure`]. Beside the
+//! node, it carries the sync protocol's codec ([`encode_message`], [`decode_message`]), which turns
+//! a message into the bytes a stream carries and back.
 
+mod codec;
 mod connection;
 mod failure;
 
@@ -16,6 +19,7 @@ use iroh::{
 use n0_future::time::Duration;
 use wasm_bindgen::prelude::wasm_bindgen;
 
+pub use crate::codec::{decode_message, encode_message};
 pub use crate::connection::{Connection, Stream};
 use crate::failure::RunWithin;
 pub use crate::failure::{Failure, Type};

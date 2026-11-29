@@ -110,7 +110,33 @@ sequenceDiagram
   - **One codec, in the Rust module:** it encodes and decodes, and hands the app plain values, which the merge still checks strictly. A native app later uses the same code. The server needs only the messages' outer fields.
   - **Test vectors** keep every implementation the same: a file of messages with their exact bytes, which each side's tests encode and decode.
   - **What the merge compares stays as it is:** equal stamps with different values are decided by the values as canonical JSON (see [Stamps and the clock](merge.md#stamps-and-the-clock) in [Merging changes](merge.md)). That is a rule about values, not about bytes on the wire.
-  - To check when it's built: the version of postcard's format, which is pinned, and that its specification covers every type used.
+  - **Checked when it was built:** the format is postcard's 1.0 wire format, from the `postcard` crate pinned at 1.1.3, the version iroh-relay already uses. Its specification covers every type the layout below uses: unsigned whole numbers (a byte for `u8`, a varint for the rest), booleans, text and byte strings with their length, fixed byte arrays without one, lists, options and enums with their variant's place as a varint.
+
+### The layout
+
+**What [`crates/protocol/`](../../crates/protocol/) writes for self-service's messages** (see [The messages](self-service.md#the-messages) in [Self-service](self-service.md)), in this order, each field in postcard's encoding; the mailbox's messages get theirs when it's built. [`crates/protocol/test-vectors.json`](../../crates/protocol/test-vectors.json) has examples with their bytes.
+
+| Message | Fields, in order |
+| --- | --- |
+| `Hello` (variant 0) | protocol version `u32`, group id 16 bytes, the sender's counter `u64`, how far it has the receiver's changes `u64` |
+| `Rows` (variant 1) | the change (below), the counter value it brings the receiver up to `u64` |
+| `Have` (variant 2) | the counter value the sender has the receiver's changes up to `u64` |
+| `Refused` (variant 3) | the reason: not in the group (0) or a newer version is needed (1) |
+
+| Part of a change | Fields, in order |
+| --- | --- |
+| change | format version `u32`, node ids (list of text), stamps (list of: time `u64`, counter `u32`, node id's place `u32`), activities, blocks, settings (option), devices |
+| register | its value, then its stamp's place in the stamps `u32` |
+| activity | id (text), then the registers name (text), hue `u16`, shape (text), budget (mode: week 0 or day 1, minutes `u32`, days `u8`), order key (text), existence (deleted `bool`) |
+| block | id (text), then the registers time (day `u8`, start `u16`, length `u16`) and existence (activity id text, deleted `bool`) |
+| settings | the registers day start `u8`, day end `u8`, example week loaded at (option of text) |
+| device | key 32 bytes, then the registers identity (relay text), name (text), membership (status: member 0, removed 1, temporary 2; proof as an option of bytes) |
+
+- **The version comes first** in a `Hello` and, through its change, in a `Rows`, so a message from a newer app is told apart before anything in its layout is read, and refused as a newer version rather than as invalid.
+- **Stamps are listed in the order the change's registers first use them**, and node ids in the order their stamps first come, so the same change always gives the same bytes. A stamp whose place or node id's place isn't in the table is refused, and so is a stamp out of range.
+- **Counters stay within what JavaScript holds exactly** (up to 2⁵³ − 1); a larger one is refused.
+- **A membership's proof** has its place already, so the passkey guard won't need a new layout, but one that arrives is refused until something can check it.
+- **Nothing may follow the message:** bytes after it are refused.
 
 ## Snapshots and the storage limit
 
