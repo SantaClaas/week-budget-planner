@@ -39,6 +39,12 @@ The lint rule `week-budget-planner/function-starts-with-verb` (in [`oxlint-plugi
 
 Inside a function, a boolean for a condition is fine. Naming a long condition with one is often clearer, and it doesn't need anything more.
 
+### Properties
+
+**A property isn't read from a variable of its own name.** `stream.stream` says one name twice, whatever the type is called. Usually the variable wants the better name, for what it holds: `handle.stream` for a stream's handle, `member.parent` for the parent of a node that is a member expression, `pressed.key` for a key that was pressed.
+
+The lint rule `week-budget-planner/no-repeated-name` (in [`oxlint-plugins/`](../../oxlint-plugins/)) fails where a property is read from a variable of exactly its name. Only the exact name, since the platform's own names often start with what they belong to (`document.documentElement`, `Array.isArray`), and those aren't ours to change. It goes by shape, so a property read through another variable passes. A name someone else chose at an edge disables the rule on its line and says why. When it was added, it found fourteen on `main`, each renamed on the variable's side, such as the transport's `stream.stream`, now `handle.stream`.
+
 ### Storage keys
 
 **Prefix every key in `localStorage` and `sessionStorage`** with `week-budget-planner.`, as in `week-budget-planner.color-scheme`. Storage is shared by everything on the same origin, and in development that's every app that ever ran on the same `localhost` port, so an unprefixed key like `theme` is bound to collide.

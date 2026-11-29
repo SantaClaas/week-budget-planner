@@ -5,6 +5,7 @@ import functionStartsWithVerb from "./function-starts-with-verb.ts";
 import noElse from "./no-else.ts";
 import noIntermediateArray from "./no-intermediate-array.ts";
 import noKind from "./no-kind.ts";
+import noRepeatedName from "./no-repeated-name.ts";
 import oneOperationPerTry from "./one-operation-per-try.ts";
 import preferUsing from "./prefer-using.ts";
 import shorterBranchFirst from "./shorter-branch-first.ts";
@@ -19,6 +20,7 @@ export default definePlugin({
     "no-else": noElse,
     "no-intermediate-array": noIntermediateArray,
     "no-kind": noKind,
+    "no-repeated-name": noRepeatedName,
     "one-operation-per-try": oneOperationPerTry,
     "prefer-using": preferUsing,
     "shorter-branch-first": shorterBranchFirst,

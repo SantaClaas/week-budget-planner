@@ -50,12 +50,10 @@ function readConfigs(folder: string): string[] {
 type Finding = { file: string; line: number; column: number; message: string };
 
 /** The call a statement stands for, through parentheses and `await`; undefined for anything else. */
-function findCall(expression: Expression): Expression | undefined {
-  if (isParenthesizedExpression(expression) || isAwaitExpression(expression)) {
-    return findCall(expression.expression);
-  }
+function findCall(node: Expression): Expression | undefined {
+  if (isParenthesizedExpression(node) || isAwaitExpression(node)) return findCall(node.expression);
 
-  return isCallExpression(expression) || isNewExpression(expression) ? expression : undefined;
+  return isCallExpression(node) || isNewExpression(node) ? node : undefined;
 }
 
 const isResult = (type: Type | undefined): boolean => type?.getAliasSymbol()?.name === "Result";

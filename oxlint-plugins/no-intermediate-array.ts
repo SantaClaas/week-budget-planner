@@ -84,10 +84,10 @@ function readToArrayReceiver(node: Node): Node | undefined {
 
 /** Whether `node` is the object of a method call in `BUILDING` or `ENDING`. */
 function isChainedToStep(node: Node): boolean {
-  const parent = node.parent;
-  if (parent?.type !== "MemberExpression" || parent["object"] !== node) return false;
+  const member = node.parent;
+  if (member?.type !== "MemberExpression" || member["object"] !== node) return false;
 
-  const outer = readMethod(isNode(parent.parent) ? parent.parent : null);
+  const outer = readMethod(isNode(member.parent) ? member.parent : null);
   return outer !== undefined && (BUILDING.has(outer.name) || ENDING.has(outer.name));
 }
 

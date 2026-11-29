@@ -221,10 +221,10 @@ export function startReorder(event: PointerEvent, id: ActivityId, planner: Plann
     announcePosition(planner.plan(), id);
   };
 
-  const cancelOnEscape = (key: KeyboardEvent): void => {
-    if (key.key !== "Escape") return;
+  const cancelOnEscape = (pressed: KeyboardEvent): void => {
+    if (pressed.key !== "Escape") return;
 
-    key.preventDefault();
+    pressed.preventDefault();
     using _ending = cleanup.move();
     putBack();
   };

@@ -23,8 +23,8 @@ class NewerVersionThroughDrizzle extends Error {}
 
 /** Whether the error, or one it wraps, is a newer version: Drizzle wraps a failed query's error. */
 function isNewerVersion(error: unknown): boolean {
-  for (let cause = error; cause instanceof Error; cause = cause.cause) {
-    if (cause instanceof NewerVersionThroughDrizzle) return true;
+  for (let layer = error; layer instanceof Error; layer = layer.cause) {
+    if (layer instanceof NewerVersionThroughDrizzle) return true;
   }
 
   return false;
