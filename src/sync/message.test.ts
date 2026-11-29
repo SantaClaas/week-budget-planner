@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import testVectors from "../../crates/protocol/test-vectors.json" with { type: "json" };
 import { FORMAT_VERSION, convertPlan, takeSnapshot } from "../merge/index.ts";
 import { createEmptyPlan } from "../plan/index.ts";
 import { PROTOCOL_VERSION, parseMessage } from "./message.ts";
@@ -146,4 +147,16 @@ describe("parsing protocol messages", () => {
       "not-a-message",
     );
   });
+});
+
+describe("the protocol's test vectors", () => {
+  // The messages crates/protocol encodes to exact bytes and decodes back (see The envelope in
+  // docs/spec/sync.md). Each is one the app accepts as it is, so the codec and the app's strict
+  // check agree on every field.
+  it.each(testVectors.valid.map((vector) => [vector.name, vector.message] as const))(
+    "accepts the vector %s unchanged",
+    (_name, message) => {
+      expect(parseMessage(message)).toEqual(message);
+    },
+  );
 });

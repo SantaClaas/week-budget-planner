@@ -2,7 +2,7 @@
 # built with pnpm and doesn't depend on any of this.
 [workspace]
 resolver = "3"
-members = ["crates/code-metrics", "crates/server", "crates/transport"]
+members = ["crates/code-metrics", "crates/protocol", "crates/server", "crates/transport"]
 
 [workspace.package]
 edition = "2024"
@@ -26,8 +26,13 @@ iroh-relay = { version = "=1.5.0", default-features = false, features = ["server
 n0-error = "=1.0.3"
 # Timeouts that work in the browser, where tokio's timers don't; iroh uses it too.
 n0-future = "=0.3.2"
+# The sync protocol's wire format (see The envelope in docs/spec/sync.md): postcard's 1.0 wire
+# format, which iroh-relay already uses, at the version it uses.
+postcard = { version = "=1.1.3", default-features = false, features = ["alloc"] }
 # rust-analyzer's lossless parser, which keeps comments, for the code metrics (crates/code-metrics).
 ra_ap_syntax = "=0.0.363"
+# Serialization: the sync messages as Rust types and the JSON the app hands the codec
+# (crates/protocol), and the code metrics' output (crates/code-metrics).
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 thiserror = "=2.0.21"
@@ -40,6 +45,8 @@ tracing-subscriber = { version = "=0.3.23", default-features = false, features =
   "json",
   "std",
 ] }
+# The sync protocol's messages and wire format, shared by the crates that speak it.
+week-budget-planner-protocol = { path = "crates/protocol" }
 # The transport's bindings to JavaScript, at the version wasm-bindgen-cli has to match.
 wasm-bindgen = "=0.2.130"
 wasm-bindgen-futures = "=0.4.80"

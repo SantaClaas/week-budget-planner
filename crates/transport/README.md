@@ -4,13 +4,14 @@ The browser's side of the transport: an iroh node built from the [`iroh`](https:
 
 ## What it does
 
-Its interface says nothing about syncing ([`src/lib.rs`](src/lib.rs), [`src/connection.rs`](src/connection.rs)):
+Its node says nothing about syncing ([`src/lib.rs`](src/lib.rs), [`src/connection.rs`](src/connection.rs)):
 
 - **`Node.spawn(secretKey, relayUrl, timeout)`** makes a node from its 32 secret bytes and waits until it has reached the relay. The node knows only that one relay and looks up no addresses: no n0 relays, no n0 DNS.
 - **`node.connect(nodeId, protocol, timeout)`** connects to another node by its id, through the relay, for one protocol.
 - **`connection.open(timeout)`** opens a stream; **`stream.send(bytes, timeout)`**, **`stream.finish()`** and **`stream.receive(limit, timeout)`** send and receive bytes on it; **`connection.close()`** and **`node.close()`** close.
 - **Every call that waits on the network takes a deadline**, in milliseconds, since iroh waits silently when something blocks it.
-- **A failure is a value**: a `Failure` with a `type` (`"timeout"`, `"unreachable"`, `"closed"` or `"invalid"`) for the app to decide on and put into words ("Can't reach the server"), and a `message` for the console ([`src/failure.rs`](src/failure.rs)).
+- **A failure is a value**: a `Failure` with a `type` (`"timeout"`, `"unreachable"`, `"closed"`, `"invalid"` or `"newer-version"`) for the app to decide on and put into words ("Can't reach the server"), and a `message` for the console ([`src/failure.rs`](src/failure.rs)).
+- **Beside the node, the sync protocol's codec:** **`encodeMessage(json)`** and **`decodeMessage(bytes)`** turn a message, as the JSON the app reads and writes, into the bytes a stream carries and back ([`src/codec.rs`](src/codec.rs), from [`crates/protocol/`](../protocol/)). It lives here because it's Rust and this is the app's one WebAssembly module. A message from a newer app is `"newer-version"`, anything else that isn't a message `"invalid"`. The worker and the page take it up with the sync engine.
 
 ## Where it runs
 
@@ -34,7 +35,7 @@ The page reaches a stream through calls (`send`, `finish`, `receive`, `release`)
 
 **CI builds it, and nothing built is committed.** `pnpm transport` ([`scripts/build-transport.ts`](../../scripts/build-transport.ts)) compiles the crate for `wasm32-unknown-unknown` with the size profile (`[profile.transport]` in [`Cargo.toml`](../../Cargo.toml)), then wasm-bindgen writes the module and the JavaScript that loads it into `target/transport-module/`, where [`vite-plugins/transport.ts`](../../vite-plugins/transport.ts) picks them up for `pnpm build`.
 
-- **Why not commit the module:** a 2.6 MB binary in Git with every iroh update, which a review can't read and nothing proves was built from this source.
+- **Why not commit the module:** a 2.8 MB binary in Git with every iroh update, which a review can't read and nothing proves was built from this source.
 - **`pnpm build` doesn't need Rust:** without `pnpm transport` first, the build warns, and the app's transport says `"unavailable"`. GitHub Pages builds that way, since it has no relay to reach. The server's browser test ([`.github/workflows/server.yml`](../../.github/workflows/server.yml)) builds the module first.
 - **Shipping the server and the app as one container**, with the module built inside it, is the next step for production ([SantaClaas/week-budget-planner#134](https://github.com/SantaClaas/week-budget-planner/issues/134)). With that, revisit the module as a package of the pnpm workspace, whose types would be wasm-bindgen's own instead of the ones written by hand in [`src/transport/bindings.ts`](../../src/transport/bindings.ts). It only pays off once every build has Rust: until then the package would be empty wherever `pnpm build` runs without it, and the Vite plugin still has to write in the module's hash.
 
@@ -48,7 +49,7 @@ cargo install --locked wasm-bindgen-cli@0.2.130
 pnpm transport
 ```
 
-The module comes out at 2.6 MB, 745 KB with Brotli, and its JavaScript at 55 KB, 8 KB with Brotli (iroh 1.5.0, 2026-11-29). The spike's 668 KB had binaryen's `wasm-opt -Oz` on top, which isn't used yet: it would be one more tool to install and pin ([SantaClaas/week-budget-planner#135](https://github.com/SantaClaas/week-budget-planner/issues/135)).
+The module comes out at 2.8 MB, 786 KB with Brotli, and its JavaScript at 57 KB, 9 KB with Brotli (iroh 1.5.0 and the protocol's codec, 2026-11-29). The codec adds 41 KB with Brotli, most of it the code serde writes to read and write each message type; passing JavaScript values instead of JSON text (`serde-wasm-bindgen`) saved only 5 KB of that, not worth a new dependency. The spike's 668 KB had binaryen's `wasm-opt -Oz` on top, which isn't used yet: it would be one more tool to install and pin ([SantaClaas/week-budget-planner#135](https://github.com/SantaClaas/week-budget-planner/issues/135)).
 
 ## How it's loaded
 
