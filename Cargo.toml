@@ -76,5 +76,11 @@ unwrap_used = "warn"
 # Cargo.lock anyway: one table per exact version, with why it's taken early, who agreed and when,
 # and optionally the last day it holds, as "YYYY-MM-DD" strings. scripts/check-crate-age.ts requires
 # them, and fails on an exception past its until or no longer needed (see The supply chain in
-# docs/guidelines/rust.md). Cargo ignores [workspace.metadata]; the script is what reads it. There
-# are none today; add them here as [[workspace.metadata.release-age.exclude]] tables.
+# docs/guidelines/rust.md). Cargo ignores [workspace.metadata]; the script is what reads it.
+[[workspace.metadata.release-age.exclude]]
+name = "curve25519-dalek"
+version = "5.1.0"
+reason = "The fix for RUSTSEC-2026-0620, wrong results from the AVX-512 backend in 5.0.0 on an attacker-chosen point, published on 2026-11-29. No build here turns that backend on, so the advisory is taken for its fix rather than ignored."
+approved-by = "SantaClaas"
+approved-on = "2026-11-29"
+until = "2026-12-06"
