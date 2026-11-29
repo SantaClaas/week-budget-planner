@@ -51,8 +51,8 @@ flowchart LR
 | | existence | whether it's deleted | |
 | Block | time | `day`, `start`, `length` | moving and resizing set them together, and a block should be as one device left it |
 | | existence | whether it's deleted, and its `activityId` | a block's activity is set when it's added and never changes |
-| Settings | day start | `dayStart` | 0 to 12 and 13 to 24 never conflict, so each end can be set on its own |
-| | day end | `dayEnd` | |
+| Settings | day start | `dayHours.start` | 0 to 12 and 13 to 24 never conflict, so each end can be set on its own |
+| | day end | `dayHours.end` | |
 | | example week | `exampleLoadedAt` | |
 
 So renaming an activity on the phone and changing its budget on the laptop both survive. Two devices that set the same register don't: the later stamp wins, and the other value is gone.

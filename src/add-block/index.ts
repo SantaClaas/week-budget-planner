@@ -47,7 +47,7 @@ function describeLeft(activity: Activity, left: number, format: Format): string 
  * those that are all placed or over budget come last.
  */
 export function listChoices(
-  plan: Pick<Plan, "activities" | "blocks" | "dayStart" | "dayEnd">,
+  plan: Pick<Plan, "activities" | "blocks" | "dayHours">,
   slot: Slot,
   format: Format = {},
 ): Choice[] {

@@ -120,20 +120,13 @@ function syncPeers(
 ): {
   first: ProtocolState;
   second: ProtocolState;
-  sentByFirst: Message[];
-  sentBySecond: Message[];
 } {
   const queue: { from: "first" | "second"; message: Message }[] = [];
-  const sentByFirst: Message[] = [];
-  const sentBySecond: Message[] = [];
   const pushMessages = (from: "first" | "second", effects: readonly ProtocolEffect[]) => {
     for (const effect of effects) {
       if (effect.type !== "send") continue;
 
       queue.push({ from, message: effect.message });
-      if (from === "first") sentByFirst.push(effect.message);
-
-      if (from === "second") sentBySecond.push(effect.message);
     }
   };
 
@@ -161,7 +154,7 @@ function syncPeers(
     pushMessages("first", step.effects);
   }
 
-  return { first: a, second: b, sentByFirst, sentBySecond };
+  return { first: a, second: b };
 }
 
 describe("self-service protocol state machine", () => {
@@ -607,7 +600,7 @@ describe("self-service protocol state machine", () => {
 
     const edit = applyLocalAction(phone, 1_763_200_000_400, (shown) => ({
       ...shown,
-      dayStart: sanitizeDayStart(8),
+      dayHours: { ...shown.dayHours, start: sanitizeDayStart(8) },
     }));
     phone = edit.state;
     const sent = findSent(edit.effects, laptopRow.id);
@@ -630,7 +623,7 @@ describe("self-service protocol state machine", () => {
       },
       origins: merged.state.origins,
       counter: merged.state.counter,
-      latestStamp: merged.state.rows.settings.dayStart.stamp,
+      latestStamp: merged.state.rows.settings.dayHours.start.stamp,
       sender: phoneRow.id,
     });
     expect(merged.effects).toContainEqual({
@@ -794,7 +787,7 @@ describe("self-service protocol state machine", () => {
 
     const secondEdit = applyLocalAction(firstEdit.state, 1_763_200_000_620, (shown) => ({
       ...shown,
-      dayStart: sanitizeDayStart(9),
+      dayHours: { ...shown.dayHours, start: sanitizeDayStart(9) },
     }));
     expect(findSent(secondEdit.effects, laptopRow.id)).toEqual([
       {

@@ -42,7 +42,7 @@ export function remove(plan: Plan, id: BlockId): Plan {
  * end of the day hours when it starts inside them. The plan isn't changed: `add` puts it in.
  */
 export function create(
-  plan: Pick<Plan, "blocks" | "dayStart" | "dayEnd">,
+  plan: Pick<Plan, "blocks" | "dayHours">,
   activity: Activity,
   slot: { day: DayIndex; start: DayMinute },
   id: BlockId,

@@ -3,14 +3,16 @@ import type { IdGenerator } from "./id.ts";
 import { sanitizePlan } from "./sanitize.ts";
 import { createEmptyPlan, type Plan } from "./index.ts";
 
+/** The newest version of the stored format this app reads and writes. */
+const LATEST_VERSION = 2;
+
 /** The stored format, as in examples/example-week.json, with keys in a stable order. */
 export function serialize(plan: Plan): string {
   return JSON.stringify(
     {
-      version: 1,
+      version: LATEST_VERSION,
       exampleLoadedAt: plan.exampleLoadedAt,
-      dayStart: plan.dayStart,
-      dayEnd: plan.dayEnd,
+      dayHours: { start: plan.dayHours.start, end: plan.dayHours.end },
       activities: plan.activities.map(({ id, name, hue, shape, mode, budgetMinutes, days }) => ({
         id,
         name,
@@ -33,20 +35,21 @@ export function serialize(plan: Plan): string {
   );
 }
 
-/** Whether a newer version of the app wrote the data: a `version` above 1. */
+/** Whether a newer version of the app wrote the data: a `version` above the latest. */
 const isFromNewerVersion = (data: unknown): boolean =>
   typeof data === "object" &&
   data !== null &&
   "version" in data &&
   typeof data.version === "number" &&
-  data.version > 1;
+  data.version > LATEST_VERSION;
 
 /**
  * Reads an imported plan file strictly, so an import never replaces the plan with an empty one.
  *
  * @param ids - Gives invalid ids new ones.
  * @returns The plan, "not-a-plan" when the text isn't JSON or isn't a plan in the stored format, or
- *   "newer-version" when a newer version of the app wrote it (a `version` above 1).
+ *   "newer-version" when a newer version of the app wrote it (a `version` above 2). Version 1, with
+ *   `dayStart` and `dayEnd` where version 2 has `dayHours`, is read too.
  */
 export function read(text: string, ids: IdGenerator): Result<Plan, "not-a-plan" | "newer-version"> {
   let data: unknown;
@@ -58,9 +61,12 @@ export function read(text: string, ids: IdGenerator): Result<Plan, "not-a-plan" 
 
   if (isFromNewerVersion(data)) return "newer-version";
 
-  const isVersionOne =
-    typeof data === "object" && data !== null && "version" in data && data.version === 1;
-  return isVersionOne ? sanitizePlan(data, ids) : "not-a-plan";
+  const isKnownVersion =
+    typeof data === "object" &&
+    data !== null &&
+    "version" in data &&
+    (data.version === 1 || data.version === LATEST_VERSION);
+  return isKnownVersion ? sanitizePlan(data, ids) : "not-a-plan";
 }
 
 /**

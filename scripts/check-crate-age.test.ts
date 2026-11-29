@@ -95,16 +95,14 @@ describe("the exceptions in Cargo.toml", () => {
         name: "url",
         version: "2.5.9",
         reason: approved.reason,
-        approvedBy: "SantaClaas",
-        approvedOn: Temporal.PlainDate.from("2026-11-22"),
+        approval: { by: "SantaClaas", on: Temporal.PlainDate.from("2026-11-22") },
         until: Temporal.PlainDate.from("2026-11-27"),
       },
       {
         name: "form_urlencoded",
         version: "1.2.3",
         reason: approved.reason,
-        approvedBy: "SantaClaas",
-        approvedOn: Temporal.PlainDate.from("2026-11-22"),
+        approval: { by: "SantaClaas", on: Temporal.PlainDate.from("2026-11-22") },
         until: undefined,
       },
     ]);
@@ -162,8 +160,7 @@ describe("exceptions that have to go", () => {
     name: "young",
     version: "1.0.0",
     reason: "The fix for an advisory, taken early.",
-    approvedBy: "SantaClaas",
-    approvedOn: Temporal.PlainDate.from("2026-11-19"),
+    approval: { by: "SantaClaas", on: Temporal.PlainDate.from("2026-11-19") },
     until: undefined,
   };
   const locked = [{ name: "young", version: "1.0.0" }];

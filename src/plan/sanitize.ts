@@ -17,7 +17,7 @@ import {
   sanitizeLength,
 } from "./time.ts";
 import { isHue, isShape } from "./activity/look.ts";
-import { createEmptyPlan, type Plan } from "./index.ts";
+import { createEmptyPlan, type DayHours, type Plan } from "./index.ts";
 import { type Activity } from "./activity/index.ts";
 import { type Block } from "./block/index.ts";
 
@@ -114,6 +114,22 @@ function sanitizeBlocks(
 }
 
 /**
+ * The day hours as stored: `dayHours` from version 2 on, and `dayStart` and `dayEnd` before, in
+ * version 1 and in data without a version.
+ */
+function sanitizeDayHours(input: Record<string, unknown>): DayHours {
+  const stored =
+    typeof input["version"] === "number" && input["version"] >= 2
+      ? input["dayHours"]
+      : { start: input["dayStart"], end: input["dayEnd"] };
+  const hours = isRecord(stored) ? stored : {};
+  return {
+    start: sanitizeDayStart(readNumber(hours["start"])),
+    end: sanitizeDayEnd(readNumber(hours["end"])),
+  };
+}
+
+/**
  * Turns anything loaded into a valid plan: clamps numbers, snaps times to the slot, gives
  * activities with a missing or unknown color or shape their default (in list order), gives invalid
  * or repeated ids new ones, and drops blocks whose activity doesn't exist.
@@ -126,11 +142,10 @@ export function sanitizePlan(input: unknown, ids: IdGenerator): Plan {
 
   const { activities, idsByStoredId } = sanitizeActivities(input["activities"], ids);
   return {
-    version: 1,
+    version: 2,
     activities,
     blocks: sanitizeBlocks(input["blocks"], idsByStoredId, ids),
-    dayStart: sanitizeDayStart(readNumber(input["dayStart"])),
-    dayEnd: sanitizeDayEnd(readNumber(input["dayEnd"])),
+    dayHours: sanitizeDayHours(input),
     exampleLoadedAt: readTime(input["exampleLoadedAt"]),
   };
 }

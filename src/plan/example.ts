@@ -32,6 +32,5 @@ export const keepExampleWeek = (plan: Plan): Plan =>
 /** "Start empty": no activities and no blocks. The day hours stay as they were. */
 export const startEmpty = (plan: Plan): Plan => ({
   ...createEmptyPlan(),
-  dayStart: plan.dayStart,
-  dayEnd: plan.dayEnd,
+  dayHours: plan.dayHours,
 });

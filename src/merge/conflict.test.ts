@@ -90,7 +90,10 @@ const addGymBlock: Action = (shown) => ({
   blocks: [...shown.blocks, createBlock({ id: "3", activityId: "gym", day: 5 })],
 });
 const keepExample: Action = (shown) => ({ ...shown, exampleLoadedAt: null });
-const startEmpty: Action = (shown) => ({ ...createEmptyPlan(), dayStart: shown.dayStart });
+const startEmpty: Action = (shown) => {
+  const empty = createEmptyPlan();
+  return { ...empty, dayHours: { ...empty.dayHours, start: shown.dayHours.start } };
+};
 /** Adds an activity named Gym with the id `activityId`, a block of it and one of work. */
 const addOn =
   (activityId: string, blockId: string): Action =>
@@ -200,18 +203,18 @@ describe("conflicts, case by case", () => {
 
   it("set the start of the day hours, and the end: both", () => {
     const merged = runApart(
-      (shown) => ({ ...shown, dayStart: sanitizeDayStart(6) }),
-      (shown) => ({ ...shown, dayEnd: sanitizeDayEnd(23) }),
+      (shown) => ({ ...shown, dayHours: { ...shown.dayHours, start: sanitizeDayStart(6) } }),
+      (shown) => ({ ...shown, dayHours: { ...shown.dayHours, end: sanitizeDayEnd(23) } }),
     );
-    expect(merged.plan).toMatchObject({ dayStart: 6, dayEnd: 23 });
+    expect(merged.plan).toMatchObject({ dayHours: { start: 6, end: 23 } });
   });
 
   it("both set the start of the day hours: the later", () => {
     const merged = runApart(
-      (shown) => ({ ...shown, dayStart: sanitizeDayStart(6) }),
-      (shown) => ({ ...shown, dayStart: sanitizeDayStart(9) }),
+      (shown) => ({ ...shown, dayHours: { ...shown.dayHours, start: sanitizeDayStart(6) } }),
+      (shown) => ({ ...shown, dayHours: { ...shown.dayHours, start: sanitizeDayStart(9) } }),
     );
-    expect(merged.plan.dayStart).toBe(9);
+    expect(merged.plan.dayHours.start).toBe(9);
   });
 
   it("keep the example week, and start empty: empty, since starting empty deletes the rows", () => {

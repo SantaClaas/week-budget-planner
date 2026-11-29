@@ -31,9 +31,17 @@ type BlockRecord = typeof blocks.$inferSelect;
 type SettingsRecord = typeof settings.$inferSelect;
 type DeviceRecord = typeof devices.$inferSelect;
 
-const readOrigin = (record: { changedAt: ChangeNumber; changedBy: DeviceKey | null }): Origin => ({
-  changedAt: record.changedAt,
-  changedBy: record.changedBy,
+/** The columns every table of rows keeps a row's origin in, as Drizzle names them. */
+type OriginRecord = Pick<SettingsRecord, "changedAt" | "changedBy">;
+
+const readOrigin = (record: OriginRecord): Origin => ({
+  counter: record.changedAt,
+  sender: record.changedBy,
+});
+
+const writeOrigin = (origin: Origin): OriginRecord => ({
+  changedAt: origin.counter,
+  changedBy: origin.sender,
 });
 
 const readActivity = (record: ActivityRecord): ActivityRow => ({
@@ -66,8 +74,10 @@ const readSettings = (record: SettingsRecord | undefined): SettingsRow =>
   record === undefined
     ? convertPlan(createEmptyPlan()).settings
     : {
-        dayStart: { value: record.dayStart, stamp: record.dayStartStamp },
-        dayEnd: { value: record.dayEnd, stamp: record.dayEndStamp },
+        dayHours: {
+          start: { value: record.dayStart, stamp: record.dayStartStamp },
+          end: { value: record.dayEnd, stamp: record.dayEndStamp },
+        },
         exampleLoadedAt: { value: record.exampleLoadedAt, stamp: record.exampleLoadedAtStamp },
       };
 
@@ -188,7 +198,7 @@ export function buildChangeStatements(
   const statements: BatchItem<"sqlite">[] = [];
   for (const row of change.activities) {
     const values = {
-      ...requireOrigin(origins.activities, row.id),
+      ...writeOrigin(requireOrigin(origins.activities, row.id)),
       name: row.name.value,
       nameStamp: row.name.stamp,
       hue: row.hue.value,
@@ -214,7 +224,7 @@ export function buildChangeStatements(
 
   for (const row of change.blocks) {
     const values = {
-      ...requireOrigin(origins.blocks, row.id),
+      ...writeOrigin(requireOrigin(origins.blocks, row.id)),
       activityId: row.existence.value.activityId,
       isDeleted: row.existence.value.isDeleted,
       existenceStamp: row.existence.stamp,
@@ -233,11 +243,11 @@ export function buildChangeStatements(
 
   if (change.settings !== null) {
     const values = {
-      ...origins.settings,
-      dayStart: change.settings.dayStart.value,
-      dayStartStamp: change.settings.dayStart.stamp,
-      dayEnd: change.settings.dayEnd.value,
-      dayEndStamp: change.settings.dayEnd.stamp,
+      ...writeOrigin(origins.settings),
+      dayStart: change.settings.dayHours.start.value,
+      dayStartStamp: change.settings.dayHours.start.stamp,
+      dayEnd: change.settings.dayHours.end.value,
+      dayEndStamp: change.settings.dayHours.end.stamp,
       exampleLoadedAt: change.settings.exampleLoadedAt.value,
       exampleLoadedAtStamp: change.settings.exampleLoadedAt.stamp,
     };
@@ -251,7 +261,7 @@ export function buildChangeStatements(
 
   for (const row of change.devices) {
     const values = {
-      ...requireOrigin(origins.devices, row.id),
+      ...writeOrigin(requireOrigin(origins.devices, row.id)),
       relay: row.identity.value.relay,
       identityStamp: row.identity.stamp,
       name: row.name.value,
@@ -355,7 +365,7 @@ export async function renewNode(
     clock: advance(before?.clock ?? LOWEST, imported.node?.clock ?? LOWEST),
     counter,
   };
-  const origin = { changedAt: counter, changedBy: null };
+  const origin = writeOrigin({ counter, sender: null });
   await database.batch([
     database
       .insert(node)

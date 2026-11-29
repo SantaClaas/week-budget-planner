@@ -306,8 +306,8 @@ function Row(properties: {
         <span class="visually-hidden">Reorder {properties.row.activity.name}</span>
       </button>
       <Progress
-        budget={properties.row.weeklyBudget}
-        placed={properties.row.placedMinutes}
+        budget={properties.row.progress.budget}
+        placed={properties.row.progress.placed}
         isWavy={changing.current() === id()}
       />
       <Show when={properties.isEditing}>

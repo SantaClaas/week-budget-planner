@@ -8,9 +8,6 @@ import type { Block } from "../plan/block/index.ts";
 import type { ActivityId } from "../plan/id.ts";
 import type { Plan } from "../plan/index.ts";
 
-/** The plan's own fields an action can set, besides its lists. */
-const FIELDS = ["dayStart", "dayEnd", "exampleLoadedAt"] as const;
-
 /**
  * Whether two versions of an activity differ in their budget, which changes as one: the limit of
  * the minutes depends on the mode.
@@ -44,6 +41,10 @@ const replayBlock = (now: Block, before: Block, after: Block): Block =>
   before.day === after.day && before.start === after.start && before.length === after.length
     ? now
     : { ...now, day: after.day, start: after.start, length: after.length };
+
+/** One of the plan's own fields as it is now, or as the action set it if the action changed it. */
+const replayField = <Value>(now: Value, before: Value, after: Value): Value =>
+  before === after ? now : after;
 
 /** Whether two lists of ids hold the same ids in the same order. */
 const isSameOrder = (first: readonly ActivityId[], second: readonly ActivityId[]): boolean =>
@@ -157,8 +158,19 @@ export function replay(now: Plan, before: Plan, after: Plan): Plan {
   const addedBlocks = after.blocks.filter((block) => !blocksBefore.has(block.id));
   const blocks = [...keptBlocks, ...addedBlocks].filter((block) => living.has(block.activityId));
 
-  const fields = Object.fromEntries(
-    FIELDS.values().map((name) => [name, before[name] === after[name] ? now[name] : after[name]]),
-  );
-  return { ...now, ...fields, activities, blocks };
+  // The plan's own fields, besides its lists: each end of the day hours on its own.
+  return {
+    ...now,
+    dayHours: {
+      start: replayField(now.dayHours.start, before.dayHours.start, after.dayHours.start),
+      end: replayField(now.dayHours.end, before.dayHours.end, after.dayHours.end),
+    },
+    exampleLoadedAt: replayField(
+      now.exampleLoadedAt,
+      before.exampleLoadedAt,
+      after.exampleLoadedAt,
+    ),
+    activities,
+    blocks,
+  };
 }

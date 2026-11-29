@@ -31,7 +31,7 @@ type ActivityValues = {
 
 type BlockValues = { time: BlockTime; existence: BlockExistence };
 
-type SettingsValues = Pick<Plan, "dayStart" | "dayEnd" | "exampleLoadedAt">;
+type SettingsValues = Pick<Plan, "dayHours" | "exampleLoadedAt">;
 
 /**
  * One register after the action.
@@ -217,9 +217,12 @@ function writeSettings(
   after: SettingsValues,
   stamp: Stamp,
 ): SettingsRow | null {
+  const start = write(held.dayHours.start, before.dayHours.start, after.dayHours.start, stamp);
+  const end = write(held.dayHours.end, before.dayHours.end, after.dayHours.end, stamp);
   const row: SettingsRow = {
-    dayStart: write(held.dayStart, before.dayStart, after.dayStart, stamp),
-    dayEnd: write(held.dayEnd, before.dayEnd, after.dayEnd, stamp),
+    // The held object when neither end was written, so isWritten tells by identity, as for a register.
+    dayHours:
+      start === held.dayHours.start && end === held.dayHours.end ? held.dayHours : { start, end },
     exampleLoadedAt: write(
       held.exampleLoadedAt,
       before.exampleLoadedAt,

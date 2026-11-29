@@ -71,6 +71,7 @@
     // and none read from a variable of its own name (see Properties in
     // docs/guidelines/typescript.md).
     "week-budget-planner/no-repeated-name": "error",
+    "week-budget-planner/no-shared-prefix": "error",
     // Everything is declared above its first use, as in F#, so a file reads bottom-up: types and
     // helpers first, the module's entry point last (see Functions in
     // docs/guidelines/principles.md). Type references count too.
