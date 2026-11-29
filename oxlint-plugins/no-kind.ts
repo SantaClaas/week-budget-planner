@@ -27,38 +27,37 @@ export default defineRule({
 
         /** Whether the identifier declares the name, as opposed to reading one. */
         const isDeclared = (): boolean => {
-          const parent = node.parent;
-          // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- the parent can be any of the tree's node types; only the ones that declare a name have a case, and the rest are false.
-          switch (parent.type) {
+          // The node the identifier is part of: a declaration, a property, a pattern or anything else.
+          const container = node.parent;
+          // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- the container can be any of the tree's node types; only the ones that declare a name have a case, and the rest are false.
+          switch (container.type) {
             case "FunctionDeclaration":
             case "FunctionExpression":
             case "ArrowFunctionExpression":
               // A function's parameters have the function as their parent, as its name does.
               return (
-                ("id" in parent && parent.id === node) ||
-                parent.params.some((parameter) => parameter === node)
+                ("id" in container && container.id === node) ||
+                container.params.some((parameter) => parameter === node)
               );
             case "VariableDeclarator":
             case "ClassDeclaration":
             case "ClassExpression":
             case "TSTypeAliasDeclaration":
             case "TSInterfaceDeclaration":
-              return parent.id === node;
-            case "Property": {
+              return container.id === node;
+            case "Property":
               // In an object literal the key is ours. In a pattern, `{ kind }` declares it, while
               // `{ kind: part }` takes someone else's field under a name of its own.
-              const property = parent;
-              return property.parent.type === "ObjectExpression"
-                ? property.key === node
-                : property.value === node;
-            }
+              return container.parent.type === "ObjectExpression"
+                ? container.key === node
+                : container.value === node;
             case "PropertyDefinition":
             case "MethodDefinition":
             case "TSPropertySignature":
             case "TSMethodSignature":
-              return parent.key === node && !parent.computed;
+              return container.key === node && !container.computed;
             case "AssignmentPattern":
-              return parent.left === node;
+              return container.left === node;
             case "ArrayPattern":
             case "RestElement":
             case "CatchClause":
