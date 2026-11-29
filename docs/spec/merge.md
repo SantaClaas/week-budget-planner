@@ -46,7 +46,7 @@ flowchart LR
 | Activity | name | `name` | |
 | | hue | `hue` | |
 | | shape | `shape` | |
-| | budget | `mode`, `budgetMinutes`, `days` | a per-day budget is at most a day, so the limit of one depends on the other |
+| | budget | `mode`, `minutes`, `days` | a per-day budget is at most a day, so the limit of one depends on the other |
 | | order | its place in the Activities list (see [Order](#order)) | |
 | | existence | whether it's deleted | |
 | Block | time | `day`, `start`, `length` | moving and resizing set them together, and a block should be as one device left it |

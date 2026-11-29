@@ -57,7 +57,7 @@ const readActivityValues = (activity: Activity, order: OrderKey): ActivityValues
   name: activity.name,
   hue: activity.hue,
   shape: activity.shape,
-  budget: { mode: activity.mode, budgetMinutes: activity.budgetMinutes, days: activity.days },
+  budget: { mode: activity.mode, minutes: activity.budgetMinutes, days: activity.days },
   order,
   existence: { isDeleted: false },
 });

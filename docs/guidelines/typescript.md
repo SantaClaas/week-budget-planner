@@ -41,9 +41,16 @@ Inside a function, a boolean for a condition is fine. Naming a long condition wi
 
 ### Properties
 
-**A property isn't read from a variable of its own name.** `stream.stream` says one name twice, whatever the type is called. Usually the variable wants the better name, for what it holds: `handle.stream` for a stream's handle, `member.parent` for the parent of a node that is a member expression, `pressed.key` for a key that was pressed.
+**A property doesn't repeat its type's name.** In a `Budget`, the minutes are `minutes`, not `budgetMinutes`: the type already says whose minutes they are, and `budget.minutes` reads as it should where `budget.budgetMinutes` says it twice. The same name is right where the type doesn't say it: an `Activity` has `budgetMinutes`, since its minutes could be anything else of an activity's. Clippy's `struct_field_names` asks the same of a Rust field (see Lints and formatting in [`docs/guidelines/rust.md`](rust.md)).
 
-The lint rule `week-budget-planner/no-repeated-name` (in [`oxlint-plugins/`](../../oxlint-plugins/)) fails where a property is read from a variable of exactly its name. Only the exact name, since the platform's own names often start with what they belong to (`document.documentElement`, `Array.isArray`), and those aren't ours to change. It goes by shape, so a property read through another variable passes. A name someone else chose at an edge disables the rule on its line and says why. When it was added, it found fourteen on `main`, each renamed on the variable's side, such as the transport's `stream.stream`, now `handle.stream`.
+**Nor is it read from a variable of its own name.** `stream.stream` says one name twice, whatever the type is called. Usually the variable wants the better name, for what it holds: `handle.stream` for a stream's handle, `member.parent` for the parent of a node that is a member expression, `pressed.key` for a key that was pressed.
+
+The lint rule `week-budget-planner/no-repeated-name` (in [`oxlint-plugins/`](../../oxlint-plugins/)) checks both sides:
+
+- **Where a property is declared,** in a type alias of an object type (or of an intersection or union of them), an interface or a class, it fails on a name that starts with the type's name as a whole camelCase word (`budget`, `budgetMinutes`, not `budgeted`) or ends with it (`weeklyBudget`).
+- **Where a property is read** from a variable, it fails on the exact same name. Only the exact name, since the platform's own names often start with what they belong to (`document.documentElement`, `Array.isArray`), and those aren't ours to change.
+- **It goes by shape,** so a name that repeats a type only through another alias, or a variable read through another one, passes. A name someone else chose at an edge, a format's or a library's, disables the rule on its line and says why.
+- **When it was added,** it found two declarations on `main`, `Budget.budgetMinutes`, now `minutes`, and `Levels.levels` in [`scripts/build-colors.ts`](../../scripts/build-colors.ts), now `adjusted`, and fourteen reads, each renamed on the variable's side, such as the transport's `stream.stream`, now `handle.stream`.
 
 ### Storage keys
 
