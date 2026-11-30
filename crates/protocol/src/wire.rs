@@ -1,29 +1,23 @@
-//! The messages on the wire, in postcard's 1.0 wire format (see The envelope in
-//! docs/spec/sync.md, which lists the layout field by field). The values are the same as the app's,
-//! each checked by its type as it's read, with three differences:
-//!
-//! - **Stamps aren't repeated.** A change starts with a table of the node ids and the stamps it
-//!   uses, in the order its registers first use them, and each register refers to its stamp by its
-//!   place in the table.
-//! - **Keys are bytes:** a group's id is its 16 bytes and a device's key its 32, not their
-//!   hexadecimal text.
-//! - **A version comes first.** A `Hello` starts with the protocol's version and a `Rows` with its
-//!   change's format version, so a message from a newer app is told apart before anything in a
-//!   layout this one doesn't know is read.
+//! The messages on the wire, in postcard's 1.0 wire format, a serde format (see The envelope in
+//! docs/spec/sync.md, which lists the layout field by field). postcard could write the message types
+//! of `crate::message` as they are; the types here are the same with one optimization: **stamps
+//! aren't repeated.** A change starts with a table of the node ids and the stamps it uses, in the
+//! order its registers first use them, and each register refers to its stamp by its place in the
+//! table, a byte or two instead of a stamp's dozen. Everything else comes from the message types
+//! themselves: keys are bytes on the wire, and a `Hello` and a change start with their version, so a
+//! message from a newer app is told apart before anything in a layout this one doesn't know is read.
 
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::message::activity::{
-    Activity, ActivityExistence, ActivityId, Budget, Hue, OrderKey, Shape,
-};
-use crate::message::block::{Block, BlockExistence, BlockId, BlockTime};
-use crate::message::device::{Device, DeviceKey, Identity, Membership, Status};
+use crate::message::activity::{self, ActivityExistence, ActivityId, Budget, Hue, OrderKey, Shape};
+use crate::message::block::{self, BlockExistence, BlockId, BlockTime};
+use crate::message::device::{self, DeviceKey, Identity, Status};
 use crate::message::name::Name;
-use crate::message::settings::{DayEnd, DayHours, DayStart, Instant, Settings};
-use crate::message::{Change, ChangeNumber, GroupId, Message, Reason, Register, Version};
-use crate::stamp::{NodeId, Stamp};
+use crate::message::settings::{self, DayEnd, DayStart, Instant};
+use crate::message::{self, ChangeNumber, GroupId, Reason, Register, Version};
+use crate::stamp::{self, NodeId};
 use crate::{DecodeError, EncodeError};
 
 /// The self-service protocol's version, as in src/sync/message.ts.
@@ -31,12 +25,12 @@ const PROTOCOL_VERSION: u8 = 1;
 /// The format version of changes and snapshots, as in src/merge/index.ts.
 const FORMAT_VERSION: u8 = 1;
 
-/// The place of each message in `WireMessage`, which postcard writes first.
+/// The place of each message in this module's `Message`, which postcard writes first.
 const HELLO: u32 = 0;
 const ROWS: u32 = 1;
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct WireStamp {
+struct Stamp {
     /// Milliseconds since the Unix epoch, as in `Stamp`.
     time: u64,
     counter: u32,
@@ -52,7 +46,7 @@ struct Reference<Value> {
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct WireActivity {
+struct Activity {
     id: ActivityId,
     name: Reference<Name>,
     hue: Reference<Hue>,
@@ -63,53 +57,53 @@ struct WireActivity {
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct WireBlock {
+struct Block {
     id: BlockId,
     time: Reference<BlockTime>,
     existence: Reference<BlockExistence>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct WireDayHours {
+struct DayHours {
     start: Reference<DayStart>,
     end: Reference<DayEnd>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct WireSettings {
-    day_hours: WireDayHours,
+struct Settings {
+    day_hours: DayHours,
     example_loaded_at: Reference<Option<Instant>>,
 }
 
 /// A membership on the wire. The proof has its place already, so the passkey guard won't need a
 /// new layout, but a received one is refused until something can check it.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct WireMembership {
+struct Membership {
     status: Status,
     proof: Option<Box<[u8]>>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct WireDevice {
+struct Device {
     key: DeviceKey,
     identity: Reference<Identity>,
     name: Reference<Name>,
-    membership: Reference<WireMembership>,
+    membership: Reference<Membership>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct WireChange {
+struct Change {
     version: Version,
     nodes: Box<[NodeId]>,
-    stamps: Box<[WireStamp]>,
-    activities: Box<[WireActivity]>,
-    blocks: Box<[WireBlock]>,
-    settings: Option<WireSettings>,
-    devices: Box<[WireDevice]>,
+    stamps: Box<[Stamp]>,
+    activities: Box<[Activity]>,
+    blocks: Box<[Block]>,
+    settings: Option<Settings>,
+    devices: Box<[Device]>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-enum WireMessage {
+enum Message {
     Hello {
         version: Version,
         group: GroupId,
@@ -117,7 +111,7 @@ enum WireMessage {
         received: ChangeNumber,
     },
     Rows {
-        change: WireChange,
+        change: Change,
         up_to: ChangeNumber,
     },
     Have {
@@ -132,9 +126,9 @@ enum WireMessage {
 #[derive(Default)]
 struct Table {
     nodes: Vec<NodeId>,
-    stamps: Vec<WireStamp>,
+    stamps: Vec<Stamp>,
     node_places: HashMap<NodeId, u32>,
-    stamp_places: HashMap<Stamp, u32>,
+    stamp_places: HashMap<stamp::Stamp, u32>,
 }
 
 impl Table {
@@ -151,14 +145,14 @@ impl Table {
     }
 
     /// The place of a stamp in the table, added when it's the first use.
-    fn refer(&mut self, stamp: &Stamp) -> Result<u32, EncodeError> {
+    fn refer(&mut self, stamp: &stamp::Stamp) -> Result<u32, EncodeError> {
         if let Some(&place) = self.stamp_places.get(stamp) {
             return Ok(place);
         }
 
         let node = self.place_node(stamp.node())?;
         let place = u32::try_from(self.stamps.len()).map_err(|_| EncodeError::TooLarge)?;
-        self.stamps.push(WireStamp {
+        self.stamps.push(Stamp {
             time: stamp.time(),
             counter: stamp.counter(),
             node,
@@ -179,11 +173,11 @@ impl Table {
 }
 
 /// A received change's table, read back into stamps.
-struct Stamps(Box<[Stamp]>);
+struct Stamps(Box<[stamp::Stamp]>);
 
 impl Stamps {
     /// The table's stamps, each checked; its node ids were checked as they were read.
-    fn read(nodes: &[NodeId], stamps: &[WireStamp]) -> Result<Self, DecodeError> {
+    fn read(nodes: &[NodeId], stamps: &[Stamp]) -> Result<Self, DecodeError> {
         let stamps = stamps
             .iter()
             .map(|stamp| {
@@ -191,7 +185,7 @@ impl Stamps {
                     .ok()
                     .and_then(|place| nodes.get(place))
                     .ok_or(DecodeError::StampReference)?;
-                Ok(Stamp::new(stamp.time, stamp.counter, node.clone())?)
+                Ok(stamp::Stamp::new(stamp.time, stamp.counter, node.clone())?)
             })
             .collect::<Result<_, DecodeError>>()?;
         Ok(Self(stamps))
@@ -209,8 +203,11 @@ impl Stamps {
     }
 }
 
-fn encode_activity(table: &mut Table, activity: &Activity) -> Result<WireActivity, EncodeError> {
-    Ok(WireActivity {
+fn encode_activity(
+    table: &mut Table,
+    activity: &activity::Activity,
+) -> Result<Activity, EncodeError> {
+    Ok(Activity {
         id: activity.id.clone(),
         name: table.encode(&activity.name)?,
         hue: table.encode(&activity.hue)?,
@@ -221,17 +218,20 @@ fn encode_activity(table: &mut Table, activity: &Activity) -> Result<WireActivit
     })
 }
 
-fn encode_block(table: &mut Table, block: &Block) -> Result<WireBlock, EncodeError> {
-    Ok(WireBlock {
+fn encode_block(table: &mut Table, block: &block::Block) -> Result<Block, EncodeError> {
+    Ok(Block {
         id: block.id.clone(),
         time: table.encode(&block.time)?,
         existence: table.encode(&block.existence)?,
     })
 }
 
-fn encode_settings(table: &mut Table, settings: &Settings) -> Result<WireSettings, EncodeError> {
-    Ok(WireSettings {
-        day_hours: WireDayHours {
+fn encode_settings(
+    table: &mut Table,
+    settings: &settings::Settings,
+) -> Result<Settings, EncodeError> {
+    Ok(Settings {
+        day_hours: DayHours {
             start: table.encode(&settings.day_hours.start)?,
             end: table.encode(&settings.day_hours.end)?,
         },
@@ -239,14 +239,14 @@ fn encode_settings(table: &mut Table, settings: &Settings) -> Result<WireSetting
     })
 }
 
-fn encode_device(table: &mut Table, device: &Device) -> Result<WireDevice, EncodeError> {
+fn encode_device(table: &mut Table, device: &device::Device) -> Result<Device, EncodeError> {
     let membership = &device.membership;
-    Ok(WireDevice {
+    Ok(Device {
         key: device.id,
         identity: table.encode(&device.identity)?,
         name: table.encode(&device.name)?,
         membership: Reference {
-            value: WireMembership {
+            value: Membership {
                 status: membership.value.status,
                 proof: None,
             },
@@ -255,7 +255,7 @@ fn encode_device(table: &mut Table, device: &Device) -> Result<WireDevice, Encod
     })
 }
 
-fn encode_change(change: &Change) -> Result<WireChange, EncodeError> {
+fn encode_change(change: &message::Change) -> Result<Change, EncodeError> {
     let mut table = Table::default();
     let activities = change
         .activities
@@ -277,7 +277,7 @@ fn encode_change(change: &Change) -> Result<WireChange, EncodeError> {
         .iter()
         .map(|device| encode_device(&mut table, device))
         .collect::<Result<_, _>>()?;
-    Ok(WireChange {
+    Ok(Change {
         version: change.version,
         nodes: table.nodes.into(),
         stamps: table.stamps.into(),
@@ -288,8 +288,8 @@ fn encode_change(change: &Change) -> Result<WireChange, EncodeError> {
     })
 }
 
-fn decode_activity(stamps: &Stamps, activity: WireActivity) -> Result<Activity, DecodeError> {
-    Ok(Activity {
+fn decode_activity(stamps: &Stamps, activity: Activity) -> Result<activity::Activity, DecodeError> {
+    Ok(activity::Activity {
         id: activity.id,
         name: stamps.decode(activity.name)?,
         hue: stamps.decode(activity.hue)?,
@@ -300,17 +300,17 @@ fn decode_activity(stamps: &Stamps, activity: WireActivity) -> Result<Activity, 
     })
 }
 
-fn decode_block(stamps: &Stamps, block: WireBlock) -> Result<Block, DecodeError> {
-    Ok(Block {
+fn decode_block(stamps: &Stamps, block: Block) -> Result<block::Block, DecodeError> {
+    Ok(block::Block {
         id: block.id,
         time: stamps.decode(block.time)?,
         existence: stamps.decode(block.existence)?,
     })
 }
 
-fn decode_settings(stamps: &Stamps, settings: WireSettings) -> Result<Settings, DecodeError> {
-    Ok(Settings {
-        day_hours: DayHours {
+fn decode_settings(stamps: &Stamps, settings: Settings) -> Result<settings::Settings, DecodeError> {
+    Ok(settings::Settings {
+        day_hours: settings::DayHours {
             start: stamps.decode(settings.day_hours.start)?,
             end: stamps.decode(settings.day_hours.end)?,
         },
@@ -318,18 +318,18 @@ fn decode_settings(stamps: &Stamps, settings: WireSettings) -> Result<Settings, 
     })
 }
 
-fn decode_device(stamps: &Stamps, device: WireDevice) -> Result<Device, DecodeError> {
+fn decode_device(stamps: &Stamps, device: Device) -> Result<device::Device, DecodeError> {
     let membership = stamps.decode(device.membership)?;
     if membership.value.proof.is_some() {
         return Err(DecodeError::Proof);
     }
 
-    Ok(Device {
+    Ok(device::Device {
         id: device.key,
         identity: stamps.decode(device.identity)?,
         name: stamps.decode(device.name)?,
         membership: Register {
-            value: Membership {
+            value: device::Membership {
                 status: membership.value.status,
                 proof: (),
             },
@@ -338,9 +338,9 @@ fn decode_device(stamps: &Stamps, device: WireDevice) -> Result<Device, DecodeEr
     })
 }
 
-fn decode_change(change: WireChange) -> Result<Change, DecodeError> {
+fn decode_change(change: Change) -> Result<message::Change, DecodeError> {
     let stamps = Stamps::read(&change.nodes, &change.stamps)?;
-    Ok(Change {
+    Ok(message::Change {
         version: change.version,
         activities: change
             .activities
@@ -364,49 +364,49 @@ fn decode_change(change: WireChange) -> Result<Change, DecodeError> {
     })
 }
 
-fn encode_message(message: &Message) -> Result<WireMessage, EncodeError> {
+fn encode_message(message: &message::Message) -> Result<Message, EncodeError> {
     Ok(match message {
-        Message::Hello {
+        message::Message::Hello {
             version,
             group_id,
             counter,
             received,
-        } => WireMessage::Hello {
+        } => Message::Hello {
             version: *version,
             group: *group_id,
             counter: *counter,
             received: *received,
         },
-        Message::Rows { change, up_to } => WireMessage::Rows {
+        message::Message::Rows { change, up_to } => Message::Rows {
             change: encode_change(change)?,
             up_to: *up_to,
         },
-        Message::Have { received } => WireMessage::Have {
+        message::Message::Have { received } => Message::Have {
             received: *received,
         },
-        Message::Refused { reason } => WireMessage::Refused { reason: *reason },
+        message::Message::Refused { reason } => Message::Refused { reason: *reason },
     })
 }
 
-fn decode_message(message: WireMessage) -> Result<Message, DecodeError> {
+fn decode_message(message: Message) -> Result<message::Message, DecodeError> {
     Ok(match message {
-        WireMessage::Hello {
+        Message::Hello {
             version,
             group,
             counter,
             received,
-        } => Message::Hello {
+        } => message::Message::Hello {
             version,
             group_id: group,
             counter,
             received,
         },
-        WireMessage::Rows { change, up_to } => Message::Rows {
+        Message::Rows { change, up_to } => message::Message::Rows {
             change: decode_change(change)?,
             up_to,
         },
-        WireMessage::Have { received } => Message::Have { received },
-        WireMessage::Refused { reason } => Message::Refused { reason },
+        Message::Have { received } => message::Message::Have { received },
+        Message::Refused { reason } => message::Message::Refused { reason },
     })
 }
 
@@ -428,14 +428,14 @@ fn check_version(bytes: &[u8]) -> Result<(), DecodeError> {
 }
 
 /// A message's bytes.
-pub(crate) fn encode(message: &Message) -> Result<Vec<u8>, EncodeError> {
+pub(crate) fn encode(message: &message::Message) -> Result<Vec<u8>, EncodeError> {
     postcard::to_allocvec(&encode_message(message)?).map_err(EncodeError::Write)
 }
 
 /// A message read from its bytes, all of them.
-pub(crate) fn decode(bytes: &[u8]) -> Result<Message, DecodeError> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<message::Message, DecodeError> {
     check_version(bytes)?;
-    let (message, rest) = postcard::take_from_bytes::<WireMessage>(bytes)?;
+    let (message, rest) = postcard::take_from_bytes::<Message>(bytes)?;
     if !rest.is_empty() {
         return Err(DecodeError::TrailingBytes);
     }
@@ -588,15 +588,15 @@ mod test {
     }
 
     /// A change on the wire whose one block's register is changed by `alter`, for bytes no app writes.
-    fn encode_altered_rows(alter: impl FnOnce(&mut WireChange)) -> Vec<u8> {
+    fn encode_altered_rows(alter: impl FnOnce(&mut Change)) -> Vec<u8> {
         let full = build_full_change();
-        let message: Message =
+        let message: message::Message =
             serde_json::from_value(json!({ "type": "rows", "change": full, "upTo": 1 })).unwrap();
-        let WireMessage::Rows { mut change, up_to } = encode_message(&message).unwrap() else {
+        let Message::Rows { mut change, up_to } = encode_message(&message).unwrap() else {
             unreachable!("a Rows message encodes as one");
         };
         alter(&mut change);
-        postcard::to_allocvec(&WireMessage::Rows { change, up_to }).unwrap()
+        postcard::to_allocvec(&Message::Rows { change, up_to }).unwrap()
     }
 
     /// Raw fields as postcard writes them.
@@ -786,13 +786,13 @@ mod test {
     #[test]
     fn writes_each_message_with_its_place_first() {
         let number = |value| ChangeNumber::try_from(value).unwrap();
-        let hello = WireMessage::Hello {
+        let hello = Message::Hello {
             version: Version::MIN,
             group: GroupId::default(),
             counter: number(0),
             received: number(0),
         };
-        let have = WireMessage::Have {
+        let have = Message::Have {
             received: number(300),
         };
         assert_eq!(postcard::to_allocvec(&hello).unwrap()[0], 0);
@@ -802,8 +802,8 @@ mod test {
     #[test]
     fn writes_a_stamp_once_however_often_it_is_used() {
         let mut table = Table::default();
-        let phone: Stamp = PHONE.parse().unwrap();
-        let laptop: Stamp = LAPTOP.parse().unwrap();
+        let phone: stamp::Stamp = PHONE.parse().unwrap();
+        let laptop: stamp::Stamp = LAPTOP.parse().unwrap();
         let first = table.refer(&phone).unwrap();
         let again = table.refer(&phone).unwrap();
         let other = table.refer(&laptop).unwrap();

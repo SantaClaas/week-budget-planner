@@ -4,22 +4,28 @@
 use std::num::NonZeroU16;
 
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
+use super::Register;
 use super::activity::ActivityId;
-use super::time::{DAY, SLOT};
-use super::{Refused, Register};
+use super::week::{MINUTES_PER_DAY, MINUTES_PER_SLOT};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub(crate) struct BlockId(Box<str>);
 
+/// Why a value isn't a `BlockId`: the rule it broke.
+#[derive(Debug, Error)]
+#[error("not a block's id, 1 to 40 characters")]
+pub(crate) struct InvalidBlockId;
+
 impl TryFrom<String> for BlockId {
-    type Error = Refused;
+    type Error = InvalidBlockId;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
         // An id as the app keeps it: 1 to 40 characters, as JavaScript counts a string's length.
         if !(1..=40).contains(&text.encode_utf16().count()) {
-            return Err(Refused("a block's id, 1 to 40 characters"));
+            return Err(InvalidBlockId);
         }
 
         Ok(Self(text.into()))
@@ -37,12 +43,17 @@ impl From<BlockId> for String {
 #[serde(try_from = "u8", into = "u8")]
 pub(crate) struct DayIndex(u8);
 
+/// Why a value isn't a `DayIndex`: the rule it broke.
+#[derive(Debug, Error)]
+#[error("not a day of the week, 0 for Monday to 6 for Sunday")]
+pub(crate) struct InvalidDayIndex;
+
 impl TryFrom<u8> for DayIndex {
-    type Error = Refused;
+    type Error = InvalidDayIndex;
 
     fn try_from(day: u8) -> Result<Self, Self::Error> {
         if day > 6 {
-            return Err(Refused("a day of the week, 0 for Monday to 6 for Sunday"));
+            return Err(InvalidDayIndex);
         }
 
         Ok(Self(day))
@@ -60,12 +71,17 @@ impl From<DayIndex> for u8 {
 #[serde(try_from = "u16", into = "u16")]
 pub(crate) struct DayMinute(u16);
 
+/// Why a value isn't a `DayMinute`: the rule it broke.
+#[derive(Debug, Error)]
+#[error("not a minute of the day on a slot, 0 to 1425")]
+pub(crate) struct InvalidDayMinute;
+
 impl TryFrom<u16> for DayMinute {
-    type Error = Refused;
+    type Error = InvalidDayMinute;
 
     fn try_from(minute: u16) -> Result<Self, Self::Error> {
-        if minute >= DAY || !minute.is_multiple_of(SLOT) {
-            return Err(Refused("a minute of the day on a slot, 0 to 1425"));
+        if minute >= MINUTES_PER_DAY || !minute.is_multiple_of(MINUTES_PER_SLOT) {
+            return Err(InvalidDayMinute);
         }
 
         Ok(Self(minute))
@@ -83,16 +99,22 @@ impl From<DayMinute> for u16 {
 #[serde(try_from = "u16", into = "u16")]
 pub(crate) struct Length(NonZeroU16);
 
+/// Why a value isn't a `Length`: the rule it broke.
+#[derive(Debug, Error)]
+#[error("not a length in minutes on a slot, 15 to 1440")]
+pub(crate) struct InvalidLength;
+
 impl TryFrom<u16> for Length {
-    type Error = Refused;
+    type Error = InvalidLength;
 
     fn try_from(length: u16) -> Result<Self, Self::Error> {
         NonZeroU16::new(length)
             .filter(|length| {
-                (SLOT..=DAY).contains(&length.get()) && length.get().is_multiple_of(SLOT)
+                (MINUTES_PER_SLOT..=MINUTES_PER_DAY).contains(&length.get())
+                    && length.get().is_multiple_of(MINUTES_PER_SLOT)
             })
             .map(Self)
-            .ok_or(Refused("a length in minutes on a slot, 15 to 1440"))
+            .ok_or(InvalidLength)
     }
 }
 

@@ -9,14 +9,15 @@ pub(crate) mod block;
 pub(crate) mod device;
 pub(crate) mod name;
 pub(crate) mod settings;
-mod time;
+mod week;
 
-use std::fmt::{self, Display};
+use std::fmt;
 use std::num::NonZeroU8;
 
 use serde::de::{self, SeqAccess, Visitor};
 use serde::ser::SerializeTuple;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use thiserror::Error;
 
 use crate::hexadecimal;
 use crate::stamp::Stamp;
@@ -24,16 +25,6 @@ use activity::Activity;
 use block::Block;
 use device::Device;
 use settings::Settings;
-
-/// Why a value was refused: the rule it broke, for the message of the error that carries it.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Refused(pub(crate) &'static str);
-
-impl Display for Refused {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "not {}", self.0)
-    }
-}
 
 /// A value with the stamp it was written with.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,14 +43,17 @@ const MAX_CHANGE_NUMBER: u64 = (1 << 53) - 1;
 #[serde(try_from = "u64", into = "u64")]
 pub(crate) struct ChangeNumber(u64);
 
+/// Why a value isn't a `ChangeNumber`: the rule it broke.
+#[derive(Debug, Error)]
+#[error("not a counter JavaScript holds exactly, up to 2^53 - 1")]
+pub(crate) struct InvalidChangeNumber;
+
 impl TryFrom<u64> for ChangeNumber {
-    type Error = Refused;
+    type Error = InvalidChangeNumber;
 
     fn try_from(number: u64) -> Result<Self, Self::Error> {
         if number > MAX_CHANGE_NUMBER {
-            return Err(Refused(
-                "a counter JavaScript holds exactly, up to 2^53 - 1",
-            ));
+            return Err(InvalidChangeNumber);
         }
 
         Ok(Self(number))

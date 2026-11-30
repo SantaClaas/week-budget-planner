@@ -40,7 +40,11 @@ fn write_hues(code: &mut String, colors: &[Color]) {
         .map(|color| (name_variant(&color.key), color.hue))
         .collect();
     code.push_str(
-        "/// One of the palette's hues, by its color's name; the app stores its hue value.\n\
+        "/// Why a value isn't a `Hue`: the rule it broke.\n\
+         #[derive(Debug, Error)]\n\
+         #[error(\"not one of the palette's hues\")]\n\
+         pub(crate) struct InvalidHue;\n\n\
+         /// One of the palette's hues, by its color's name; the app stores its hue value.\n\
          #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]\n\
          #[serde(try_from = \"u16\", into = \"u16\")]\n\
          pub(crate) enum Hue {\n",
@@ -49,14 +53,14 @@ fn write_hues(code: &mut String, colors: &[Color]) {
         let _ = writeln!(code, "    {variant},");
     }
     code.push_str(
-        "}\n\nimpl TryFrom<u16> for Hue {\n    type Error = Refused;\n\n    \
+        "}\n\nimpl TryFrom<u16> for Hue {\n    type Error = InvalidHue;\n\n    \
          fn try_from(hue: u16) -> Result<Self, Self::Error> {\n        match hue {\n",
     );
     for (variant, hue) in &variants {
         let _ = writeln!(code, "            {hue} => Ok(Self::{variant}),");
     }
     code.push_str(
-        "            _ => Err(Refused(\"one of the palette's hues\")),\n        }\n    }\n}\n\n\
+        "            _ => Err(InvalidHue),\n        }\n    }\n}\n\n\
          impl From<Hue> for u16 {\n    fn from(hue: Hue) -> Self {\n        match hue {\n",
     );
     for (variant, hue) in &variants {
@@ -68,7 +72,11 @@ fn write_hues(code: &mut String, colors: &[Color]) {
 /// The `Shape` enum, its name per variant, and its conversions to and from that name.
 fn write_shapes(code: &mut String, shapes: &[String]) {
     code.push_str(
-        "/// One of the shape library's shapes; the app stores its name.\n\
+        "/// Why a value isn't a `Shape`: the rule it broke.\n\
+         #[derive(Debug, Error)]\n\
+         #[error(\"not one of the shape library's names\")]\n\
+         pub(crate) struct InvalidShape;\n\n\
+         /// One of the shape library's shapes; the app stores its name.\n\
          #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]\n\
          #[serde(try_from = \"String\", into = \"String\")]\n\
          pub(crate) enum Shape {\n",
@@ -77,7 +85,7 @@ fn write_shapes(code: &mut String, shapes: &[String]) {
         let _ = writeln!(code, "    {},", name_variant(shape));
     }
     code.push_str(
-        "}\n\nimpl TryFrom<String> for Shape {\n    type Error = Refused;\n\n    \
+        "}\n\nimpl TryFrom<String> for Shape {\n    type Error = InvalidShape;\n\n    \
          fn try_from(name: String) -> Result<Self, Self::Error> {\n        match name.as_str() {\n",
     );
     for shape in shapes {
@@ -88,7 +96,7 @@ fn write_shapes(code: &mut String, shapes: &[String]) {
         );
     }
     code.push_str(
-        "            _ => Err(Refused(\"one of the shape library's names\")),\n        }\n    }\n}\n\n\
+        "            _ => Err(InvalidShape),\n        }\n    }\n}\n\n\
          impl From<Shape> for String {\n    fn from(shape: Shape) -> Self {\n        match shape {\n",
     );
     for shape in shapes {

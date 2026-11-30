@@ -2,9 +2,10 @@
 //! app checks it (see `parseDevice` in src/merge/row.ts and src/device/index.ts).
 
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 use super::name::Name;
-use super::{Bytes, Refused, Register};
+use super::{Bytes, Register};
 
 /// A device's key: the 32 bytes of its node's public key. In JSON it's 64 lowercase hexadecimal
 /// digits, as iroh writes a node id; on the wire, the bytes.
@@ -19,20 +20,24 @@ const MAX_RELAY_CHARACTERS: usize = 200;
 #[serde(try_from = "String", into = "String")]
 pub(crate) struct Relay(Box<str>);
 
+/// Why a value isn't a `Relay`: the rule it broke.
+#[derive(Debug, Error)]
+#[error("not an http or https URL of at most 200 characters, as URL writes it")]
+pub(crate) struct InvalidRelay;
+
 impl TryFrom<String> for Relay {
-    type Error = Refused;
+    type Error = InvalidRelay;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
-        let refused = Refused("an http or https URL of at most 200 characters, as URL writes it");
         // A URL as the standard writes it is ASCII, so its bytes are JavaScript's characters.
         if text.len() > MAX_RELAY_CHARACTERS {
-            return Err(refused);
+            return Err(InvalidRelay);
         }
 
-        let url = url::Url::parse(&text).map_err(|_| refused)?;
+        let url = url::Url::parse(&text).map_err(|_| InvalidRelay)?;
         let is_relay = matches!(url.scheme(), "http" | "https") && url.as_str() == text;
         if !is_relay {
-            return Err(refused);
+            return Err(InvalidRelay);
         }
 
         Ok(Self(text.into()))
