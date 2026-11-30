@@ -119,7 +119,7 @@ const listIds = (change: Change) => ({
 });
 
 describe("the counter's values", () => {
-  it("are whole numbers from 0 that JavaScript holds exactly", () => {
+  it("are whole numbers from 0 to 2^53 − 1", () => {
     expect(parseChangeNumber(0)).toBe(0);
     expect(parseChangeNumber(Number.MAX_SAFE_INTEGER)).toBe(Number.MAX_SAFE_INTEGER);
     expect(parseChangeNumber(-1)).toBe("out-of-range");

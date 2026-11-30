@@ -12,7 +12,10 @@ export type DeviceKey = Brand<string, "DeviceKey">;
 /** The relay a device is reached through: an http or https URL as `URL` writes it. */
 export type Relay = Brand<string, "Relay">;
 
-/** What the person calls a device: trimmed, and 1 to 60 characters, counted as code points. */
+/**
+ * What the person calls a device: trimmed of white space (Unicode's White_Space), and 1 to 60
+ * characters, counted as code points (see docs/spec/data-model.md).
+ */
 export type DeviceName = Brand<string, "DeviceName">;
 
 /**
@@ -63,9 +66,12 @@ export function parseRelay(value: unknown): Relay | undefined {
   return url.href === value ? brand<Relay>(value) : undefined;
 }
 
+/** Unicode's White_Space at the start or the end of a text. */
+const OUTER_WHITE_SPACE = /^\p{White_Space}|\p{White_Space}$/u;
+
 /** A name that is trimmed and 1 to 60 code points long, as the database's `length()` counts them. */
 export function parseDeviceName(value: unknown): DeviceName | undefined {
-  if (typeof value !== "string" || value !== value.trim()) return undefined;
+  if (typeof value !== "string" || OUTER_WHITE_SPACE.test(value)) return undefined;
 
   // A string iterates by code points, as the database's length() counts them (not graphemes, as
   // Intl.Segmenter would: a flag is one grapheme of two code points).

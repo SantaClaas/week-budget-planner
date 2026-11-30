@@ -454,7 +454,7 @@ mod test {
     /// `build_vectors`, for a deliberate change of the layout; otherwise the tests check against them.
     const VECTORS_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/test-vectors.json");
 
-    /// The highest whole number JavaScript holds exactly, which a counter can't pass.
+    /// The highest change number, 2^53 − 1, which a counter can't pass.
     const MAX_COUNTER: u64 = (1 << 53) - 1;
 
     const LOWEST: &str = "0000000000000-000000-";
@@ -541,7 +541,7 @@ mod test {
             ),
             ("have", json!({ "type": "have", "received": 300 })),
             (
-                "have, at the highest counter JavaScript holds exactly",
+                "have, at the highest change number",
                 json!({ "type": "have", "received": MAX_COUNTER }),
             ),
             (
@@ -655,22 +655,22 @@ mod test {
                 "unreadable",
             ),
             (
-                "a counter past JavaScript's exact numbers",
+                "a counter past the highest change number",
                 past_javascript,
                 "unreadable",
             ),
             (
-                "a hello with a counter past JavaScript's exact numbers",
+                "a hello with a counter past the highest change number",
                 hello(MAX_COUNTER + 1, 0),
                 "unreadable",
             ),
             (
-                "a hello having received past JavaScript's exact numbers",
+                "a hello having received past the highest change number",
                 hello(0, MAX_COUNTER + 1),
                 "unreadable",
             ),
             (
-                "rows up to a counter past JavaScript's exact numbers",
+                "rows up to a counter past the highest change number",
                 empty_rows,
                 "unreadable",
             ),

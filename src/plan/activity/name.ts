@@ -2,8 +2,11 @@ import type { Brand } from "../../brand.ts";
 import type { Result } from "../../result.ts";
 
 /**
- * An activity's name: trimmed, and 1 to 60 characters. Characters are counted as code points, the
- * way the database's `length()` counts them, so an emoji is one character in both.
+ * An activity's name: trimmed of white space, and 1 to 60 characters. White space is Unicode's
+ * White_Space property, not JavaScript's `trim()`, which differs from it (U+FEFF, U+0085), so every
+ * implementation of the protocol can check a name the same way (see docs/spec/data-model.md).
+ * Characters are counted as code points, the way the database's `length()` counts them, so an emoji
+ * is one character in both.
  */
 export type ActivityName = Brand<string, "ActivityName">;
 
@@ -29,6 +32,9 @@ function brand(value: string): ActivityName {
   return value as ActivityName;
 }
 
+/** Unicode's White_Space at the start or the end of a text. */
+const OUTER_WHITE_SPACE = /^\p{White_Space}+|\p{White_Space}+$/gu;
+
 /**
  * The text trimmed and cut to the limit. The cut keeps whole graphemes, so an emoji made of several
  * code points, such as a flag, is kept or dropped as a whole, never split in half.
@@ -36,7 +42,7 @@ function brand(value: string): ActivityName {
 function cut(text: string): string {
   let name = "";
   let characters = 0;
-  for (const segment of splitGraphemes(text.trim())) {
+  for (const segment of splitGraphemes(text.replaceAll(OUTER_WHITE_SPACE, ""))) {
     // oxlint-disable-next-line typescript/no-misused-spread -- code points are what is counted here, the way the database's length() counts them; the graphemes come from the Segmenter.
     characters += [...segment].length;
     if (characters > MAX_NAME_CHARACTERS) break;
@@ -44,7 +50,7 @@ function cut(text: string): string {
     name += segment;
   }
 
-  return name.trimEnd();
+  return name.replaceAll(OUTER_WHITE_SPACE, "");
 }
 
 /** A name from storage or an import: cut to the limit, and "Untitled" when nothing is left. */

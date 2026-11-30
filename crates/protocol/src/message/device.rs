@@ -29,7 +29,7 @@ impl TryFrom<String> for Relay {
     type Error = InvalidRelay;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
-        // A URL as the standard writes it is ASCII, so its bytes are JavaScript's characters.
+        // A URL as the standard writes it is ASCII, so its bytes are its characters.
         if text.len() > MAX_RELAY_CHARACTERS {
             return Err(InvalidRelay);
         }

@@ -7,6 +7,12 @@ describe("parseActivityName", () => {
     expect(parseActivityName("  Gym ")).toBe("Gym");
   });
 
+  it("trims Unicode's White_Space, the same on every platform", () => {
+    expect(parseActivityName("Gym\u0085")).toBe("Gym");
+    // A byte order mark isn't White_Space, although JavaScript's trim() removes it.
+    expect(parseActivityName("\uFEFFGym")).toBe("\uFEFFGym");
+  });
+
   it("refuses a name of only spaces", () => {
     expect(parseActivityName("")).toBe("empty");
     expect(parseActivityName(" \t ")).toBe("empty");

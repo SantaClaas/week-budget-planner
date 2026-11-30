@@ -59,9 +59,8 @@ impl FromStr for NodeId {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub(crate) struct Stamp {
-    /// Wall clock time in whole milliseconds since the Unix epoch (1970-01-01 00:00:00 UTC), as
-    /// JavaScript's `Date.now()` and `Temporal.Instant`'s `epochMilliseconds` count it, from 0 to
-    /// `MAX_TIME`. It's the writing node's clock, moved on past every stamp the node has seen, so
+    /// Wall clock time in whole milliseconds since the Unix epoch (1970-01-01 00:00:00 UTC), from 0
+    /// to `MAX_TIME`. It's the writing node's clock, moved on past every stamp the node has seen, so
     /// it's never behind a stamp it merged.
     time: u64,
     /// Orders stamps of the same millisecond: 0 to `MAX_COUNTER`.

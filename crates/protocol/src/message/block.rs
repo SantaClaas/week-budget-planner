@@ -23,8 +23,8 @@ impl TryFrom<String> for BlockId {
     type Error = InvalidBlockId;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
-        // An id as the app keeps it: 1 to 40 characters, as JavaScript counts a string's length.
-        if !(1..=40).contains(&text.encode_utf16().count()) {
+        // An id: 1 to 40 characters, counted as code points.
+        if !(1..=40).contains(&text.chars().count()) {
             return Err(InvalidBlockId);
         }
 

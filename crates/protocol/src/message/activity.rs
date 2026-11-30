@@ -14,9 +14,9 @@ use super::week::{MINUTES_PER_DAY, MINUTES_PER_SLOT, MINUTES_PER_WEEK};
 // come from too (see build.rs).
 include!(concat!(env!("OUT_DIR"), "/look.rs"));
 
-/// An id as the app keeps it: 1 to 40 characters, counted as JavaScript counts a string's length.
+/// An id: 1 to 40 characters, counted as code points.
 fn is_id(text: &str) -> bool {
-    (1..=40).contains(&text.encode_utf16().count())
+    (1..=40).contains(&text.chars().count())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -197,9 +197,9 @@ mod test {
         assert!(ActivityId::try_from("x".repeat(40)).is_ok());
         assert!(ActivityId::try_from("x".repeat(41)).is_err());
         assert!(ActivityId::try_from(String::new()).is_err());
-        // An emoji is two of JavaScript's characters.
-        assert!(ActivityId::try_from("🦊".repeat(20)).is_ok());
-        assert!(ActivityId::try_from("🦊".repeat(21)).is_err());
+        // An emoji outside the Basic Multilingual Plane is one code point.
+        assert!(ActivityId::try_from("🦊".repeat(40)).is_ok());
+        assert!(ActivityId::try_from("🦊".repeat(41)).is_err());
     }
 
     #[test]

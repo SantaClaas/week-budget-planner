@@ -46,6 +46,8 @@ describe("a device's name", () => {
     expect(parseDeviceName("🦊".repeat(61))).toBeUndefined();
     expect(parseDeviceName("")).toBeUndefined();
     expect(parseDeviceName(" Phone")).toBeUndefined();
+    expect(parseDeviceName("Phone\u0085")).toBeUndefined();
+    expect(parseDeviceName("\uFEFFPhone")).toBe("\uFEFFPhone");
     expect(parseDeviceName(null)).toBeUndefined();
   });
 });

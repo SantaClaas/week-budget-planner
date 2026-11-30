@@ -23,5 +23,8 @@ describe("id", () => {
     expect(sanitize("x".repeat(40))).toBe("x".repeat(40));
     expect(sanitize("")).toBeUndefined();
     expect(sanitize("x".repeat(41))).toBeUndefined();
+    // Counted as code points, as the database's length() counts them.
+    expect(sanitize("🦊".repeat(40))).toBe("🦊".repeat(40));
+    expect(sanitize("🦊".repeat(41))).toBeUndefined();
   });
 });
