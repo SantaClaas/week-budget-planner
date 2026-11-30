@@ -1,6 +1,8 @@
 //! The plan's one row of settings, each value checked as the app checks it (see `parseSettings` in
 //! src/merge/row.ts).
 
+use std::num::NonZeroU8;
+
 use serde::{Deserialize, Serialize};
 
 use super::{Refused, Register};
@@ -31,23 +33,22 @@ impl From<DayStart> for u8 {
 /// The end of the day hours: a whole hour, 13 to 24.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u8", into = "u8")]
-pub(crate) struct DayEnd(u8);
+pub(crate) struct DayEnd(NonZeroU8);
 
 impl TryFrom<u8> for DayEnd {
     type Error = Refused;
 
     fn try_from(hour: u8) -> Result<Self, Self::Error> {
-        if !(13..=24).contains(&hour) {
-            return Err(Refused("the day hours' end, 13 to 24"));
-        }
-
-        Ok(Self(hour))
+        NonZeroU8::new(hour)
+            .filter(|hour| (13..=24).contains(&hour.get()))
+            .map(Self)
+            .ok_or(Refused("the day hours' end, 13 to 24"))
     }
 }
 
 impl From<DayEnd> for u8 {
     fn from(hour: DayEnd) -> Self {
-        hour.0
+        hour.0.get()
     }
 }
 

@@ -1,6 +1,8 @@
 //! A block's row: its id and its registers, each value checked as the app checks it (see
 //! `parseBlock` in src/merge/row.ts).
 
+use std::num::NonZeroU16;
+
 use serde::{Deserialize, Serialize};
 
 use super::activity::ActivityId;
@@ -79,23 +81,24 @@ impl From<DayMinute> for u16 {
 /// How long a block is: minutes on a slot, 15 to 1440.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u16", into = "u16")]
-pub(crate) struct Length(u16);
+pub(crate) struct Length(NonZeroU16);
 
 impl TryFrom<u16> for Length {
     type Error = Refused;
 
     fn try_from(length: u16) -> Result<Self, Self::Error> {
-        if !(SLOT..=DAY).contains(&length) || !length.is_multiple_of(SLOT) {
-            return Err(Refused("a length in minutes on a slot, 15 to 1440"));
-        }
-
-        Ok(Self(length))
+        NonZeroU16::new(length)
+            .filter(|length| {
+                (SLOT..=DAY).contains(&length.get()) && length.get().is_multiple_of(SLOT)
+            })
+            .map(Self)
+            .ok_or(Refused("a length in minutes on a slot, 15 to 1440"))
     }
 }
 
 impl From<Length> for u16 {
     fn from(length: Length) -> Self {
-        length.0
+        length.0.get()
     }
 }
 
