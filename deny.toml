@@ -44,9 +44,6 @@ ignore = true
 multiple-versions = "warn"
 # A dependency without a version (`*`) could be anything.
 wildcards = "deny"
-# Except a path within the workspace, such as crates/protocol: it's this repository's own code, and
-# none of the crates is published (`publish = false`), which this setting requires.
-allow-wildcard-paths = true
 
 [sources]
 # Crates come from crates.io only: no other registry, and no git dependencies, which no lockfile

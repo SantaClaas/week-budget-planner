@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import protocolLook from "../../../crates/protocol/look.json" with { type: "json" };
 import exampleWeek from "../../../examples/example-week.json";
 import {
   DEFAULT_SHAPES,
+  PALETTE,
   SHAPES,
   hashFnv1a32,
   pickDefaultLook,
@@ -39,5 +41,14 @@ describe("look", () => {
 
   it("only offers library shapes", () => {
     for (const shape of DEFAULT_SHAPES) expect(SHAPES).toContain(shape);
+  });
+});
+
+describe("the sync protocol's copy of the look", () => {
+  it("holds the palette's hues and the shapes, which it checks what it receives against", () => {
+    expect(protocolLook).toEqual({
+      hues: PALETTE.map((color) => color.hue),
+      shapes: [...SHAPES],
+    });
   });
 });

@@ -5,9 +5,10 @@ The sync protocol's messages and their wire format, shared by every side that sp
 ## What it does
 
 - **`encode(json)`** gives a message's bytes, from the JSON text the app writes: the shape [`src/sync/message.ts`](../../src/sync/message.ts) parses, field for field ([`src/message.rs`](src/message.rs)).
-- **`decode(bytes)`** gives the JSON back, from all of the bytes. The app then checks every value strictly, as it does every change it receives, so a value of the right type but out of the app's range, such as day 7, passes here and is refused there. What the app couldn't have written in any type, such as a stamp that isn't one, is refused here already.
+- **`decode(bytes)`** gives the JSON back, from all of the bytes.
+- **Every value with a rule is a type of its own** that checks the rule as it's read, from the JSON or from the wire, by the same rules as the app's ([`src/message/`](src/message/)): a day 7, a hue outside the palette or a counter JavaScript can't hold exactly is refused here. The palette's hues and the shape names are in [`look.json`](look.json), which the app's tests hold the same as its own lists.
 - **The layout** is postcard's 1.0 wire format ([`src/wire.rs`](src/wire.rs)). A change starts with a table of the node ids and the stamps it uses, and each register refers to its stamp by its place in it. Keys and group ids are raw bytes. A `Hello` starts with the protocol's version and a `Rows` with its change's format version, so a message from a newer app is refused as `NewerVersion` before anything in its layout is read.
-- **A failure is a value:** an [`Error`](src/lib.rs) per outcome. The transport turns them into its `Failure`, with `"newer-version"` for a newer app and `"invalid"` for the rest.
+- **A failure is a value, and each operation has its own:** `EncodeError` and `DecodeError` ([`src/lib.rs`](src/lib.rs)), each with the cases that operation can have. The transport turns them into its `Failure`, with `"newer-version"` for a newer app and `"invalid"` for the rest.
 
 ## The test vectors
 
