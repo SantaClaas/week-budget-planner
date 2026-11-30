@@ -1,35 +1,43 @@
 {
-  "hues": [
+  "palette": [
     {
       "hue": 255,
+      "name": "Blue",
       "key": "blue"
     },
     {
       "hue": 28,
+      "name": "Red",
       "key": "red"
     },
     {
       "hue": 152,
+      "name": "Green",
       "key": "green"
     },
     {
       "hue": 78,
+      "name": "Amber",
       "key": "amber"
     },
     {
       "hue": 305,
+      "name": "Violet",
       "key": "violet"
     },
     {
       "hue": 198,
+      "name": "Teal",
       "key": "teal"
     },
     {
       "hue": 350,
+      "name": "Pink",
       "key": "pink"
     },
     {
       "hue": 118,
+      "name": "Lime",
       "key": "lime"
     }
   ],

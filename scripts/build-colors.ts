@@ -23,8 +23,7 @@ import {
   argbFromHex,
   hexFromArgb,
 } from "@material/material-color-utilities";
-
-import { PALETTE } from "../src/plan/activity/look.ts";
+import { PALETTE } from "../src/plan/activity/library.ts";
 
 const tokensFile = new URL("../docs/design/m3-tokens.css", import.meta.url);
 

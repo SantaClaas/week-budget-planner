@@ -1,55 +1,6 @@
-// An activity's look: its color and its shape, and the default a new activity gets.
-
-/** The eight activity colors, keyed by the stored hue value. */
-export const PALETTE = [
-  { hue: 255, name: "Blue", key: "blue" },
-  { hue: 28, name: "Red", key: "red" },
-  { hue: 152, name: "Green", key: "green" },
-  { hue: 78, name: "Amber", key: "amber" },
-  { hue: 305, name: "Violet", key: "violet" },
-  { hue: 198, name: "Teal", key: "teal" },
-  { hue: 350, name: "Pink", key: "pink" },
-  { hue: 118, name: "Lime", key: "lime" },
-] as const;
-
-/** All 35 shapes of Google's Material 3 Expressive shape library (see docs/design/m3-shapes.css). */
-export const SHAPES = [
-  "circle",
-  "square",
-  "slanted",
-  "arch",
-  "fan",
-  "arrow",
-  "semi-circle",
-  "oval",
-  "pill",
-  "triangle",
-  "diamond",
-  "clam-shell",
-  "pentagon",
-  "gem",
-  "sunny",
-  "very-sunny",
-  "cookie-4",
-  "cookie-6",
-  "cookie-7",
-  "cookie-9",
-  "cookie-12",
-  "ghostish",
-  "clover-4",
-  "clover-8",
-  "burst",
-  "soft-burst",
-  "boom",
-  "soft-boom",
-  "flower",
-  "puffy",
-  "puffy-diamond",
-  "pixel-circle",
-  "pixel-triangle",
-  "bun",
-  "heart",
-] as const;
+// An activity's look: its color and its shape, and the default a new activity gets. The palette and
+// the shapes themselves are in look.json, which ./library.ts is generated from.
+import { PALETTE, SHAPES } from "./library.ts";
 
 /**
  * The shapes new activities get by default: the library minus the ones that are hard to tell apart

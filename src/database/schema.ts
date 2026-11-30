@@ -30,11 +30,12 @@ import {
   type Hour,
   type Length,
 } from "../plan/time.ts";
-import { PALETTE, SHAPES, type Hue, type Shape } from "../plan/activity/look.ts";
+import { type Hue, type Shape } from "../plan/activity/look.ts";
 import type { ChangeNumber } from "../sync/origin.ts";
 import { type DayIndex, type DayMinute } from "../plan/day.ts";
 import { type ActivityId } from "../plan/activity/id.ts";
 import { type BlockId } from "../plan/block/id.ts";
+import { PALETTE, SHAPES } from "../plan/activity/library.ts";
 
 // The columns hold the plan's branded values, and CHECK constraints enforce the same rules as their
 // sanitizers (see docs/spec/data-model.md), so nothing that skipped the types can be stored.

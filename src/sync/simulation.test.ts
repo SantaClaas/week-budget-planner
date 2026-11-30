@@ -19,7 +19,6 @@ import type { DeviceRow } from "../merge/row.ts";
 import { LOWEST, type NodeId, type Stamp } from "../merge/stamp/index.ts";
 import { createDevice, createNodeId, requireValue } from "../merge/test-data.ts";
 import * as activityList from "../plan/activity/list.ts";
-import { PALETTE } from "../plan/activity/look.ts";
 import * as blockList from "../plan/block/list.ts";
 import { createEmptyPlan, type Plan } from "../plan/index.ts";
 import { createActivity, createBlock } from "../plan/test-data.ts";
@@ -46,6 +45,7 @@ import {
   sanitizeEnd as sanitizeDayEnd,
   sanitizeStart as sanitizeDayStart,
 } from "../plan/day-hours.ts";
+import { PALETTE } from "../plan/activity/library.ts";
 
 const RUNS = 400;
 const BATCH = 25;

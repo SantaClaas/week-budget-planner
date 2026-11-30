@@ -7,8 +7,9 @@ import {
   type ActivityFormField,
   type ActivityFormInput,
 } from "../plan/activity/form.ts";
-import { findColor, PALETTE, SHAPES, type Hue, type Shape } from "../plan/activity/look.ts";
+import { findColor, type Hue, type Shape } from "../plan/activity/look.ts";
 import { MAX_NAME_CHARACTERS } from "../plan/activity/name.ts";
+import { PALETTE, SHAPES } from "../plan/activity/library.ts";
 
 /** What the form starts with: the activity being edited, or a new one's defaults. */
 type ActivityFormValues = {
