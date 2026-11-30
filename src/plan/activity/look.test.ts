@@ -47,7 +47,7 @@ describe("look", () => {
 describe("the sync protocol's copy of the look", () => {
   it("holds the palette's hues and the shapes, which it checks what it receives against", () => {
     expect(protocolLook).toEqual({
-      hues: PALETTE.map((color) => color.hue),
+      hues: PALETTE.map(({ hue, key }) => ({ hue, key })),
       shapes: [...SHAPES],
     });
   });

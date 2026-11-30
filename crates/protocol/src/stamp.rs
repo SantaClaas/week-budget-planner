@@ -8,7 +8,7 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-/// The latest time a stamp can hold: 13 digits of milliseconds.
+/// The latest time a stamp can hold: 13 digits of milliseconds, which ends in the year 2286.
 const MAX_TIME: u64 = 9_999_999_999_999;
 /// The highest counter: 6 digits.
 const MAX_COUNTER: u32 = 999_999;
@@ -53,17 +53,37 @@ impl FromStr for NodeId {
     }
 }
 
-/// A stamp's parts. In JSON it's the text the app writes, read and written through `FromStr` and
-/// `Display`, so a stamp the app couldn't have written isn't read at all.
+/// A stamp's parts, a hybrid logical clock's value. In JSON it's the text the app writes, read and
+/// written through `FromStr` and `Display`, so a stamp the app couldn't have written isn't read at
+/// all. The fields are private, so every stamp comes through `new` and is in range.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub(crate) struct Stamp {
-    pub(crate) time: u64,
-    pub(crate) counter: u32,
-    pub(crate) node: NodeId,
+    /// Wall clock time in whole milliseconds since the Unix epoch (1970-01-01 00:00:00 UTC), as
+    /// JavaScript's `Date.now()` and `Temporal.Instant`'s `epochMilliseconds` count it, from 0 to
+    /// `MAX_TIME`. It's the writing node's clock, moved on past every stamp the node has seen, so
+    /// it's never behind a stamp it merged.
+    time: u64,
+    /// Orders stamps of the same millisecond: 0 to `MAX_COUNTER`.
+    counter: u32,
+    /// The node that wrote it, which breaks a tie between the same time and counter.
+    node: NodeId,
 }
 
 impl Stamp {
+    /// The time: milliseconds since the Unix epoch.
+    pub(crate) const fn time(&self) -> u64 {
+        self.time
+    }
+
+    pub(crate) const fn counter(&self) -> u32 {
+        self.counter
+    }
+
+    pub(crate) const fn node(&self) -> &NodeId {
+        &self.node
+    }
+
     /// The stamp of these parts, when each is in range and only the lowest stamp lacks a node id.
     pub(crate) fn new(time: u64, counter: u32, node: NodeId) -> Result<Self, Invalid> {
         let is_lowest = time == 0 && counter == 0;
@@ -136,9 +156,9 @@ mod test {
     #[test]
     fn reads_and_writes_a_stamp() {
         let stamp: Stamp = "1763200000000-000003-K7dq9".parse().unwrap();
-        assert_eq!(stamp.time, 1_763_200_000_000);
-        assert_eq!(stamp.counter, 3);
-        assert_eq!(stamp.node, "K7dq9".parse().unwrap());
+        assert_eq!(stamp.time(), 1_763_200_000_000);
+        assert_eq!(stamp.counter(), 3);
+        assert_eq!(*stamp.node(), "K7dq9".parse().unwrap());
         assert_eq!(stamp.to_string(), "1763200000000-000003-K7dq9");
     }
 

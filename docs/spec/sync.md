@@ -125,7 +125,7 @@ sequenceDiagram
 
 | Part of a change | Fields, in order |
 | --- | --- |
-| change | format version `u8`, from 1, node ids (list of text), stamps (list of: time `u64`, counter `u32`, node id's place `u32`), activities, blocks, settings (option), devices |
+| change | format version `u8`, from 1, node ids (list of text), stamps (list of: time `u64` in milliseconds since the Unix epoch, counter `u32`, node id's place `u32`), activities, blocks, settings (option), devices |
 | register | its value, then its stamp's place in the stamps `u32` |
 | activity | id (text), then the registers name (text), hue `u16`, shape (text), budget (mode: week 0 or day 1, minutes `u16`, days `u8`), order key (text), existence (deleted `bool`) |
 | block | id (text), then the registers time (day `u8`, start `u16`, length `u16`) and existence (activity id text, deleted `bool`) |

@@ -37,6 +37,7 @@ const ROWS: u32 = 1;
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct WireStamp {
+    /// Milliseconds since the Unix epoch, as in `Stamp`.
     time: u64,
     counter: u32,
     /// The stamp's node id, by its place in the change's table of node ids.
@@ -155,11 +156,11 @@ impl Table {
             return Ok(place);
         }
 
-        let node = self.place_node(&stamp.node)?;
+        let node = self.place_node(stamp.node())?;
         let place = u32::try_from(self.stamps.len()).map_err(|_| EncodeError::TooLarge)?;
         self.stamps.push(WireStamp {
-            time: stamp.time,
-            counter: stamp.counter,
+            time: stamp.time(),
+            counter: stamp.counter(),
             node,
         });
         self.stamp_places.insert(stamp.clone(), place);

@@ -1,28 +1,15 @@
 //! An activity's row: its id and its registers, each value checked as the app checks it (see
 //! `parseActivity` in src/merge/row.ts).
 
-use std::sync::LazyLock;
-
 use serde::{Deserialize, Serialize};
 
 use super::name::Name;
 use super::time::{DAY, SLOT, WEEK};
 use super::{Refused, Register};
 
-/// The palette's hues and the shape library's names, as the app has them in
-/// src/plan/activity/look.ts. The app's tests check that this file holds the same.
-#[derive(Deserialize)]
-struct Look {
-    hues: Box<[u16]>,
-    shapes: Box<[Box<str>]>,
-}
-
-#[expect(
-    clippy::expect_used,
-    reason = "the file is part of the crate, and every test reads it"
-)]
-static LOOK: LazyLock<Look> =
-    LazyLock::new(|| serde_json::from_str(include_str!("../../look.json")).expect("look.json"));
+// `Hue` and `Shape`, generated from look.json, which the app's tests hold equal to
+// src/plan/activity/look.ts (see build.rs).
+include!(concat!(env!("OUT_DIR"), "/look.rs"));
 
 /// An id as the app keeps it: 1 to 40 characters, counted as JavaScript counts a string's length.
 fn is_id(text: &str) -> bool {
@@ -48,52 +35,6 @@ impl TryFrom<String> for ActivityId {
 impl From<ActivityId> for String {
     fn from(id: ActivityId) -> Self {
         id.0.into()
-    }
-}
-
-/// One of the palette's hues.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub(crate) struct Hue(u16);
-
-impl TryFrom<u16> for Hue {
-    type Error = Refused;
-
-    fn try_from(hue: u16) -> Result<Self, Self::Error> {
-        if !LOOK.hues.contains(&hue) {
-            return Err(Refused("one of the palette's hues"));
-        }
-
-        Ok(Self(hue))
-    }
-}
-
-impl From<Hue> for u16 {
-    fn from(hue: Hue) -> Self {
-        hue.0
-    }
-}
-
-/// One of the shape library's names.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "String", into = "String")]
-pub(crate) struct Shape(Box<str>);
-
-impl TryFrom<String> for Shape {
-    type Error = Refused;
-
-    fn try_from(name: String) -> Result<Self, Self::Error> {
-        if !LOOK.shapes.iter().any(|shape| **shape == *name) {
-            return Err(Refused("one of the shape library's names"));
-        }
-
-        Ok(Self(name.into()))
-    }
-}
-
-impl From<Shape> for String {
-    fn from(shape: Shape) -> Self {
-        shape.0.into()
     }
 }
 
