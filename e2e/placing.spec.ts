@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { ISOLATED_URL, expectStatus } from "./app.ts";
+import { ISOLATED_URL, expectSaved, expectStatus } from "./app.ts";
 
 // Adding blocks by placing and by dragging an activity from the list (see Adding blocks in
 // docs/spec/interactions.md). Each added block is saved, so a reload keeps it. British English, so
@@ -88,6 +88,7 @@ test("adds a block on each slot clicked while placing, until nothing is left", a
   // That's all three days: placing stops by itself.
   await expect(page.getByRole("region", { name: /^Placing Gym/u })).toBeHidden();
 
+  await expectSaved(page);
   await page.reload();
   await expectStatus(page, "full", "5 activities · 10 blocks");
   await expect(page.getByRole("button", { name: /^Gym, Saturday 09:00 to 10:30/u })).toBeAttached();
@@ -107,6 +108,7 @@ test("drags an activity from the list onto the week", async ({ page }) => {
   // A drag doesn't start placing.
   await expect(findActivity(page, "Work")).toHaveAttribute("aria-pressed", "false");
 
+  await expectSaved(page);
   await page.reload();
   await expectStatus(page, "full", "5 activities · 9 blocks");
 });

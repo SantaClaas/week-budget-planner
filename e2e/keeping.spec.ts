@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { ISOLATED_URL, PAGES_URL, expectStatus } from "./app.ts";
+import { ISOLATED_URL, PAGES_URL, expectSaved, expectStatus } from "./app.ts";
 
 // Keeping the plan (see Keeping the data and Progressive enhancement in docs/spec/persistence.md):
 // the app asks before the browser does, once there's a plan of the user's own, and says so when
@@ -26,6 +26,7 @@ test("asks to keep the plan once it's the user's own, and Not now puts it away f
   // Focus moved on before the card went, to the list's heading.
   await expect(page.getByRole("heading", { name: "Activities" })).toBeFocused();
 
+  await expectSaved(page);
   await page.reload();
   await expectStatus(page, "full");
   await expect(page.getByRole("region", KEEP_PLAN)).toBeHidden();

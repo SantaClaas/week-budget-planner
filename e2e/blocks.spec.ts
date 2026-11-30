@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { ISOLATED_URL, expectStatus } from "./app.ts";
+import { ISOLATED_URL, expectSaved, expectStatus } from "./app.ts";
 
 // Editing blocks on the week: the keys, dragging and resizing with a pointer, removing, and
 // selecting by touch (see Editing blocks in docs/spec/interactions.md and The week in
@@ -87,6 +87,7 @@ test("moves and resizes a block with the keys, says where it is, and keeps it", 
   await page.keyboard.press("Escape");
   await expect(findBlock(page, "Gym, Tuesday")).toHaveAttribute("aria-pressed", "false");
 
+  await expectSaved(page);
   await page.reload();
   await expectStatus(page, "full");
   await expect(findBlock(page, "Gym, Tuesday 18:15 to 20:00, 1 hour, 45 minutes")).toBeAttached();
@@ -180,6 +181,7 @@ test("drags a block to another day and resizes it from both edges", async ({ pag
   await page.mouse.up();
   await expect(findBlock(page, "Statistics lecture, Tuesday 10:00 to 13:00")).toBeVisible();
 
+  await expectSaved(page);
   await page.reload();
   await expectStatus(page, "full");
   await expect(

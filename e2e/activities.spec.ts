@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { ISOLATED_URL, expectStatus } from "./app.ts";
+import { ISOLATED_URL, expectSaved, expectStatus } from "./app.ts";
 
 // The Activities list: adding, editing and deleting activities, and the example week's note (see
 // Activities in docs/spec/interactions.md). Each change is saved, so a reload keeps it. American
@@ -39,6 +39,7 @@ test("adds an activity with the keyboard, and keeps it after a reload", async ({
   await expect(page.getByRole("form", { name: "New activity" }).getByLabel("Name")).toHaveValue("");
   await expectStatus(page, "full", "6 activities · 8 blocks");
 
+  await expectSaved(page);
   await page.reload();
   await expectStatus(page, "full", "6 activities · 8 blocks");
   await expect(page.getByText("1 hr, 30 min per day, 2 days")).toBeVisible();
@@ -102,6 +103,7 @@ test("edits an activity in its place, and Escape cancels", async ({ page }) => {
     page.getByRole("region", { name: "Week" }).getByText(/^Climbing, Monday 6:00 PM/u),
   ).toBeAttached();
 
+  await expectSaved(page);
   await page.reload();
   await expectStatus(page, "full");
   await expect(page.getByRole("button", { name: "Edit Climbing" })).toBeVisible();
@@ -144,6 +146,7 @@ test("starts empty, loads the example week again, and keeps it", async ({ page }
   // The note goes with the focused button, so focus moves to the list's heading.
   await expect(pane.getByRole("heading", { name: "Activities" })).toBeFocused();
 
+  await expectSaved(page);
   await page.reload();
   await expectStatus(page, "full");
   await expect(page.getByText("This is an example week.")).toBeHidden();
@@ -216,6 +219,7 @@ test("reorders activities by dragging a handle, keeps the order, and Undo puts i
   await page.keyboard.press("Control+z");
   await expect.poll(() => readOrder(page)).toEqual(before);
   await expect.poll(() => readOrder(other)).toEqual(before);
+  await expectSaved(page);
   await page.reload();
   await expectStatus(page, "full");
   expect(await readOrder(page)).toEqual(before);
@@ -238,6 +242,7 @@ test("reorders an activity with the arrow keys on its handle, keeping focus ther
   // At the top, Up does nothing.
   await page.keyboard.press("ArrowUp");
   expect((await readOrder(page))[0]).toBe("Linear algebra");
+  await expectSaved(page);
   await page.reload();
   await expectStatus(page, "full");
   expect((await readOrder(page))[0]).toBe("Linear algebra");
