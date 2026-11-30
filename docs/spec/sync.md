@@ -137,6 +137,7 @@ sequenceDiagram
 - **Every value is checked as it's read**, by the same rules as the app's (see [What is received is checked](merge.md#what-is-received-is-checked) in [Merging changes](merge.md)): a day of the week is 0 to 6, a hue is one of the palette's, a counter is at most 2⁵³ − 1, so that every implementation holds it exactly, and so on. A message with a value that breaks its rule is refused whole, before it reaches the app, which still checks what it gets.
 - **A membership's proof** has its place already, so the passkey guard won't need a new layout, but one that arrives is refused until something can check it.
 - **Nothing may follow the message:** bytes after it are refused.
+- **On a connection, each message is a frame:** its length, 4 bytes big-endian, and then its bytes, since the stream between two devices is only bytes in order. A frame longer than a reader takes is refused as soon as its length arrives. The framing is the transport's ([`crates/transport/src/frame.rs`](../../crates/transport/src/frame.rs)).
 
 ## Snapshots and the storage limit
 

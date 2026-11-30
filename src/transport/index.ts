@@ -14,6 +14,7 @@ import type { Result } from "../result.ts";
 import {
   SCOPE,
   type ConnectionHandle,
+  type IncomingHandle,
   type Problem,
   type StreamHandle,
   type TransportApi,
@@ -31,6 +32,8 @@ export type { Problem, StreamHandle };
 type Connection = ConnectionHandle & AsyncDisposable;
 /** A stream the worker holds. Disposing it releases it, so `await using` closes it. */
 type Stream = StreamHandle & AsyncDisposable;
+/** A connection another node opened, with its id. Disposing it disconnects. */
+type Incoming = IncomingHandle & AsyncDisposable;
 
 /** What a method of the worker's gives back. */
 type Answer<Name extends keyof TransportApi> = Awaited<ReturnType<TransportApi[Name]>>;
@@ -39,9 +42,14 @@ type Answer<Name extends keyof TransportApi> = Awaited<ReturnType<TransportApi[N
  * The worker's methods as the page calls them: the same as ./api.ts, but a connection and a stream
  * come back as handles that close with `await using`, and stopping also ends the worker.
  */
-export type Transport = Omit<TransportApi, "connect" | "open" | "stop"> & {
+export type Transport = Omit<
+  TransportApi,
+  "connect" | "accept" | "open" | "acceptStream" | "stop"
+> & {
   connect(nodeId: string, protocol: string, timeout: number): Promise<Result<Connection, Problem>>;
+  accept(timeout: number): Promise<Result<Incoming, Problem>>;
   open(connection: ConnectionHandle, timeout: number): Promise<Result<Stream, Problem>>;
+  acceptStream(connection: ConnectionHandle, timeout: number): Promise<Result<Stream, Problem>>;
   /** Stops the node, closing every connection, and ends the worker. */
   stop(): Promise<Answer<"stop">>;
 };
@@ -95,9 +103,22 @@ export function start(): Transport {
       LOCAL_TIMEOUT_MILLISECONDS,
     );
 
+  /**
+   * A stream the worker gave back, as a handle that releases it when disposed.
+   *
+   * @param opened - What the worker gave back for opening or accepting a stream.
+   */
+  const keepStream = (opened: Answer<"open">): Result<Stream, Problem> =>
+    typeof opened === "string"
+      ? opened
+      : {
+          stream: opened.stream,
+          [Symbol.asyncDispose]: async () => void (await release(opened)),
+        };
+
   return {
-    spawn: (secretKey, relayUrl, timeout) =>
-      callWorker(() => proxy.spawn(secretKey, relayUrl, timeout), timeout),
+    spawn: (secretKey, relayUrl, protocols, timeout) =>
+      callWorker(() => proxy.spawn(secretKey, relayUrl, protocols, timeout), timeout),
     async connect(nodeId, protocol, timeout) {
       const connected = await callWorker(() => proxy.connect(nodeId, protocol, timeout), timeout);
       if (typeof connected === "string") return connected;
@@ -109,26 +130,43 @@ export function start(): Transport {
         [Symbol.asyncDispose]: async () => void (await disconnect(connected)),
       };
     },
-    async open(handle, timeout) {
-      const opened = await callWorker(
-        () => proxy.open({ connection: handle.connection }, timeout),
-        timeout,
-      );
-      if (typeof opened === "string") return opened;
+    async accept(timeout) {
+      const accepted = await callWorker(() => proxy.accept(timeout), timeout);
+      if (typeof accepted === "string") return accepted;
 
       return {
-        stream: opened.stream,
-        [Symbol.asyncDispose]: async () => void (await release(opened)),
+        connection: accepted.connection,
+        nodeId: accepted.nodeId,
+        [Symbol.asyncDispose]: async () => void (await disconnect(accepted)),
       };
     },
+    open: async (handle, timeout) =>
+      keepStream(
+        await callWorker(() => proxy.open({ connection: handle.connection }, timeout), timeout),
+      ),
+    acceptStream: async (handle, timeout) =>
+      keepStream(
+        await callWorker(
+          () => proxy.acceptStream({ connection: handle.connection }, timeout),
+          timeout,
+        ),
+      ),
     send: (handle, bytes, timeout) =>
       callWorker(() => proxy.send({ stream: handle.stream }, bytes, timeout), timeout),
+    sendFrame: (handle, bytes, timeout) =>
+      callWorker(() => proxy.sendFrame({ stream: handle.stream }, bytes, timeout), timeout),
+    receiveFrame: (handle, limit, timeout) =>
+      callWorker(() => proxy.receiveFrame({ stream: handle.stream }, limit, timeout), timeout),
     finish: (handle) =>
       callWorker(() => proxy.finish({ stream: handle.stream }), LOCAL_TIMEOUT_MILLISECONDS),
     receive: (handle, limit, timeout) =>
       callWorker(() => proxy.receive({ stream: handle.stream }, limit, timeout), timeout),
     release,
     disconnect,
+    encodeMessage: (message) =>
+      callWorker(() => proxy.encodeMessage(message), LOCAL_TIMEOUT_MILLISECONDS),
+    decodeMessage: (bytes) =>
+      callWorker(() => proxy.decodeMessage(bytes), LOCAL_TIMEOUT_MILLISECONDS),
     async stop() {
       const stopped = await callWorker(() => proxy.stop(), LOCAL_TIMEOUT_MILLISECONDS);
       worker.terminate();

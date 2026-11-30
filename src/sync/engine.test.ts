@@ -1,0 +1,458 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { DeviceKey } from "../device/index.ts";
+import { make } from "../merge/change.ts";
+import { convertPlan, readPlan, type Rows } from "../merge/index.ts";
+import type { DeviceRow } from "../merge/row.ts";
+import { createDevice, createStamp, requireValue } from "../merge/test-data.ts";
+import { createEmptyPlan, type Plan } from "../plan/index.ts";
+import { createActivity } from "../plan/test-data.ts";
+import type { Result } from "../result.ts";
+import {
+  start,
+  type Channel,
+  type ChannelProblem,
+  type Engine,
+  type EngineStatus,
+  type Keeper,
+  type Link,
+  type Stored,
+} from "./engine.ts";
+import { parseGroupId } from "./group.ts";
+import type { Message } from "./message.ts";
+import {
+  createEmptyOrigins,
+  incrementChangeNumber,
+  noteAction,
+  parseChangeNumber,
+} from "./origin.ts";
+import type { PeerProgress } from "./protocol.ts";
+
+const GROUP_ID = requireValue(parseGroupId("0123456789abcdef0123456789abcdef"), "group id");
+const NOW = Temporal.Instant.from("2026-11-30T08:00:00Z");
+
+/** One end of an in-memory connection: what it was sent waits in its inbox. */
+type End = Channel & { inbox: unknown[]; isClosed: boolean; wake: () => void };
+
+/** Does nothing: a callback nobody has set yet. */
+function ignore(): void {
+  // Nothing to do.
+}
+
+/** A promise that never settles: a wait for something that never comes. */
+const waitForever = <Value>(): Promise<Value> => new Promise<Value>(ignore);
+
+/** An end before it's connected: it has nothing, and closes everything. */
+const createEnd = (): End => ({
+  inbox: [],
+  isClosed: false,
+  wake: ignore,
+  send: () => Promise.resolve<Result<"sent", ChannelProblem>>("closed"),
+  receive: () => Promise.resolve<Result<{ message: unknown }, ChannelProblem>>("closed"),
+  close: () => Promise.resolve(),
+});
+
+/** A pair of connected ends, which pass messages as JSON, as the codec does. */
+function createPair(): [End, End] {
+  const first = createEnd();
+  const second = createEnd();
+  const connect = (self: End, other: End): void => {
+    self.send = (message: Message) => {
+      if (self.isClosed || other.isClosed) return Promise.resolve("closed");
+
+      other.inbox.push(JSON.parse(JSON.stringify(message)));
+      other.wake();
+      return Promise.resolve("sent");
+    };
+    self.receive = async () => {
+      while (self.inbox.length === 0 && !self.isClosed && !other.isClosed) {
+        // oxlint-disable-next-line no-await-in-loop -- waits for the next message, one at a time.
+        await new Promise<void>((resolve) => {
+          self.wake = resolve;
+        });
+      }
+
+      const [message] = self.inbox.splice(0, 1);
+      return self.isClosed || message === undefined ? "closed" : { message };
+    };
+    self.close = () => {
+      self.isClosed = true;
+      self.wake();
+      other.wake();
+      return Promise.resolve();
+    };
+  };
+  connect(first, second);
+  connect(second, first);
+  return [first, second];
+}
+
+/** Devices that reach each other while they're online, as through the relay. */
+class Network {
+  readonly #waiting = new Map<
+    DeviceKey,
+    ((accepted: { peer: DeviceKey; channel: End }) => void)[]
+  >();
+  readonly #pending = new Map<DeviceKey, { peer: DeviceKey; channel: End }[]>();
+  readonly #online = new Set<DeviceKey>();
+  readonly ends: End[] = [];
+
+  setOnline(device: DeviceKey, isOnline: boolean): void {
+    if (isOnline) {
+      this.#online.add(device);
+      return;
+    }
+
+    this.#online.delete(device);
+  }
+
+  /** How many connections are open. */
+  countOpen(): number {
+    return this.ends.filter((end) => !end.isClosed).length / 2;
+  }
+
+  createLink(self: DeviceKey): Link {
+    return {
+      connect: (peer) => {
+        if (!this.#online.has(self) || !this.#online.has(peer)) return Promise.resolve("timeout");
+
+        const [local, remote] = createPair();
+        this.ends.push(local, remote);
+        const accepted = { peer: self, channel: remote };
+        const waiting = this.#waiting.get(peer)?.shift();
+        if (waiting !== undefined) {
+          waiting(accepted);
+          return Promise.resolve(local);
+        }
+
+        this.#pending.set(peer, [...(this.#pending.get(peer) ?? []), accepted]);
+        return Promise.resolve(local);
+      },
+      accept: () => {
+        const pending = this.#pending.get(self)?.shift();
+        if (pending !== undefined) return Promise.resolve(pending);
+
+        return new Promise((resolve) => {
+          this.#waiting.set(self, [...(this.#waiting.get(self) ?? []), resolve]);
+        });
+      },
+    };
+  }
+}
+
+/** A device's storage in memory, with the save lock as a queue. */
+class MemoryKeeper implements Keeper {
+  stored: Stored;
+  readonly progress = new Map<DeviceKey, PeerProgress>();
+  failingMerges = 0;
+  announcements = 0;
+  readonly #listeners = new Set<() => void>();
+  #lock: Promise<unknown> = Promise.resolve();
+
+  constructor(stored: Stored) {
+    this.stored = stored;
+  }
+
+  hold<Value>(work: (stored: Stored) => Promise<Value>): Promise<Value> {
+    const held = this.#lock.then(() => work(this.stored));
+    this.#lock = held.catch(ignore);
+    return held;
+  }
+
+  saveMerge(merged: Parameters<Keeper["saveMerge"]>[0]): Promise<"saved"> {
+    if (this.failingMerges > 0) {
+      this.failingMerges -= 1;
+      return Promise.reject(new Error("The disk is full."));
+    }
+
+    this.stored = { rows: merged.rows, origins: merged.origins, counter: merged.counter };
+    return Promise.resolve("saved");
+  }
+
+  saveProgress(peer: DeviceKey, progress: PeerProgress): Promise<"saved"> {
+    this.progress.set(peer, progress);
+    return Promise.resolve("saved");
+  }
+
+  announce(): void {
+    this.announcements += 1;
+  }
+
+  onLocalChange(callback: () => void): () => void {
+    this.#listeners.add(callback);
+    return () => {
+      this.#listeners.delete(callback);
+    };
+  }
+
+  /** Saves an action as a tab does, and tells the engine. */
+  async act(self: DeviceKey, time: number, perform: (plan: Plan) => Plan): Promise<void> {
+    await this.hold((stored) => {
+      const made = make(stored.rows, perform, createStamp(time, 0, self.slice(0, 8)));
+      const counter = incrementChangeNumber(stored.counter);
+      if (counter === "out-of-range") throw new Error("The test's counter is at its highest.");
+
+      this.stored = {
+        rows: made.rows,
+        origins: noteAction(stored.rows, made.rows, stored.origins, counter),
+        counter,
+      };
+      return Promise.resolve();
+    });
+    for (const listener of this.#listeners) listener();
+  }
+}
+
+const phoneRow = createDevice("a", createStamp(1_764_000_000_000, 0, "phone"));
+const laptopRow = createDevice("b", createStamp(1_764_000_000_000, 0, "phone"));
+
+/** The rows a device starts with: the plan, and the device list. */
+function createStored(plan: Plan, members: readonly DeviceRow[]): Stored {
+  const rows: Rows = {
+    ...convertPlan(plan),
+    devices: new Map(members.values().map((device) => [device.id, device])),
+  };
+  const one = parseChangeNumber(1);
+  if (one === "out-of-range") throw new Error("The test has no counter.");
+
+  return {
+    rows,
+    origins: noteAction(convertPlan(createEmptyPlan()), rows, createEmptyOrigins(), one),
+    counter: one,
+  };
+}
+
+const workPlan: Plan = {
+  ...createEmptyPlan(),
+  activities: [createActivity({ id: "work", name: "Work" })],
+};
+
+const renameWork =
+  (name: string) =>
+  (plan: Plan): Plan => ({
+    ...plan,
+    activities: plan.activities.map((activity) =>
+      activity.id === "work" ? { ...activity, name: createActivity({ name }).name } : activity,
+    ),
+  });
+
+/** A device in a test: its engine, its storage and what it said about syncing. */
+type Device = {
+  readonly key: DeviceKey;
+  readonly keeper: MemoryKeeper;
+  readonly statuses: EngineStatus[];
+  readonly tick: () => void;
+  engine: Engine;
+};
+
+const running: Engine[] = [];
+
+afterEach(async () => {
+  await Promise.all(running.splice(0).map((engine) => engine.stop()));
+});
+
+function startDevice(network: Network, row: DeviceRow, stored: Stored): Device {
+  const keeper = new MemoryKeeper(stored);
+  const statuses: EngineStatus[] = [];
+  let repeated: () => void = ignore;
+  network.setOnline(row.id, true);
+  const engine = start({
+    self: row.id,
+    groupId: GROUP_ID,
+    link: network.createLink(row.id),
+    keeper,
+    progress: new Map(),
+    attemptTimeout: 1000,
+    waitTimeout: 60_000,
+    retryInterval: 60_000,
+    repeat: (_milliseconds, callback) => {
+      repeated = callback;
+      return () => {
+        repeated = ignore;
+      };
+    },
+    readNow: () => NOW,
+    onStatus: (status) => {
+      statuses.push(status);
+    },
+  });
+  running.push(engine);
+  return {
+    key: row.id,
+    keeper,
+    statuses,
+    tick: () => {
+      repeated();
+    },
+    engine,
+  };
+}
+
+const readNames = (device: Device): string[] =>
+  readPlan(device.keeper.stored.rows).activities.map((activity) => activity.name);
+
+describe("the sync engine", () => {
+  it("brings two devices in step when they connect", async () => {
+    const network = new Network();
+    const members = [phoneRow, laptopRow];
+    const phone = startDevice(network, phoneRow, createStored(workPlan, members));
+    await phone.keeper.act(phone.key, 1_764_000_000_100, renameWork("Office"));
+    const laptop = startDevice(network, laptopRow, createStored(workPlan, members));
+
+    await vi.waitFor(() => {
+      expect(readNames(laptop)).toEqual(["Office"]);
+      expect(phone.statuses.at(-1)).toBe("in-step");
+      expect(laptop.statuses.at(-1)).toBe("in-step");
+    });
+    expect(laptop.keeper.announcements).toBeGreaterThan(0);
+  });
+
+  it("keeps one connection when both devices connect to each other at once", async () => {
+    const network = new Network();
+    const members = [phoneRow, laptopRow];
+    network.setOnline(phoneRow.id, true);
+    network.setOnline(laptopRow.id, true);
+    const phone = startDevice(network, phoneRow, createStored(workPlan, members));
+    const laptop = startDevice(network, laptopRow, createStored(workPlan, members));
+
+    await vi.waitFor(() => {
+      expect(network.ends).toHaveLength(4);
+      expect(network.countOpen()).toBe(1);
+      expect(phone.statuses.at(-1)).toBe("in-step");
+      expect(laptop.statuses.at(-1)).toBe("in-step");
+    });
+  });
+
+  it("sends a change saved while connected", async () => {
+    const network = new Network();
+    const members = [phoneRow, laptopRow];
+    const phone = startDevice(network, phoneRow, createStored(workPlan, members));
+    const laptop = startDevice(network, laptopRow, createStored(workPlan, members));
+    await vi.waitFor(() => {
+      expect(laptop.statuses.at(-1)).toBe("in-step");
+    });
+
+    await laptop.keeper.act(laptop.key, 1_764_000_000_200, renameWork("Job"));
+
+    await vi.waitFor(() => {
+      expect(readNames(phone)).toEqual(["Job"]);
+      expect(laptop.statuses.at(-1)).toBe("in-step");
+    });
+    expect(laptop.statuses).toContain("syncing");
+  });
+
+  it("is alone while the other device is offline, and syncs once it's reached", async () => {
+    const network = new Network();
+    const members = [phoneRow, laptopRow];
+    network.setOnline(laptopRow.id, false);
+    const phone = startDevice(network, phoneRow, createStored(workPlan, members));
+    await phone.keeper.act(phone.key, 1_764_000_000_300, renameWork("Office"));
+    await vi.waitFor(() => {
+      expect(phone.statuses).toEqual(["alone"]);
+    });
+
+    const laptop = startDevice(network, laptopRow, createStored(workPlan, members));
+    await laptop.engine.stop();
+    network.setOnline(laptopRow.id, true);
+    laptop.engine = start({
+      self: laptopRow.id,
+      groupId: GROUP_ID,
+      link: network.createLink(laptopRow.id),
+      keeper: laptop.keeper,
+      progress: new Map(),
+      attemptTimeout: 1000,
+      waitTimeout: 60_000,
+      retryInterval: 60_000,
+      // Nothing repeats here: the phone's timer is what reaches the laptop.
+      repeat: () => ignore,
+      readNow: () => NOW,
+      onStatus: (status) => {
+        laptop.statuses.push(status);
+      },
+    });
+    running.push(laptop.engine);
+    phone.tick();
+
+    await vi.waitFor(() => {
+      expect(readNames(laptop)).toEqual(["Office"]);
+    });
+  });
+
+  it("turns syncing off on a device the others removed", async () => {
+    const network = new Network();
+    const removedPhone: DeviceRow = {
+      ...phoneRow,
+      membership: {
+        value: { status: "removed", proof: null },
+        stamp: createStamp(1_764_000_000_400, 0, "laptop"),
+      },
+    };
+    const phone = startDevice(network, phoneRow, createStored(workPlan, [phoneRow, laptopRow]));
+    startDevice(network, laptopRow, createStored(workPlan, [removedPhone, laptopRow]));
+
+    await vi.waitFor(() => {
+      expect(phone.statuses.at(-1)).toBe("removed");
+    });
+    expect(network.countOpen()).toBe(0);
+  });
+
+  it("closes the connection when a merge can't be saved, and gets the rows again later", async () => {
+    const network = new Network();
+    const members = [phoneRow, laptopRow];
+    const phone = startDevice(network, phoneRow, createStored(workPlan, members));
+    await phone.keeper.act(phone.key, 1_764_000_000_500, renameWork("Office"));
+    network.setOnline(laptopRow.id, false);
+    const laptop = startDevice(network, laptopRow, createStored(workPlan, members));
+    laptop.keeper.failingMerges = 1;
+    const errors = vi.spyOn(console, "error").mockImplementation(ignore);
+
+    network.setOnline(laptopRow.id, true);
+    laptop.engine.reach();
+    await vi.waitFor(() => {
+      expect(errors).toHaveBeenCalled();
+      expect(network.countOpen()).toBe(0);
+    });
+    expect(readNames(laptop)).toEqual(["Work"]);
+
+    laptop.tick();
+    await vi.waitFor(() => {
+      expect(readNames(laptop)).toEqual(["Office"]);
+    });
+    errors.mockRestore();
+  });
+
+  it("says a newer version is needed when the other device's messages are newer", async () => {
+    const network = new Network();
+    const members = [phoneRow, laptopRow];
+    const phone = startDevice(network, phoneRow, createStored(workPlan, members));
+    // The laptop's end of a connection whose messages its codec reads as a newer app's.
+    const [, remote] = createPair();
+    remote.receive = () => Promise.resolve("newer-version");
+    const link: Link = {
+      connect: () => Promise.resolve(remote),
+      accept: waitForever,
+    };
+    const statuses: EngineStatus[] = [];
+    const laptop = start({
+      self: laptopRow.id,
+      groupId: GROUP_ID,
+      link,
+      keeper: new MemoryKeeper(createStored(workPlan, members)),
+      progress: new Map(),
+      attemptTimeout: 1000,
+      waitTimeout: 60_000,
+      retryInterval: 60_000,
+      repeat: () => ignore,
+      readNow: () => NOW,
+      onStatus: (status) => {
+        statuses.push(status);
+      },
+    });
+    running.push(laptop);
+
+    await vi.waitFor(() => {
+      expect(statuses.at(-1)).toBe("newer-version");
+    });
+    expect(phone.statuses).not.toContain("newer-version");
+  });
+});

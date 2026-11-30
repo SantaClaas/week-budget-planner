@@ -19,7 +19,8 @@ const crossOriginIsolation = {
 const SERVER = "http://127.0.0.1:8080";
 
 /**
- * The mode that adds the transport check (transport-check.html) to the build, for the server's
+ * The mode that adds the transport check (transport-check.html) and the sync check
+ * (sync-check.html) to the build, for the server's
  * browser tests (`pnpm build:transport-check`, which `pnpm test:server` runs). The app's own build
  * leaves it out: two entries in one build share their common code as chunks of its own, which the
  * app's page would then load at start, and the check page has nothing to reach on GitHub Pages.
@@ -45,7 +46,11 @@ export default defineConfig(({ mode }) => ({
       // syncing on (see crates/transport/README.md).
       input:
         mode === TRANSPORT_CHECK
-          ? { index: "index.html", "transport-check": "transport-check.html" }
+          ? {
+              index: "index.html",
+              "transport-check": "transport-check.html",
+              "sync-check": "sync-check.html",
+            }
           : { index: "index.html" },
     },
   },

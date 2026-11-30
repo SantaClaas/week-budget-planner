@@ -13,12 +13,13 @@ import { createDatabase, type Database } from "./drizzle.ts";
 import { MIGRATION_NAMES, runMigrations } from "./migration.ts";
 import { LOWEST, parse as parseStamp, parseNodeId, type NodeId } from "../merge/stamp/index.ts";
 import { parseDeviceKey, parseDeviceName } from "../device/index.ts";
-import { convertPlan, takeSnapshot } from "../merge/index.ts";
+import { convertPlan, findLatestStamp, merge, takeSnapshot } from "../merge/index.ts";
 import type { DeviceRow } from "../merge/row.ts";
 import { createDevice, createStamp } from "../merge/test-data.ts";
 import {
   NO_CHANGE,
   createEmptyOrigins,
+  noteMerge,
   parseChangeNumber,
   type ChangeNumber,
   type Origin,
@@ -27,9 +28,12 @@ import {
   buildChangeStatements,
   loadNode,
   loadPlan,
+  loadProgress,
   loadRows,
   renewNode,
   saveAction,
+  saveMerge,
+  saveProgress,
 } from "./plan-repository.ts";
 import { activities as activitiesTable, blocks as blocksTable } from "./schema.ts";
 import { createPredictableIds } from "../plan/test-data.ts";
@@ -678,5 +682,65 @@ describe("the node after an import", () => {
     expect(rows.settings.dayHours.start.stamp.endsWith("-newNode")).toBe(true);
     expect(rows.settings.dayHours.start.stamp > later).toBe(true);
     expect(node?.clock).toBe(rows.settings.dayHours.start.stamp);
+  });
+});
+
+describe("a merge of another device's rows", () => {
+  const PEER = requireValue(parseDeviceKey("b".repeat(64)), "device key");
+
+  /** Merges every row of `from` into `into`, as the state machine does, and saves the merge. */
+  async function mergeAll(into: Database, from: Database, now = NOW) {
+    const sent = await loadRows(from);
+    const before = await loadRows(into);
+    const change = takeSnapshot(sent.rows);
+    const merged = merge(before.rows, change);
+    const counter = createChangeNumber(before.counter + 1);
+    const origins = noteMerge(before.rows, merged, change, before.origins, counter, PEER);
+    const latestStamp = findLatestStamp(change);
+    expect(
+      await saveMerge(into, { written: change, origins, counter, latestStamp }, now, createNodeId),
+    ).toBe("saved");
+    return { latestStamp, counter };
+  }
+
+  it("saves the rows as the other device's, with the counter, and the clock at what it saw", async () => {
+    const { database: sender } = await openTestDatabase();
+    const { database: receiver } = await openTestDatabase();
+    await save(sender, createExample, Temporal.Instant.from("2026-10-16T08:00:00Z"));
+
+    const { latestStamp, counter } = await mergeAll(receiver, sender);
+
+    const received = await loadRows(receiver);
+    expect(received.rows).toEqual((await loadRows(sender)).rows);
+    expect(received.origins.activities.values().toArray()).not.toHaveLength(0);
+    for (const origin of received.origins.activities.values()) {
+      expect(origin).toEqual({ counter, sender: PEER });
+    }
+
+    expect(received.node).toEqual({ nodeId: NODE_ID, clock: latestStamp, counter });
+  });
+
+  it("keeps a clock that's already later than what arrived", async () => {
+    const { database: sender } = await openTestDatabase();
+    const { database: receiver } = await openTestDatabase();
+    await save(sender, createExample, Temporal.Instant.from("2026-10-14T08:00:00Z"));
+    await save(receiver, (plan) => plan, Temporal.Instant.from("2026-10-20T08:00:00Z"));
+    const clock = requireValue((await loadNode(receiver))?.clock, "clock");
+
+    await mergeAll(receiver, sender);
+
+    expect((await loadNode(receiver))?.clock).toBe(clock);
+  });
+
+  it("keeps how far each device has the other's changes", async () => {
+    const { database } = await openTestDatabase();
+    expect(await loadProgress(database)).toEqual(new Map());
+
+    const first = { received: createChangeNumber(3), delivered: createChangeNumber(5) };
+    expect(await saveProgress(database, PEER, first)).toBe("saved");
+    const second = { received: createChangeNumber(4), delivered: createChangeNumber(5) };
+    expect(await saveProgress(database, PEER, second)).toBe("saved");
+
+    expect(await loadProgress(database)).toEqual(new Map([[PEER, second]]));
   });
 });
