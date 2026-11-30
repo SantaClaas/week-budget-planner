@@ -3,7 +3,8 @@
 //! docs/spec/network.md).
 //!
 //! Its node says nothing about syncing. It makes a node from a key, connects to another node by its
-//! id through the one relay it knows, and sends and receives bytes on streams. Every call that
+//! id through the one relay it knows, accepts connections for the protocols it was given, and sends
+//! and receives bytes on streams, as they come or as frames. Every call that
 //! waits on the network takes a deadline, and every failure comes back as a [`Failure`]. Beside the
 //! node, it carries the sync protocol's codec ([`encode_message`], [`decode_message`]), which turns
 //! a message into the bytes a stream carries and back.
@@ -11,6 +12,7 @@
 mod codec;
 mod connection;
 mod failure;
+mod frame;
 
 use iroh::endpoint::presets;
 use iroh::{
@@ -45,13 +47,20 @@ impl Node {
     /// * `secret_key` - The node's 32 secret bytes, which make its id.
     /// * `relay_url` - The relay's origin, such as `https://example.com`: the node connects to its
     ///   `/relay` and measures it at `/ping`.
+    /// * `protocols` - The names of the protocols other nodes may connect to it for: none for a
+    ///   node that only connects.
     /// * `timeout` - The deadline for reaching the relay, in milliseconds.
     ///
     /// # Errors
     ///
     /// [`Type::Invalid`] for a key or URL that isn't one, [`Type::Unreachable`] when the node
     /// can't start, or [`Type::Timeout`] when the relay doesn't answer in time.
-    pub async fn spawn(secret_key: &[u8], relay_url: &str, timeout: u32) -> Result<Node, Failure> {
+    pub async fn spawn(
+        secret_key: &[u8],
+        relay_url: &str,
+        protocols: Vec<String>,
+        timeout: u32,
+    ) -> Result<Node, Failure> {
         let secret_key = <&[u8; SECRET_KEY_LENGTH]>::try_from(secret_key)
             .map(SecretKey::from_bytes)
             .map_err(|_| {
@@ -70,6 +79,7 @@ impl Node {
         let endpoint = Endpoint::builder(presets::Minimal)
             .secret_key(secret_key)
             .relay_mode(RelayMode::Custom(RelayMap::from(relay_url.clone())))
+            .alpns(protocols.into_iter().map(String::into_bytes).collect())
             .bind()
             .await
             .map_err(|error| Failure::new(Type::Unreachable, error))?;
@@ -127,6 +137,32 @@ impl Node {
         Ok(Connection::new(connection))
     }
 
+    /// Waits for another node to connect, for one of the protocols the node was spawned with.
+    ///
+    /// * `timeout` - The deadline in milliseconds.
+    ///
+    /// # Errors
+    ///
+    /// [`Type::Timeout`] when no node connects in time, [`Type::Unreachable`] when one started to
+    /// and didn't finish, or [`Type::Closed`] once the node is closed.
+    pub async fn accept(&self, timeout: u32) -> Result<Connection, Failure> {
+        let deadline = Duration::from_millis(timeout.into());
+        let accepting = async {
+            let incoming = self
+                .endpoint
+                .accept()
+                .await
+                .ok_or_else(|| Failure::new(Type::Closed, "the node is closed"))?;
+            incoming
+                .await
+                .map_err(|error| Failure::new(Type::Unreachable, error))
+        };
+        let connection = n0_future::time::timeout(deadline, accepting)
+            .await
+            .map_err(|_| Failure::new(Type::Timeout, format!("no node within {deadline:?}")))??;
+        Ok(Connection::new(connection))
+    }
+
     /// Closes every connection and stops the node.
     pub async fn close(&self) {
         self.endpoint.close().await;
@@ -145,14 +181,17 @@ mod test {
     #[tokio::test]
     async fn takes_a_key_of_32_bytes_only() {
         for key in [&[7; 31][..], &[7; 33], &[]] {
-            let failure = Node::spawn(key, RELAY_URL, 1000).await.err().unwrap();
+            let failure = Node::spawn(key, RELAY_URL, Vec::new(), 1000)
+                .await
+                .err()
+                .unwrap();
             assert_eq!(failure.r#type(), Type::Invalid, "{} bytes", key.len());
         }
     }
 
     #[tokio::test]
     async fn refuses_what_isn_t_a_relay_url() {
-        let failure = Node::spawn(&[7; 32], "not a url", 1000)
+        let failure = Node::spawn(&[7; 32], "not a url", Vec::new(), 1000)
             .await
             .err()
             .unwrap();

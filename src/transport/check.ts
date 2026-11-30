@@ -174,6 +174,7 @@ async function runCheck(): Promise<void> {
   const spawned = await transport.spawn(
     crypto.getRandomValues(new Uint8Array(32)),
     location.origin,
+    [],
     timeout,
   );
   if (typeof spawned === "string") {

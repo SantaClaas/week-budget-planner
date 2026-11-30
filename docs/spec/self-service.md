@@ -96,8 +96,12 @@ Two devices speak over one connection of the transport, which has already proven
 **A device tries to connect to every other device on its list:** when the app starts, when the network comes back, when the tab is looked at again, and every few minutes while it's open. A device that is online has its end open and answers. So no service has to know who is online, and the relay only does what it does for any connection.
 
 - **The relay a device is reached through is in its row.** By default that's ours for every device (see [Self-service and table service](network.md#self-service-and-table-service) in [Network](network.md)).
-- **The transport hangs when it's blocked,** so every attempt has a time limit, and "no other device is online" is something the app can say.
+- **The transport hangs when it's blocked,** so every attempt has a time limit, and "no other device is online" is something the app can say. The engine says one of: alone, syncing (a connected device hasn't confirmed everything it's owed), in step, removed, or a newer version is needed.
 - **With a handful of devices, each connects to each.** Nothing needs a route.
+- **Two devices that connect to each other at once** keep the connection the lower key opened and close the other. Each side decides that alone, the same way, so one connection is left without a word between them.
+- **One connection carries one stream, both ways,** for the protocol `week-budget-planner/sync`. The name has no version, since `Hello` carries it: an older app still connects, and can be told that a newer version is needed.
+- **A merge is saved under the save lock,** on the rows as they are stored, so a save in a tab can't land between the merge and its write. If it can't be saved, the connection is closed, and the rows come again when the devices next connect.
+- **In code:** the engine is [`src/sync/engine.ts`](../../src/sync/engine.ts) (`start`), which takes the transport and the storage as a `Link` and a `Keeper`, so it imports neither and two engines run against each other in its tests. [`src/sync/link.ts`](../../src/sync/link.ts) is its `Link` on the transport. The `Keeper` on the database, the device's key and the group's id come with adding a device: until a device is in a group, nothing starts the engine, and the app starts as before.
 
 ### When a device is refused
 

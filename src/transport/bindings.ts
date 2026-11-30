@@ -21,12 +21,20 @@ export interface Stream {
   finish(): void;
   /** The next bytes, at most `limit`, or undefined once the other side finished. */
   receive(limit: number, timeout: number): Promise<Uint8Array | undefined>;
+  /** Sends the bytes as one frame: their length, then the bytes (crates/transport/src/frame.rs). */
+  sendFrame(bytes: Uint8Array, timeout: number): Promise<void>;
+  /** The next frame's bytes, at most `limit`, or undefined once the other side finished. */
+  receiveFrame(limit: number, timeout: number): Promise<Uint8Array | undefined>;
   /** Releases the stream's memory in the module. */
   free(): void;
 }
 
 export interface Connection {
+  /** The other node's id, which the transport proved. */
+  readonly remoteId: string;
   open(timeout: number): Promise<Stream>;
+  /** Waits for the other side to open a stream. */
+  accept(timeout: number): Promise<Stream>;
   close(): void;
   free(): void;
 }
@@ -34,6 +42,8 @@ export interface Connection {
 export interface Node {
   readonly id: string;
   connect(nodeId: string, protocol: string, timeout: number): Promise<Connection>;
+  /** Waits for another node to connect, for a protocol the node was spawned with. */
+  accept(timeout: number): Promise<Connection>;
   close(): Promise<void>;
   free(): void;
 }
@@ -47,7 +57,12 @@ export type Bindings = {
   initialize(options: { module_or_path: Promise<Response> }): Promise<unknown>;
   Failure: abstract new (...parameters: never[]) => Failure;
   Node: {
-    spawn(secretKey: Uint8Array, relayUrl: string, timeout: number): Promise<Node>;
+    spawn(
+      secretKey: Uint8Array,
+      relayUrl: string,
+      protocols: string[],
+      timeout: number,
+    ): Promise<Node>;
   };
   /** A sync message's bytes, from its JSON (crates/transport/src/codec.rs). */
   encodeMessage(message: string): Uint8Array;

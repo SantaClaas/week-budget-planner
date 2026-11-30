@@ -19,6 +19,7 @@ import {
   type Origin,
   type Origins,
 } from "../sync/origin.ts";
+import type { PeerProgress } from "../sync/protocol.ts";
 import type { Database } from "./drizzle.ts";
 import { activities, blocks, devices, node, progress, settings } from "./schema.ts";
 import { sanitize as sanitizeTime } from "../merge/stamp/time.ts";
@@ -380,4 +381,71 @@ export async function renewNode(
     database.delete(progress),
   ]);
   return renewed;
+}
+
+/**
+ * Saves what a merge of another device's rows changed (see Storage in docs/spec/merge.md): the
+ * merged rows with their origins, the counter the merge took, and the clock moved on to the latest
+ * stamp it saw, in one batch. Like an action's save, the caller holds the save lock from reading
+ * the rows the merge was made on until this has written, so no save lands in between.
+ *
+ * @param merged - What the state machine merged (`persist-merge` in src/sync/protocol.ts): only the
+ *   rows the merge changed, as they are after it, their origins, the counter and the latest stamp
+ *   in what arrived.
+ * @param now - When the rows arrived, which a new activity's row is created at.
+ * @param createNodeId - Makes this browser's node id, when nothing was saved here before.
+ */
+export async function saveMerge(
+  database: Database,
+  merged: {
+    readonly written: Change;
+    readonly origins: Origins;
+    readonly counter: ChangeNumber;
+    readonly latestStamp: Stamp;
+  },
+  now: Temporal.Instant,
+  createNodeId: () => NodeId,
+): Promise<"saved"> {
+  const stored = await loadNode(database);
+  const [first, ...rest] = buildChangeStatements(
+    database,
+    merged.written,
+    merged.origins,
+    {
+      nodeId: stored?.nodeId ?? createNodeId(),
+      clock: advance(stored?.clock ?? LOWEST, merged.latestStamp),
+      counter: findHigher(stored?.counter ?? NO_CHANGE, merged.counter),
+    },
+    now,
+  );
+  if (first) await database.batch([first, ...rest]);
+
+  return "saved";
+}
+
+/** How far this device and each other one have each other's changes, by the other's key. */
+export async function loadProgress(database: Database): Promise<Map<DeviceKey, PeerProgress>> {
+  const records = await database.select().from(progress);
+  return new Map(
+    records
+      .values()
+      .map((record) => [
+        record.deviceId,
+        { received: record.received, delivered: record.delivered },
+      ]),
+  );
+}
+
+/** Saves how far this device and another one have each other's changes. */
+export async function saveProgress(
+  database: Database,
+  device: DeviceKey,
+  peer: PeerProgress,
+): Promise<"saved"> {
+  const values = { received: peer.received, delivered: peer.delivered };
+  await database
+    .insert(progress)
+    .values({ deviceId: device, ...values })
+    .onConflictDoUpdate({ target: progress.deviceId, set: values });
+  return "saved";
 }

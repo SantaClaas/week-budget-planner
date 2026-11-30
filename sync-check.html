@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- No icon file, so the browser doesn't ask for one and log a 404. -->
+    <link rel="icon" href="data:," />
+    <title>Sync check · Week Budget Planner</title>
+    <script type="module" src="/src/sync/check.ts"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Sync check</h1>
+      <p>
+        Starts two devices in this page, each with its own transport and its plan in memory, and
+        syncs the example week from one to the other through the server's relay. It's for testing
+        the sync engine on the real transport until the app can add a device (see
+        crates/transport/README.md).
+      </p>
+      <p>Result: <output>running</output></p>
+    </main>
+  </body>
+</html>

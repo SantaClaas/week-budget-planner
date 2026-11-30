@@ -179,3 +179,118 @@ async fn reaches_the_server_s_node_again_after_the_relay_drops_and_comes_back() 
     server.shutdown().await.unwrap();
     running.stop().await;
 }
+
+#[tokio::test]
+async fn two_browser_nodes_connect_through_the_relay_and_exchange_frames() {
+    use week_budget_planner_transport::Node;
+
+    const PROTOCOL: &str = "week-budget-planner/test/0";
+    const DEADLINE: u32 = 5000;
+    let running = start("127.0.0.1:0".parse().unwrap()).await;
+    let relay_url = format!("http://{}", running.address);
+    let spawn = |protocols: Vec<String>| {
+        let relay_url = relay_url.clone();
+        async move {
+            Node::spawn(
+                &SecretKey::generate().to_bytes(),
+                &relay_url,
+                protocols,
+                DEADLINE,
+            )
+            .await
+            .map_err(|failure| failure.message())
+            .unwrap()
+        }
+    };
+    let listener = spawn(vec![PROTOCOL.to_owned()]).await;
+    let dialer = spawn(Vec::new()).await;
+
+    let accepting = async {
+        let connection = listener.accept(DEADLINE).await.map_err(|f| f.message())?;
+        let stream = connection.accept(DEADLINE).await.map_err(|f| f.message())?;
+        let first = stream
+            .receive_frame(1024, DEADLINE)
+            .await
+            .map_err(|f| f.message())?;
+        let second = stream
+            .receive_frame(1024, DEADLINE)
+            .await
+            .map_err(|f| f.message())?;
+        stream
+            .send_frame(b"back", DEADLINE)
+            .await
+            .map_err(|f| f.message())?;
+        Ok::<_, String>((connection.remote_id(), first, second, connection, stream))
+    };
+    let dialing = async {
+        let connection = dialer
+            .connect(&listener.id(), PROTOCOL, DEADLINE)
+            .await
+            .map_err(|f| f.message())?;
+        let stream = connection.open(DEADLINE).await.map_err(|f| f.message())?;
+        // The answer is waited for while the frames go out on the same stream, as the sync engine
+        // does. Two frames sent one after the other still arrive as two.
+        let sending = async {
+            stream.send_frame(b"Hello", DEADLINE).await?;
+            stream.send_frame(b"", DEADLINE).await
+        };
+        let (sent, answer) = tokio::join!(sending, stream.receive_frame(1024, DEADLINE));
+        sent.map_err(|f| f.message())?;
+        let answer = answer.map_err(|f| f.message())?;
+        Ok::<_, String>((connection.remote_id(), answer, connection, stream))
+    };
+    let (incoming, outgoing) = tokio::join!(accepting, dialing);
+    let (dialer_id, first, second, _accepted_connection, _accepted_stream) = incoming.unwrap();
+    let (listener_id, answer, _dialed_connection, _dialed_stream) = outgoing.unwrap();
+
+    // Each side knows the other by the key the transport proved.
+    assert_eq!(dialer_id, dialer.id());
+    assert_eq!(listener_id, listener.id());
+    assert_eq!(first.as_deref(), Some(&b"Hello"[..]));
+    assert_eq!(second.as_deref(), Some(&b""[..]));
+    assert_eq!(answer.as_deref(), Some(&b"back"[..]));
+
+    dialer.close().await;
+    listener.close().await;
+    running.stop().await;
+}
+
+#[tokio::test]
+async fn a_node_refuses_a_protocol_it_wasn_t_spawned_with() {
+    use week_budget_planner_transport::{Node, Type};
+
+    const DEADLINE: u32 = 5000;
+    let running = start("127.0.0.1:0".parse().unwrap()).await;
+    let relay_url = format!("http://{}", running.address);
+    let listener = Node::spawn(
+        &SecretKey::generate().to_bytes(),
+        &relay_url,
+        vec!["week-budget-planner/test/0".to_owned()],
+        DEADLINE,
+    )
+    .await
+    .map_err(|failure| failure.message())
+    .unwrap();
+    let dialer = Node::spawn(
+        &SecretKey::generate().to_bytes(),
+        &relay_url,
+        Vec::new(),
+        DEADLINE,
+    )
+    .await
+    .map_err(|failure| failure.message())
+    .unwrap();
+
+    // The listener only answers a connection it waits for, as the sync engine always does.
+    let listener_id = listener.id();
+    let (incoming, outgoing) = tokio::join!(
+        listener.accept(DEADLINE),
+        dialer.connect(&listener_id, "week-budget-planner/other/0", DEADLINE),
+    );
+    assert_eq!(incoming.err().unwrap().r#type(), Type::Unreachable);
+    assert_eq!(outgoing.err().unwrap().r#type(), Type::Unreachable);
+
+    dialer.close().await;
+    listener.close().await;
+    running.stop().await;
+}

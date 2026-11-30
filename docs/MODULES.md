@@ -130,6 +130,7 @@ flowchart LR
   module_sync --> module_merge
   module_sync --> module_plan
   module_sync --> module_result
+  module_sync --> module_transport
   module_top_app_bar --> module_icons
   module_top_app_bar --> module_page
   module_top_app_bar --> module_planner

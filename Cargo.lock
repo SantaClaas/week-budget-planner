@@ -4138,6 +4138,7 @@ dependencies = [
  "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
+ "week-budget-planner-transport",
 ]
 
 [[package]]
@@ -4147,6 +4148,7 @@ dependencies = [
  "getrandom 0.4.3",
  "iroh",
  "n0-future",
+ "thiserror 2.0.21",
  "tokio",
  "wasm-bindgen",
  "wasm-bindgen-futures",

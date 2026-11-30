@@ -69,11 +69,61 @@ function keep<Value>(handles: Map<number, Value>, value: Value): number {
   return lastHandle;
 }
 
-const spawn: TransportApi["spawn"] = async (secretKey, relayUrl, timeout) => {
+/** An object of the module, which lives until it's freed. */
+type Freeable = { free(): void };
+
+/** The module's objects that a call is using, with how many calls. */
+const inUse = new Map<Freeable, number>();
+/** Objects let go of while a call used them, freed when the last such call ends. */
+const toFree = new Set<Freeable>();
+
+/**
+ * Frees an object in the module, or, while a call is using it, once that call ends: freeing it
+ * under a call that waits would pull it from under the module ("attempted to take ownership of
+ * Rust value while it was borrowed").
+ */
+function freeWhenUnused(object: Freeable): void {
+  if (inUse.has(object)) {
+    toFree.add(object);
+    return;
+  }
+
+  object.free();
+}
+
+/** Ends one call's use of an object, and frees it if it was let go of meanwhile. */
+function endUse(object: Freeable): void {
+  const count = (inUse.get(object) ?? 1) - 1;
+  if (count > 0) {
+    inUse.set(object, count);
+    return;
+  }
+
+  inUse.delete(object);
+  if (toFree.delete(object)) object.free();
+}
+
+/**
+ * Runs one call on an object of the module, which isn't freed until the call ends. A promise's
+ * `finally`, not a `using`: the worker loads no polyfill for the disposal symbols.
+ */
+function runOn<Value>(
+  object: Freeable,
+  step: () => Value | Promise<Value>,
+): Promise<Result<Value, Problem>> {
+  inUse.set(object, (inUse.get(object) ?? 0) + 1);
+  return runStep(step).finally(() => {
+    endUse(object);
+  });
+}
+
+const spawn: TransportApi["spawn"] = async (secretKey, relayUrl, protocols, timeout) => {
   const loaded = await load();
   if (loaded === "unavailable") return loaded;
 
-  const spawned = await runStep(() => loaded.Node.spawn(secretKey, relayUrl, timeout));
+  const spawned = await runStep(() =>
+    loaded.Node.spawn(secretKey, relayUrl, [...protocols], timeout),
+  );
   if (typeof spawned === "string") return spawned;
 
   node = spawned;
@@ -90,21 +140,45 @@ const connect: TransportApi["connect"] = async (nodeId, protocol, timeout) => {
   return { connection: keep(connections, connection) };
 };
 
-const open: TransportApi["open"] = async ({ connection: handle }, timeout) => {
+const accept: TransportApi["accept"] = async (timeout) => {
+  const current = node;
+  if (current === undefined) return "closed";
+
+  const connection = await runStep(() => current.accept(timeout));
+  if (typeof connection === "string") return connection;
+
+  return { connection: keep(connections, connection), nodeId: connection.remoteId };
+};
+
+/**
+ * Opens a stream on a connection, or waits for the other side to open one, and keeps it.
+ *
+ * @param step - Opens or accepts the stream on the connection.
+ */
+async function keepStream(
+  handle: number,
+  step: (connection: Connection) => Promise<Stream>,
+): Promise<Result<{ stream: number }, Problem>> {
   const connection = connections.get(handle);
   if (connection === undefined) return "closed";
 
-  const stream = await runStep(() => connection.open(timeout));
+  const stream = await runOn(connection, () => step(connection));
   if (typeof stream === "string") return stream;
 
   return { stream: keep(streams, { stream, connection: handle }) };
-};
+}
+
+const open: TransportApi["open"] = ({ connection }, timeout) =>
+  keepStream(connection, (opened) => opened.open(timeout));
+
+const acceptStream: TransportApi["acceptStream"] = ({ connection }, timeout) =>
+  keepStream(connection, (opened) => opened.accept(timeout));
 
 const send: TransportApi["send"] = async ({ stream: handle }, bytes, timeout) => {
   const stream = streams.get(handle)?.stream;
   if (stream === undefined) return "closed";
 
-  const sent = await runStep(() => stream.send(bytes, timeout));
+  const sent = await runOn(stream, () => stream.send(bytes, timeout));
   return sent ?? "sent";
 };
 
@@ -112,7 +186,7 @@ const finish: TransportApi["finish"] = async ({ stream: handle }) => {
   const stream = streams.get(handle)?.stream;
   if (stream === undefined) return "closed";
 
-  const finished = await runStep(() => {
+  const finished = await runOn(stream, () => {
     stream.finish();
   });
   return finished ?? "finished";
@@ -122,7 +196,23 @@ const receive: TransportApi["receive"] = async ({ stream: handle }, limit, timeo
   const stream = streams.get(handle)?.stream;
   if (stream === undefined) return "closed";
 
-  const bytes = await runStep(() => stream.receive(limit, timeout));
+  const bytes = await runOn(stream, () => stream.receive(limit, timeout));
+  return bytes ?? null;
+};
+
+const sendFrame: TransportApi["sendFrame"] = async ({ stream: handle }, bytes, timeout) => {
+  const stream = streams.get(handle)?.stream;
+  if (stream === undefined) return "closed";
+
+  const sent = await runOn(stream, () => stream.sendFrame(bytes, timeout));
+  return sent ?? "sent";
+};
+
+const receiveFrame: TransportApi["receiveFrame"] = async ({ stream: handle }, limit, timeout) => {
+  const stream = streams.get(handle)?.stream;
+  if (stream === undefined) return "closed";
+
+  const bytes = await runOn(stream, () => stream.receiveFrame(limit, timeout));
   return bytes ?? null;
 };
 
@@ -131,8 +221,9 @@ const receive: TransportApi["receive"] = async ({ stream: handle }, limit, timeo
  * delivered, and tells the other side to stop sending.
  */
 function freeStream(handle: number): void {
-  streams.get(handle)?.stream.free();
+  const stream = streams.get(handle)?.stream;
   streams.delete(handle);
+  if (stream !== undefined) freeWhenUnused(stream);
 }
 
 const release: TransportApi["release"] = ({ stream: handle }) => {
@@ -145,17 +236,22 @@ const disconnect: TransportApi["disconnect"] = ({ connection: handle }) => {
     if (connection === handle) freeStream(stream);
   }
 
-  connections.get(handle)?.close();
-  connections.get(handle)?.free();
+  // Closing first ends the calls still waiting on the connection and its streams, so they let go.
+  const connection = connections.get(handle);
   connections.delete(handle);
+  connection?.close();
+  if (connection !== undefined) freeWhenUnused(connection);
+
   return Promise.resolve("disconnected");
 };
 
 const stop: TransportApi["stop"] = async () => {
-  for (const { stream } of streams.values()) stream.free();
+  for (const handle of streams.keys()) freeStream(handle);
 
-  streams.clear();
-  for (const connection of connections.values()) connection.free();
+  for (const connection of connections.values()) {
+    connection.close();
+    freeWhenUnused(connection);
+  }
 
   connections.clear();
   await node?.close();
@@ -164,16 +260,36 @@ const stop: TransportApi["stop"] = async () => {
   return "stopped";
 };
 
+const encodeMessage: TransportApi["encodeMessage"] = async (message) => {
+  const loaded = await load();
+  if (loaded === "unavailable") return loaded;
+
+  return runStep(() => loaded.encodeMessage(message));
+};
+
+const decodeMessage: TransportApi["decodeMessage"] = async (bytes) => {
+  const loaded = await load();
+  if (loaded === "unavailable") return loaded;
+
+  return runStep(() => loaded.decodeMessage(bytes));
+};
+
 const api: TransportApi = {
   spawn,
   connect,
+  accept,
   open,
+  acceptStream,
   send,
+  sendFrame,
   finish,
   receive,
+  receiveFrame,
   release,
   disconnect,
   stop,
+  encodeMessage,
+  decodeMessage,
 };
 
 addEventListener(

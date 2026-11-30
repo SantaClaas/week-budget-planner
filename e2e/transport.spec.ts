@@ -58,6 +58,17 @@ test("echoes bytes through the relay to the server's node, from a worker", async
   expect(errors).toEqual([]);
 });
 
+test("syncs the example week between two devices through the relay, with the engine", async ({
+  page,
+}) => {
+  // Two transports in one page, each a device with its rows in memory: the engine, its link, the
+  // codec and the framing on the real module, through the server's relay.
+  const errors = collectErrors(page);
+  await page.goto(`${ORIGIN}${BASE}sync-check.html`);
+  expect(await readOutcome(page, 40_000)).toBe("synced");
+  expect(errors).toEqual([]);
+});
+
 test("a relay that never answers ends in the timeout, not a hang", async ({ page }) => {
   // The connection opens, and nothing ever comes back: how iroh sees a relay that a network blocks.
   await using proxy = await openProxy();
