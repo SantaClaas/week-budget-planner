@@ -58,6 +58,34 @@ export async function expectStatus(
     .toBe(`${level} · ${plan}`);
 }
 
+/** What the save status reads once the last change is saved, at each level that keeps it. */
+const SAVED = { full: "Saved in this browser", limited: "Saved in limited storage" } as const;
+
+/**
+ * Waits until the last change is saved, as the save status in the top app bar says (see Writes and
+ * undo in docs/spec/persistence.md). Call it before a reload that should keep a change: a reload
+ * while the save is still running loses it, so the test would race the save instead of checking
+ * that a saved change survives.
+ *
+ * @param level - The storage level, whose saved text the status reads.
+ */
+export async function expectSaved(page: Page, level: "full" | "limited" = "full"): Promise<void> {
+  // A change to the blocks runs inside the week's View Transition, a frame or more after the key or
+  // click that made it, so until the transition ends the status can still read "Saved" from before.
+  // Element-scoped transitions aren't in TypeScript's DOM types yet, hence the `in` check.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const week = document.querySelector(".week-scroller");
+        const isWeekChanging =
+          week !== null && "activeViewTransition" in week && week.activeViewTransition !== null;
+        return isWeekChanging || document.activeViewTransition !== null;
+      }),
+    )
+    .toBe(false);
+  await expect(page.getByRole("link", { name: SAVED[level], exact: true })).toBeVisible();
+}
+
 /** Removes the plan's first block, as a user's change would. */
 export async function removeFirstBlock(page: Page): Promise<void> {
   await page.evaluate(async () => {

@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   ISOLATED_URL,
+  expectSaved,
   expectStatus,
   exportDatabase,
   importFile,
@@ -99,6 +100,7 @@ test("undoes its own change after another tab's, and keeps the other tab's", asy
   await expect(gym).toBeAttached();
   await expectStatus(page, "full", "5 activities · 7 blocks");
   await expectStatus(other, "full", "5 activities · 7 blocks");
+  await expectSaved(page);
   await other.reload();
   await expectStatus(other, "full", "5 activities · 7 blocks");
 });

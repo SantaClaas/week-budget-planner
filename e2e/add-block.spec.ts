@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { ISOLATED_URL, expectStatus } from "./app.ts";
+import { ISOLATED_URL, expectSaved, expectStatus } from "./app.ts";
 
 // Add block from an empty slot (see Adding blocks in docs/spec/interactions.md and Add block in
 // docs/spec/accessibility.md): the focused empty slot, the menu on wide screens and the bottom
@@ -75,6 +75,7 @@ test("adds a block from a click on an empty slot, and keeps it", async ({ page }
   await expect(menu).toBeHidden();
   await expect(page.locator(".snackbar")).toContainText("Added Gym · Fri 14:00–15:30");
 
+  await expectSaved(page);
   await page.reload();
   await expectStatus(page, "full", "5 activities · 9 blocks");
   await expect(page.getByRole("button", { name: /^Gym, Friday 14:00 to 15:30/u })).toBeAttached();
@@ -93,6 +94,7 @@ test("adds a new activity from Add block, and its block", async ({ page }) => {
 
   await expect(page.getByRole("button", { name: /^Piano, Friday 14:00 to 15:30/u })).toBeFocused();
   await expect(form).toBeHidden();
+  await expectSaved(page);
   await page.reload();
   await expectStatus(page, "full", "6 activities · 9 blocks");
 });
@@ -116,6 +118,7 @@ test.describe("on a phone", () => {
       page.getByRole("button", { name: /^Work, Monday 12:00 to 14:00/u }),
     ).toBeAttached();
 
+    await expectSaved(page);
     await page.reload();
     await expectStatus(page, "full", "5 activities · 9 blocks");
   });

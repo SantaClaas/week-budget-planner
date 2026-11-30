@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { ISOLATED_URL, expectStatus } from "./app.ts";
+import { ISOLATED_URL, expectSaved, expectStatus } from "./app.ts";
 
 // The Settings page's Appearance and Week sections, and the week tools above the grid (see Settings
 // page in docs/spec/layout.md). Day hours and Clear week change the plan, so a reload keeps them.
@@ -75,6 +75,7 @@ test("changes the day hours and clears the week from the tools above it", async 
   await page.locator(".snackbar").getByRole("button", { name: "Undo" }).click();
   await expectStatus(page, "full", "5 activities · 8 blocks");
 
+  await expectSaved(page);
   await page.reload();
   await expect(page.getByRole("button", { name: "Day hours · 09:00–22:00" })).toBeVisible();
 });
