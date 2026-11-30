@@ -38,7 +38,10 @@ function brand(value: number): ChangeNumber {
 /** The counter before a device's first change, and how far a device has a new one's changes. */
 export const NO_CHANGE: ChangeNumber = brand(0);
 
-/** A whole number from 0 that JavaScript holds exactly, as SQLite's integers and the wire do. */
+/**
+ * A whole number from 0 to 2^53 − 1, the protocol's limit, so that every implementation, SQLite and
+ * JavaScript's numbers among them, holds a counter exactly.
+ */
 export const parseChangeNumber = (value: number): Result<ChangeNumber, "out-of-range"> =>
   Number.isSafeInteger(value) && value >= 0 ? brand(value) : "out-of-range";
 

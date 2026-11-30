@@ -34,18 +34,19 @@ pub(crate) struct Register<Value> {
     pub(crate) stamp: Stamp,
 }
 
-/// The highest whole number JavaScript holds exactly.
+/// The highest change number: 2^53 − 1, so that every implementation holds a counter exactly, those
+/// whose numbers are 64-bit floating point among them.
 const MAX_CHANGE_NUMBER: u64 = (1 << 53) - 1;
 
-/// A value of a device's counter, which numbers its changes: a whole number from 0 that JavaScript
-/// holds exactly (see `ChangeNumber` in src/sync/origin.ts).
+/// A value of a device's counter, which numbers its changes: a whole number from 0 to
+/// `MAX_CHANGE_NUMBER` (see `ChangeNumber` in src/sync/origin.ts).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u64", into = "u64")]
 pub(crate) struct ChangeNumber(u64);
 
 /// Why a value isn't a `ChangeNumber`: the rule it broke.
 #[derive(Debug, Error)]
-#[error("not a counter JavaScript holds exactly, up to 2^53 - 1")]
+#[error("not a change number, 0 to 2^53 - 1")]
 pub(crate) struct InvalidChangeNumber;
 
 impl TryFrom<u64> for ChangeNumber {

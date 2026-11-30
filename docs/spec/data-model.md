@@ -18,7 +18,7 @@ type DayHours = {
 
 type Activity = {
   id: string;
-  name: string;           // 1 to 60 characters (code points), trimmed; "Untitled" when empty
+  name: string;           // 1 to 60 characters (code points), no Unicode White_Space at either end; "Untitled" when empty
   hue: number;            // one of the 8 palette hues, see design.md
   shape: string;          // one of the 35 Material shape names, for example "heart", see design.md
   mode: "week" | "day";   // how the budget is counted
@@ -76,7 +76,7 @@ A plan owns its activities and blocks, and every block belongs to exactly one ac
 
 **At the full storage level, the plan is read from rows** (see [Storage](merge.md#storage) in [Merging changes](merge.md)): each activity, block and the settings is a row whose values carry stamps, and removing an activity or a block marks its row deleted instead of deleting it. The plan is the rows that aren't deleted, the blocks whose activity isn't either, and the activities in their order. The shape above is what that reading gives, and what files and the limited storage levels hold.
 
-Ids are made with [nanoid](https://github.com/ai/nanoid)'s `customAlphabet`: 12 characters from `6789BCDFGHJKLMNPQRTWbcdfghjkmnpqrtwz`, which is `nolookalikesSafe` from `nanoid-dictionary`. It leaves out characters that look alike (1, l and I, 0 and O, and others) and vowels, so ids are easy to read back from a URL and never spell words. 36¹² is about 4.7 × 10¹⁸ (62 bits), plenty for one plan. nanoid draws its randomness from `crypto.getRandomValues()`, which, unlike `crypto.randomUUID()`, also works outside secure contexts. Ids are stored as text. A 12-character id is a third of a UUID string, and Turso's binary `uuid4()` wouldn't help, since ids are made in the browser and appear in URLs and files as text. Ids that come from storage or an import are kept as they are, as long as they are non-empty and at most 40 characters. The example week gets new ids each time it's loaded, so two devices' example weeks are never taken for one plan (see [The example week](merge.md#the-example-week) in [Merging changes](merge.md)).
+Ids are made with [nanoid](https://github.com/ai/nanoid)'s `customAlphabet`: 12 characters from `6789BCDFGHJKLMNPQRTWbcdfghjkmnpqrtwz`, which is `nolookalikesSafe` from `nanoid-dictionary`. It leaves out characters that look alike (1, l and I, 0 and O, and others) and vowels, so ids are easy to read back from a URL and never spell words. 36¹² is about 4.7 × 10¹⁸ (62 bits), plenty for one plan. nanoid draws its randomness from `crypto.getRandomValues()`, which, unlike `crypto.randomUUID()`, also works outside secure contexts. Ids are stored as text. A 12-character id is a third of a UUID string, and Turso's binary `uuid4()` wouldn't help, since ids are made in the browser and appear in URLs and files as text. Ids that come from storage or an import are kept as they are, as long as they are 1 to 40 characters, counted as code points, the way the database's `length()` counts them. The example week gets new ids each time it's loaded, so two devices' example weeks are never taken for one plan (see [The example week](merge.md#the-example-week) in [Merging changes](merge.md)).
 
 Time is stored as integer minutes and everything snaps to 15 minutes. Weekly budget: `calculateWeeklyBudget(activity) = activity.mode === "day" ? activity.budgetMinutes * activity.days : activity.budgetMinutes`. Placed: the sum of `length` over that activity's blocks. Left to place: `weekly budget − placed`. It can go negative, which means over budget.
 

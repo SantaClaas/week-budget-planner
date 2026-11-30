@@ -169,7 +169,7 @@ const parseHue = (value: unknown): Hue | undefined => (isHue(value) ? value : un
 const parseShape = (value: unknown): Shape | undefined => (isShape(value) ? value : undefined);
 
 /**
- * A name the sanitizer keeps as it is: trimmed, 1 to 60 characters. (`parseActivityName` would
+ * A name the sanitizer keeps as it is: without white space at its ends, 1 to 60 characters. (`parseActivityName` would
  * give back its problem, "empty", as text, which can't be told apart from a name; see
  * SantaClaas/week-budget-planner#103.)
  */

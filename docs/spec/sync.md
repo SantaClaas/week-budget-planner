@@ -134,7 +134,7 @@ sequenceDiagram
 
 - **The version comes first** in a `Hello` and, through its change, in a `Rows`, so a message from a newer app is told apart before anything in its layout is read, and refused as a newer version rather than as invalid.
 - **Stamps are listed in the order the change's registers first use them**, and node ids in the order their stamps first come, so the same change always gives the same bytes. A stamp whose place or node id's place isn't in the table is refused, and so is a stamp out of range.
-- **Every value is checked as it's read**, by the same rules as the app's (see [What is received is checked](merge.md#what-is-received-is-checked) in [Merging changes](merge.md)): a day of the week is 0 to 6, a hue is one of the palette's, a counter stays within what JavaScript holds exactly (up to 2⁵³ − 1), and so on. A message with a value that breaks its rule is refused whole, before it reaches the app, which still checks what it gets.
+- **Every value is checked as it's read**, by the same rules as the app's (see [What is received is checked](merge.md#what-is-received-is-checked) in [Merging changes](merge.md)): a day of the week is 0 to 6, a hue is one of the palette's, a counter is at most 2⁵³ − 1, so that every implementation holds it exactly, and so on. A message with a value that breaks its rule is refused whole, before it reaches the app, which still checks what it gets.
 - **A membership's proof** has its place already, so the passkey guard won't need a new layout, but one that arrives is refused until something can check it.
 - **Nothing may follow the message:** bytes after it are refused.
 
