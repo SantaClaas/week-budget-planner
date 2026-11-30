@@ -154,6 +154,16 @@ For example, in Rust's axum every endpoint goes through a router, so the router 
 
 Code adapted from another project, such as flashcut's tab leader and broadcast service, starts out as it was and then follows these guidelines like any other code. Say where it came from in a comment at the top.
 
+## Dependencies
+
+**Say why a dependency, and why not.** A library brings work someone else has done and keeps up, and with it code we didn't write, can't review in full, and have to update; our own code is the other way round. Neither is the default. Keeping the project small is one reason to weigh, not the deciding one, and writing everything ourselves isn't a goal either. What matters is that the choice names its reason, where the next reader will look for it:
+
+- **A dependency that shapes much of the code** (the framework, the storage, the transport) gets a decision record (see [`docs/decisions/`](../decisions/)), with what else was weighed.
+- **Every other dependency says in a line why it's there:** a Rust crate in a comment beside it in [`Cargo.toml`](../../Cargo.toml), an npm package in [`docs/DEPENDENCIES.md`](../DEPENDENCIES.md), since `package.json` holds no comments. A test fails on an npm package without its line.
+- **Our own code where a library exists** names the library at the top of the module and says why it wasn't taken: it doesn't fit how the code is called, it needs an adapter that costs more than the code it saves, or it doesn't do what the case needs.
+
+How a dependency is taken in safely, the versions, the week's wait and the checks, is in [`pnpm-workspace.yaml`](../../pnpm-workspace.yaml) for npm and in [The supply chain](rust.md#the-supply-chain) in [`docs/guidelines/rust.md`](rust.md) for Rust.
+
 ## Refactoring
 
 **Bottom-up.** Start with the details: write the specific code each case needs and get it working. Structure comes out of that code, not from a plan drawn up before it. The first details are the consumer's (see "The consumer's needs come first"): the code a screen or a contract needs to serve them.

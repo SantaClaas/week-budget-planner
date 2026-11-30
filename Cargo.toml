@@ -12,7 +12,10 @@ publish = false
 # Exact versions, as pnpm saves them: the lockfile pins the rest (see The supply chain in
 # docs/guidelines/rust.md).
 [workspace.dependencies]
+# The server's HTTP framework (crates/server), from the Tokio project, which iroh-relay runs on too.
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio", "ws"] }
+# The `Stream` and `Sink` traits that iroh-relay reads a connection through, for axum's WebSocket
+# (crates/server/src/relay/web_socket.rs).
 futures-core = "=0.3.34"
 futures-sink = "=0.3.34"
 # Only so the transport's random numbers come from the browser's crypto.getRandomValues: the
@@ -38,10 +41,16 @@ ra_ap_syntax = "=0.0.363"
 # (crates/protocol), and the code metrics' output (crates/code-metrics).
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
+# An error type per operation and per value, without writing `Display` and `Error` by hand (see
+# Errors in docs/guidelines/rust.md).
 thiserror = "=2.0.21"
+# The async runtime that axum and iroh run on, for the server and the native tests.
 tokio = { version = "=1.54.1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+# `ServiceExt::oneshot`, which tests a router without a socket (see Tests in docs/guidelines/rust.md).
 tower = { version = "=0.5.3", default-features = false, features = ["util"] }
+# The server's static files and its request log, as axum's own middleware.
 tower-http = { version = "=0.7.1", default-features = false, features = ["fs", "trace"] }
+# The server's logs, structured, and written as JSON lines.
 tracing = "=0.1.44"
 tracing-subscriber = { version = "=0.3.23", default-features = false, features = [
   "fmt",

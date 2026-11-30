@@ -29,6 +29,7 @@
     "policy": "node scripts/build-content-security-policy.ts",
     "links": "node scripts/check-links.ts",
     "glossary": "node scripts/check-glossary.ts",
+    "dependencies": "node scripts/check-dependencies.ts",
     "look": "node scripts/build-look.ts",
     "modules": "node scripts/build-module-graph.ts",
     "metrics": "node scripts/build-metrics.ts",
