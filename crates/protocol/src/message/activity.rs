@@ -4,10 +4,11 @@
 use std::num::{NonZeroU8, NonZeroU16};
 
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
+use super::Register;
 use super::name::Name;
-use super::time::{DAY, SLOT, WEEK};
-use super::{Refused, Register};
+use super::week::{MINUTES_PER_DAY, MINUTES_PER_SLOT, MINUTES_PER_WEEK};
 
 // `Hue` and `Shape`, generated from look.json, which the app's tests hold equal to
 // src/plan/activity/look.ts (see build.rs).
@@ -22,12 +23,17 @@ fn is_id(text: &str) -> bool {
 #[serde(try_from = "String", into = "String")]
 pub(crate) struct ActivityId(Box<str>);
 
+/// Why a value isn't an `ActivityId`: the rule it broke.
+#[derive(Debug, Error)]
+#[error("not an activity's id, 1 to 40 characters")]
+pub(crate) struct InvalidActivityId;
+
 impl TryFrom<String> for ActivityId {
-    type Error = Refused;
+    type Error = InvalidActivityId;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
         if !is_id(&text) {
-            return Err(Refused("an activity's id, 1 to 40 characters"));
+            return Err(InvalidActivityId);
         }
 
         Ok(Self(text.into()))
@@ -46,17 +52,20 @@ impl From<ActivityId> for String {
 #[serde(try_from = "String", into = "String")]
 pub(crate) struct OrderKey(Box<str>);
 
+/// Why a value isn't an `OrderKey`: the rule it broke.
+#[derive(Debug, Error)]
+#[error("not an order key, 1 to 100 letters and digits not ending in 0")]
+pub(crate) struct InvalidOrderKey;
+
 impl TryFrom<String> for OrderKey {
-    type Error = Refused;
+    type Error = InvalidOrderKey;
 
     fn try_from(key: String) -> Result<Self, Self::Error> {
         let is_key = (1..=100).contains(&key.len())
             && key.bytes().all(|byte| byte.is_ascii_alphanumeric())
             && !key.ends_with('0');
         if !is_key {
-            return Err(Refused(
-                "an order key, 1 to 100 letters and digits not ending in 0",
-            ));
+            return Err(InvalidOrderKey);
         }
 
         Ok(Self(key.into()))
@@ -82,14 +91,19 @@ pub(crate) enum Mode {
 #[serde(try_from = "u8", into = "u8")]
 pub(crate) struct DayCount(NonZeroU8);
 
+/// Why a value isn't a `DayCount`: the rule it broke.
+#[derive(Debug, Error)]
+#[error("not a number of days, 1 to 7")]
+pub(crate) struct InvalidDayCount;
+
 impl TryFrom<u8> for DayCount {
-    type Error = Refused;
+    type Error = InvalidDayCount;
 
     fn try_from(days: u8) -> Result<Self, Self::Error> {
         NonZeroU8::new(days)
             .filter(|days| days.get() <= 7)
             .map(Self)
-            .ok_or(Refused("a number of days, 1 to 7"))
+            .ok_or(InvalidDayCount)
     }
 }
 
@@ -118,21 +132,24 @@ pub(crate) struct Budget {
     days: DayCount,
 }
 
+/// Why a value isn't a `Budget`: the rule it broke.
+#[derive(Debug, Error)]
+#[error("not a budget in minutes on a slot, up to a day per day or a week per week")]
+pub(crate) struct InvalidBudget;
+
 impl TryFrom<BudgetFields> for Budget {
-    type Error = Refused;
+    type Error = InvalidBudget;
 
     fn try_from(fields: BudgetFields) -> Result<Self, Self::Error> {
         let most = match fields.mode {
-            Mode::Day => DAY,
-            Mode::Week => WEEK,
+            Mode::Day => MINUTES_PER_DAY,
+            Mode::Week => MINUTES_PER_WEEK,
         };
         let minutes = fields.minutes;
-        let is_budget =
-            (SLOT..=most).contains(&minutes.get()) && minutes.get().is_multiple_of(SLOT);
+        let is_budget = (MINUTES_PER_SLOT..=most).contains(&minutes.get())
+            && minutes.get().is_multiple_of(MINUTES_PER_SLOT);
         if !is_budget {
-            return Err(Refused(
-                "a budget in minutes on a slot, up to a day per day or a week per week",
-            ));
+            return Err(InvalidBudget);
         }
 
         Ok(Self {

@@ -2,8 +2,7 @@
 //! code points, the way the app and the database's `length()` count them.
 
 use serde::{Deserialize, Serialize};
-
-use super::Refused;
+use thiserror::Error;
 
 /// The most characters (code points) a name can have.
 const MAX_CHARACTERS: usize = 60;
@@ -28,14 +27,19 @@ fn is_trimmed_by_javascript(character: char) -> bool {
 #[serde(try_from = "String", into = "String")]
 pub(crate) struct Name(Box<str>);
 
+/// Why a value isn't a `Name`: the rule it broke.
+#[derive(Debug, Error)]
+#[error("not a name, trimmed and 1 to 60 characters")]
+pub(crate) struct InvalidName;
+
 impl TryFrom<String> for Name {
-    type Error = Refused;
+    type Error = InvalidName;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
         let is_trimmed = text.trim_matches(is_trimmed_by_javascript) == text;
         let characters = text.chars().count();
         if !is_trimmed || !(1..=MAX_CHARACTERS).contains(&characters) {
-            return Err(Refused("a name, trimmed and 1 to 60 characters"));
+            return Err(InvalidName);
         }
 
         Ok(Self(text.into()))

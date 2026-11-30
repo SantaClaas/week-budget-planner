@@ -4,20 +4,26 @@
 use std::num::NonZeroU8;
 
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
-use super::{Refused, Register};
+use super::Register;
 
 /// The first of the day hours: a whole hour, 0 to 12.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u8", into = "u8")]
 pub(crate) struct DayStart(u8);
 
+/// Why a value isn't a `DayStart`: the rule it broke.
+#[derive(Debug, Error)]
+#[error("not the day hours' start, 0 to 12")]
+pub(crate) struct InvalidDayStart;
+
 impl TryFrom<u8> for DayStart {
-    type Error = Refused;
+    type Error = InvalidDayStart;
 
     fn try_from(hour: u8) -> Result<Self, Self::Error> {
         if hour > 12 {
-            return Err(Refused("the day hours' start, 0 to 12"));
+            return Err(InvalidDayStart);
         }
 
         Ok(Self(hour))
@@ -35,14 +41,19 @@ impl From<DayStart> for u8 {
 #[serde(try_from = "u8", into = "u8")]
 pub(crate) struct DayEnd(NonZeroU8);
 
+/// Why a value isn't a `DayEnd`: the rule it broke.
+#[derive(Debug, Error)]
+#[error("not the day hours' end, 13 to 24")]
+pub(crate) struct InvalidDayEnd;
+
 impl TryFrom<u8> for DayEnd {
-    type Error = Refused;
+    type Error = InvalidDayEnd;
 
     fn try_from(hour: u8) -> Result<Self, Self::Error> {
         NonZeroU8::new(hour)
             .filter(|hour| (13..=24).contains(&hour.get()))
             .map(Self)
-            .ok_or(Refused("the day hours' end, 13 to 24"))
+            .ok_or(InvalidDayEnd)
     }
 }
 
@@ -60,70 +71,14 @@ pub(crate) struct DayHours {
     pub(crate) end: Register<DayEnd>,
 }
 
-/// Whether `year` has a 29 February.
-const fn is_leap(year: u16) -> bool {
-    year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400))
-}
-
-/// The number the digits write, or `None` when one isn't a digit.
-fn read_number(digits: &str) -> Option<u16> {
-    if !digits.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-
-    digits.parse().ok()
-}
-
-/// Whether the text is an instant as `Temporal.Instant`'s `toString()` writes it, in UTC:
-/// `2026-11-15T10:00:00Z`, with a fraction of a second where there is one, without its trailing
-/// zeros (`10:00:00.5Z`). Years are the 4 digits the app writes; Temporal's six-digit years past
-/// 9999 aren't taken.
+/// Whether the text is an instant as Temporal writes one: in UTC, with a fraction of a second only
+/// where there is one, without its trailing zeros (`2026-11-15T10:00:00Z`, `10:00:00.5Z`). jiff,
+/// modelled on Temporal, reads the text and writes it back the same way, so text it would write
+/// differently, such as an offset other than `Z`, isn't one. Years past 9999, which Temporal writes
+/// with six digits, are past jiff's range too, and aren't taken.
 fn is_instant(text: &str) -> bool {
-    let Some(clock) = text.strip_suffix('Z') else {
-        return false;
-    };
-    let (time, fraction) = clock
-        .split_once('.')
-        .map_or((clock, None), |(time, fraction)| (time, Some(fraction)));
-    // A fraction has 1 to 9 digits and doesn't end in 0, which Temporal leaves out.
-    let is_fraction = fraction.is_none_or(|digits| {
-        (1..=9).contains(&digits.len())
-            && digits.bytes().all(|byte| byte.is_ascii_digit())
-            && !digits.ends_with('0')
-    });
-    let bytes = time.as_bytes();
-    let is_layout = bytes.len() == 19
-        && bytes[4] == b'-'
-        && bytes[7] == b'-'
-        && bytes[10] == b'T'
-        && bytes[13] == b':'
-        && bytes[16] == b':';
-    if !is_fraction || !is_layout {
-        return false;
-    }
-
-    let part = |start: usize, end: usize| time.get(start..end).and_then(read_number);
-    let (Some(year), Some(month), Some(day), Some(hour), Some(minute), Some(second)) = (
-        part(0, 4),
-        part(5, 7),
-        part(8, 10),
-        part(11, 13),
-        part(14, 16),
-        part(17, 19),
-    ) else {
-        return false;
-    };
-    let days = match month {
-        2 if is_leap(year) => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    };
-    (1..=12).contains(&month)
-        && (1..=days).contains(&day)
-        && hour <= 23
-        && minute <= 59
-        && second <= 59
+    text.parse::<jiff::Timestamp>()
+        .is_ok_and(|timestamp| timestamp.to_string() == text)
 }
 
 /// When something happened, as the app writes a `Temporal.Instant`.
@@ -131,12 +86,17 @@ fn is_instant(text: &str) -> bool {
 #[serde(try_from = "String", into = "String")]
 pub(crate) struct Instant(Box<str>);
 
+/// Why a value isn't an `Instant`: the rule it broke.
+#[derive(Debug, Error)]
+#[error("not an instant in UTC, as Temporal writes it")]
+pub(crate) struct InvalidInstant;
+
 impl TryFrom<String> for Instant {
-    type Error = Refused;
+    type Error = InvalidInstant;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
         if !is_instant(&text) {
-            return Err(Refused("an instant in UTC, as Temporal writes it"));
+            return Err(InvalidInstant);
         }
 
         Ok(Self(text.into()))
@@ -197,6 +157,8 @@ mod test {
             "2026-11-15T24:00:00Z",
             "2026-11-15T10:00:60Z",
             "+2026-11-15T10:00:00Z",
+            "2026-11-15t10:00:00z",
+            "+010000-01-01T00:00:00Z",
             "yesterday",
         ] {
             assert!(!is_instant(text), "{text}");
