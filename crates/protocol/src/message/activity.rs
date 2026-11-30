@@ -1,6 +1,8 @@
 //! An activity's row: its id and its registers, each value checked as the app checks it (see
 //! `parseActivity` in src/merge/row.ts).
 
+use std::num::{NonZeroU8, NonZeroU16};
+
 use serde::{Deserialize, Serialize};
 
 use super::name::Name;
@@ -78,23 +80,22 @@ pub(crate) enum Mode {
 /// How many days a per-day budget counts: 1 to 7.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u8", into = "u8")]
-pub(crate) struct DayCount(u8);
+pub(crate) struct DayCount(NonZeroU8);
 
 impl TryFrom<u8> for DayCount {
     type Error = Refused;
 
     fn try_from(days: u8) -> Result<Self, Self::Error> {
-        if !(1..=7).contains(&days) {
-            return Err(Refused("a number of days, 1 to 7"));
-        }
-
-        Ok(Self(days))
+        NonZeroU8::new(days)
+            .filter(|days| days.get() <= 7)
+            .map(Self)
+            .ok_or(Refused("a number of days, 1 to 7"))
     }
 }
 
 impl From<DayCount> for u8 {
     fn from(days: DayCount) -> Self {
-        days.0
+        days.0.get()
     }
 }
 
@@ -104,7 +105,7 @@ impl From<DayCount> for u8 {
 #[serde(deny_unknown_fields)]
 struct BudgetFields {
     mode: Mode,
-    minutes: u16,
+    minutes: NonZeroU16,
     days: DayCount,
 }
 
@@ -113,7 +114,7 @@ struct BudgetFields {
 #[serde(try_from = "BudgetFields", into = "BudgetFields")]
 pub(crate) struct Budget {
     mode: Mode,
-    minutes: u16,
+    minutes: NonZeroU16,
     days: DayCount,
 }
 
@@ -126,7 +127,9 @@ impl TryFrom<BudgetFields> for Budget {
             Mode::Week => WEEK,
         };
         let minutes = fields.minutes;
-        if minutes < SLOT || minutes > most || !minutes.is_multiple_of(SLOT) {
+        let is_budget =
+            (SLOT..=most).contains(&minutes.get()) && minutes.get().is_multiple_of(SLOT);
+        if !is_budget {
             return Err(Refused(
                 "a budget in minutes on a slot, up to a day per day or a week per week",
             ));
@@ -204,7 +207,7 @@ mod test {
         let budget = |mode, minutes, days| {
             Budget::try_from(BudgetFields {
                 mode,
-                minutes,
+                minutes: NonZeroU16::new(minutes).unwrap(),
                 days: DayCount::try_from(days).unwrap(),
             })
         };
@@ -213,8 +216,10 @@ mod test {
         assert!(budget(Mode::Day, 15, 7).is_ok());
         assert!(budget(Mode::Day, 1455, 1).is_err());
         assert!(budget(Mode::Week, 10_095, 1).is_err());
-        assert!(budget(Mode::Week, 0, 1).is_err());
         assert!(budget(Mode::Week, 100, 1).is_err());
+        // Zero minutes isn't a value the type can hold, so it's refused as it's read.
+        let zero = r#"{ "mode": "week", "minutes": 0, "days": 1 }"#;
+        assert!(serde_json::from_str::<Budget>(zero).is_err());
         assert!(DayCount::try_from(0).is_err());
         assert!(DayCount::try_from(8).is_err());
     }
