@@ -1,5 +1,38 @@
 {
-  "hues": [255, 28, 152, 78, 305, 198, 350, 118],
+  "hues": [
+    {
+      "hue": 255,
+      "key": "blue"
+    },
+    {
+      "hue": 28,
+      "key": "red"
+    },
+    {
+      "hue": 152,
+      "key": "green"
+    },
+    {
+      "hue": 78,
+      "key": "amber"
+    },
+    {
+      "hue": 305,
+      "key": "violet"
+    },
+    {
+      "hue": 198,
+      "key": "teal"
+    },
+    {
+      "hue": 350,
+      "key": "pink"
+    },
+    {
+      "hue": 118,
+      "key": "lime"
+    }
+  ],
   "shapes": [
     "circle",
     "square",
