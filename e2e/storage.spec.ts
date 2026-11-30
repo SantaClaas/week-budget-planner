@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   ISOLATED_URL,
+  delaySaves,
   expectSaved,
   expectStatus,
   exportDatabase,
@@ -73,6 +74,37 @@ test("keeps the plan across a reload and shares changes between tabs", async ({
   await expectStatus(other, "full");
   await removeFirstBlock(other);
   await expectStatus(page, "full", "5 activities · 7 blocks");
+});
+
+test("asks before the tab closes while a change is still saving, and not once it's saved", async ({
+  page,
+}) => {
+  await page.goto(ISOLATED_URL);
+  await expectStatus(page, "full");
+  // So the tab can close while a save runs.
+  await delaySaves(page, 2000);
+  await page
+    .getByRole("region", { name: "Week" })
+    .getByRole("button", { name: /^Gym, Monday/u })
+    .focus();
+  await page.keyboard.press("Delete");
+  await expect(page.getByRole("link", { name: "Saving…" })).toBeVisible();
+
+  const asked = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  const dialog = await asked;
+  expect(dialog.type()).toBe("beforeunload");
+  // Stays, so the save finishes.
+  await dialog.dismiss();
+  await expectSaved(page);
+
+  // Nothing is saving now, so the tab closes without asking.
+  page.on("dialog", () => {
+    throw new Error("The tab asked before closing with nothing left to save.");
+  });
+  const closed = page.waitForEvent("close");
+  await page.close({ runBeforeUnload: true });
+  await closed;
 });
 
 test("undoes its own change after another tab's, and keeps the other tab's", async ({

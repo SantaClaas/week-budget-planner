@@ -47,8 +47,15 @@ export type Planner = {
  * - `showSnackbar`: shows a snackbar, such as the one offering to save a failed change again.
  * - `onNewerVersion`: what the app does once a tab on a newer version took over; the planner has
  *   already stopped every change (see "Tabs on different versions" in docs/spec/persistence.md).
+ * - `onSavingChange`: called as soon as a save starts with none running, and once none is left, or
+ *   none can finish since a newer version took over, so the app can ask before the tab closes on a
+ *   change that isn't saved yet (see Writes and undo in docs/spec/persistence.md).
  */
-type Options = { showSnackbar(snackbar: Snackbar): void; onNewerVersion(): void };
+type Options = {
+  showSnackbar(snackbar: Snackbar): void;
+  onNewerVersion(): void;
+  onSavingChange(isSaving: boolean): void;
+};
 
 /** The planner for the plan `stored`, which the store already holds. */
 export function create(store: PlanStore, stored: Plan, options: Options): Planner {
@@ -68,6 +75,16 @@ export function create(store: PlanStore, stored: Plan, options: Options): Planne
   let openSaves = 0;
   let isFailing = false;
   let isStopped = false;
+  let isReportedSaving = false;
+
+  /** Tells the app whether a save is still running, when that changed since it was last told. */
+  function reportSaving(): void {
+    const isSaving = openSaves > 0 && !isStopped;
+    if (isSaving === isReportedSaving) return;
+
+    isReportedSaving = isSaving;
+    options.onSavingChange(isSaving);
+  }
 
   function showChange(next: Plan, nextSteps: readonly undo.Step[]): void {
     current = next;
@@ -94,6 +111,7 @@ export function create(store: PlanStore, stored: Plan, options: Options): Planne
     if (isStopped) return;
 
     isStopped = true;
+    reportSaving();
     showChange(saved, []);
     setIsOutdated(true);
     options.onNewerVersion();
@@ -136,12 +154,14 @@ export function create(store: PlanStore, stored: Plan, options: Options): Planne
     } catch (error) {
       console.error("[planner] couldn't save the change", error);
       openSaves -= 1;
+      reportSaving();
       setSaveState("failed");
       offerRetry(retry);
       return;
     }
 
     openSaves -= 1;
+    reportSaving();
     if (result === "newer-version") {
       stopForNewerVersion();
       return;
@@ -158,6 +178,7 @@ export function create(store: PlanStore, stored: Plan, options: Options): Planne
    */
   function save(after: Plan, now: Temporal.Instant): void {
     openSaves += 1;
+    reportSaving();
     setSaveState("saving");
     const retry = (): void => {
       save(current, Temporal.Now.instant());

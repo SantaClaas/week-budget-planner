@@ -43,6 +43,14 @@ function stopPlacingOnEscape(event: KeyboardEvent): void {
 }
 
 /**
+ * Asks before the tab closes or reloads while a change is still saving, since it would be lost (see
+ * Writes and undo in docs/spec/persistence.md). The browser shows its own question.
+ */
+function askBeforeLeaving(event: BeforeUnloadEvent): void {
+  event.preventDefault();
+}
+
+/**
  * A tab on a newer version took over while this one ran, and the planner stopped every change:
  * reloads now when hidden, else asks to reload with the plan on screen read-only, and reloads once
  * the tab is hidden.
@@ -239,6 +247,15 @@ export function App(): JSX.Element {
         showSnackbar: snackbar.show,
         onNewerVersion: () => {
           leaveForNewerVersion(signal);
+        },
+        // Listening only while a save runs keeps the page in the back/forward cache otherwise.
+        onSavingChange: (isSaving) => {
+          if (isSaving) {
+            window.addEventListener("beforeunload", askBeforeLeaving, { signal });
+            return;
+          }
+
+          window.removeEventListener("beforeunload", askBeforeLeaving);
         },
       });
       if (result === "newer-version") {

@@ -86,6 +86,27 @@ export async function expectSaved(page: Page, level: "full" | "limited" = "full"
   await expect(page.getByRole("link", { name: SAVED[level], exact: true })).toBeVisible();
 }
 
+/**
+ * Makes every save from now on wait before it starts, as a slow disk or a busy leader tab would.
+ *
+ * @param milliseconds - How long each save waits.
+ */
+export async function delaySaves(page: Page, milliseconds: number): Promise<void> {
+  await page.evaluate((delay) => {
+    const store = window.weekBudgetPlanner?.store;
+    if (store === undefined) throw new Error("The app hasn't opened its storage.");
+
+    // The planner calls the store's method on this same object, so replacing it delays its saves.
+    const save = store.save.bind(store);
+    store.save = async (...parameters) => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, delay);
+      });
+      return save(...parameters);
+    };
+  }, milliseconds);
+}
+
 /** Removes the plan's first block, as a user's change would. */
 export async function removeFirstBlock(page: Page): Promise<void> {
   await page.evaluate(async () => {
