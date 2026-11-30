@@ -63,10 +63,18 @@ type Options = Parameters<typeof create>[2];
 /** A planner in a reactive root, as the app has one, which goes when the test's scope ends. */
 function openPlanner(
   store: PlanStore,
-  { showSnackbar = (): void => {}, onNewerVersion = (): void => {} }: Partial<Options> = {},
+  {
+    showSnackbar = (): void => {},
+    onNewerVersion = (): void => {},
+    onSavingChange = (): void => {},
+  }: Partial<Options> = {},
 ): { planner: Planner } & Disposable {
   return createRoot((dispose) => {
-    const planner = create(store, createEmptyPlan(), { showSnackbar, onNewerVersion });
+    const planner = create(store, createEmptyPlan(), {
+      showSnackbar,
+      onNewerVersion,
+      onSavingChange,
+    });
     return {
       planner,
       [Symbol.dispose]: () => {
@@ -110,6 +118,55 @@ describe("the planner", () => {
     expect(recording.saves[1]?.before).toBe(recording.saves[0]?.after);
     expect(planner.plan().blocks).toHaveLength(2);
     expect(planner.saveStatus().text).toBe("Saved in this browser");
+  });
+
+  it("says when saving starts and when the last save is done, once each", async () => {
+    const recording = createRecordingStore();
+    const reports: boolean[] = [];
+    using opened = openPlanner(recording.store, {
+      onSavingChange: (isSaving) => {
+        reports.push(isSaving);
+      },
+    });
+    const { planner } = opened;
+    planner.change(addBlock);
+    // At once, not after Solid's flush, so a tab closed right after the change is asked first.
+    expect(reports).toEqual([true]);
+    planner.change(addBlock);
+    await settle();
+    expect(reports).toEqual([true, false]);
+  });
+
+  it("says saving is over when a save fails, since waiting keeps nothing", async () => {
+    const recording = createRecordingStore();
+    const reports: boolean[] = [];
+    using opened = openPlanner(recording.store, {
+      onSavingChange: (isSaving) => {
+        reports.push(isSaving);
+      },
+    });
+    recording.isFailing = true;
+    opened.planner.change(addBlock);
+    await settle();
+    expect(reports).toEqual([true, false]);
+  });
+
+  it("says saving is over as soon as a newer version takes over", async () => {
+    const recording = createRecordingStore();
+    const events: string[] = [];
+    using opened = openPlanner(recording.store, {
+      onSavingChange: (isSaving) => {
+        events.push(`saving ${String(isSaving)}`);
+      },
+      // Its reload mustn't be held up by a save that can't finish.
+      onNewerVersion: () => {
+        events.push("newer version");
+      },
+    });
+    recording.isFromNewerVersion = true;
+    opened.planner.change(addBlock);
+    await settle();
+    expect(events).toEqual(["saving true", "saving false", "newer version"]);
   });
 
   it("undoes a change and saves the plan before it", async () => {

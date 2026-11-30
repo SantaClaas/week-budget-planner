@@ -39,6 +39,7 @@
     "create",
     "cut",
     "decode",
+    "delay",
     "delete",
     "deliver",
     "describe",
