@@ -1,6 +1,6 @@
 //! The messages on the wire, in postcard's 1.0 wire format (see The envelope in
 //! docs/spec/sync.md, which lists the layout field by field). The values are the same as the app's,
-//! with three differences:
+//! each checked by its type as it's read, with three differences:
 //!
 //! - **Stamps aren't repeated.** A change starts with a table of the node ids and the stamps it
 //!   uses, in the order its registers first use them, and each register refers to its stamp by its
@@ -15,19 +15,21 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::Error;
-use crate::message::{
-    Activity, ActivityExistence, Block, BlockExistence, BlockTime, Budget, Change, DayHours,
-    Device, Identity, Membership, Message, Reason, Register, Settings, Status,
+use crate::message::activity::{
+    Activity, ActivityExistence, ActivityId, Budget, Hue, OrderKey, Shape,
 };
-use crate::stamp::{Node, Stamp};
+use crate::message::block::{Block, BlockExistence, BlockId, BlockTime};
+use crate::message::device::{Device, DeviceKey, Identity, Membership, Status};
+use crate::message::name::Name;
+use crate::message::settings::{DayEnd, DayHours, DayStart, Instant, Settings};
+use crate::message::{Change, ChangeNumber, GroupId, Message, Reason, Register, Version};
+use crate::stamp::{NodeId, Stamp};
+use crate::{DecodeError, EncodeError};
 
 /// The self-service protocol's version, as in src/sync/message.ts.
-const PROTOCOL_VERSION: u32 = 1;
+const PROTOCOL_VERSION: u8 = 1;
 /// The format version of changes and snapshots, as in src/merge/index.ts.
-const FORMAT_VERSION: u32 = 1;
-/// The highest whole number JavaScript holds exactly, which a counter can't pass.
-const MAX_COUNTER: u64 = (1 << 53) - 1;
+const FORMAT_VERSION: u8 = 1;
 
 /// The place of each message in `WireMessage`, which postcard writes first.
 const HELLO: u32 = 0;
@@ -50,32 +52,32 @@ struct Reference<Value> {
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct WireActivity {
-    id: String,
-    name: Reference<String>,
-    hue: Reference<u16>,
-    shape: Reference<String>,
+    id: ActivityId,
+    name: Reference<Name>,
+    hue: Reference<Hue>,
+    shape: Reference<Shape>,
     budget: Reference<Budget>,
-    order: Reference<String>,
+    order: Reference<OrderKey>,
     existence: Reference<ActivityExistence>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct WireBlock {
-    id: String,
+    id: BlockId,
     time: Reference<BlockTime>,
     existence: Reference<BlockExistence>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct WireDayHours {
-    start: Reference<u8>,
-    end: Reference<u8>,
+    start: Reference<DayStart>,
+    end: Reference<DayEnd>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct WireSettings {
     day_hours: WireDayHours,
-    example_loaded_at: Reference<Option<String>>,
+    example_loaded_at: Reference<Option<Instant>>,
 }
 
 /// A membership on the wire. The proof has its place already, so the passkey guard won't need a
@@ -83,137 +85,91 @@ struct WireSettings {
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct WireMembership {
     status: Status,
-    proof: Option<Vec<u8>>,
+    proof: Option<Box<[u8]>>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct WireDevice {
-    key: [u8; 32],
+    key: DeviceKey,
     identity: Reference<Identity>,
-    name: Reference<String>,
+    name: Reference<Name>,
     membership: Reference<WireMembership>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct WireChange {
-    version: u32,
-    nodes: Vec<String>,
-    stamps: Vec<WireStamp>,
-    activities: Vec<WireActivity>,
-    blocks: Vec<WireBlock>,
+    version: Version,
+    nodes: Box<[NodeId]>,
+    stamps: Box<[WireStamp]>,
+    activities: Box<[WireActivity]>,
+    blocks: Box<[WireBlock]>,
     settings: Option<WireSettings>,
-    devices: Vec<WireDevice>,
+    devices: Box<[WireDevice]>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 enum WireMessage {
     Hello {
-        version: u32,
-        group: [u8; 16],
-        counter: u64,
-        received: u64,
+        version: Version,
+        group: GroupId,
+        counter: ChangeNumber,
+        received: ChangeNumber,
     },
     Rows {
         change: WireChange,
-        up_to: u64,
+        up_to: ChangeNumber,
     },
     Have {
-        received: u64,
+        received: ChangeNumber,
     },
     Refused {
         reason: Reason,
     },
 }
 
-/// The counter, when JavaScript holds it exactly.
-fn check_counter(counter: u64) -> Result<u64, Error> {
-    if counter > MAX_COUNTER {
-        return Err(Error::Counter);
-    }
-
-    Ok(counter)
-}
-
-/// The bytes of lowercase hexadecimal text, as the app writes a key or a group's id.
-fn decode_hexadecimal<const LENGTH: usize>(
-    text: &str,
-    what: &'static str,
-) -> Result<[u8; LENGTH], Error> {
-    let is_lowercase = text
-        .bytes()
-        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
-    if text.len() != LENGTH * 2 || !is_lowercase {
-        return Err(Error::Hexadecimal(what));
-    }
-
-    let mut bytes = [0; LENGTH];
-    let (pairs, _) = text.as_bytes().as_chunks::<2>();
-    for (byte, pair) in bytes.iter_mut().zip(pairs) {
-        // Two hexadecimal digits, checked above, so the pair is text and a byte.
-        let digits = std::str::from_utf8(pair).map_err(|_| Error::Hexadecimal(what))?;
-        *byte = u8::from_str_radix(digits, 16).map_err(|_| Error::Hexadecimal(what))?;
-    }
-
-    Ok(bytes)
-}
-
-/// The hexadecimal digits, by their value.
-const HEXADECIMAL_DIGITS: &[u8; 16] = b"0123456789abcdef";
-
-fn encode_hexadecimal(bytes: &[u8]) -> String {
-    let mut text = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        text.push(char::from(HEXADECIMAL_DIGITS[usize::from(byte >> 4)]));
-        text.push(char::from(HEXADECIMAL_DIGITS[usize::from(byte & 0x0f)]));
-    }
-
-    text
-}
-
 /// The table of node ids and stamps a change is encoded with, filled as its registers use them.
 #[derive(Default)]
 struct Table {
-    nodes: Vec<String>,
+    nodes: Vec<NodeId>,
     stamps: Vec<WireStamp>,
-    node_places: HashMap<String, u32>,
-    stamp_places: HashMap<String, u32>,
+    node_places: HashMap<NodeId, u32>,
+    stamp_places: HashMap<Stamp, u32>,
 }
 
 impl Table {
     /// The place of a node id in the table, added when it's the first use.
-    fn place_node(&mut self, node: &str) -> Result<u32, Error> {
+    fn place_node(&mut self, node: &NodeId) -> Result<u32, EncodeError> {
         if let Some(&place) = self.node_places.get(node) {
             return Ok(place);
         }
 
-        let place = u32::try_from(self.nodes.len()).map_err(|_| Error::TooLarge)?;
-        self.nodes.push(node.to_owned());
-        self.node_places.insert(node.to_owned(), place);
+        let place = u32::try_from(self.nodes.len()).map_err(|_| EncodeError::TooLarge)?;
+        self.nodes.push(node.clone());
+        self.node_places.insert(node.clone(), place);
         Ok(place)
     }
 
     /// The place of a stamp in the table, added when it's the first use.
-    fn refer(&mut self, text: &str) -> Result<u32, Error> {
-        if let Some(&place) = self.stamp_places.get(text) {
+    fn refer(&mut self, stamp: &Stamp) -> Result<u32, EncodeError> {
+        if let Some(&place) = self.stamp_places.get(stamp) {
             return Ok(place);
         }
 
-        let stamp: Stamp = text.parse()?;
-        let node = self.place_node(stamp.node.as_str())?;
-        let place = u32::try_from(self.stamps.len()).map_err(|_| Error::TooLarge)?;
+        let node = self.place_node(&stamp.node)?;
+        let place = u32::try_from(self.stamps.len()).map_err(|_| EncodeError::TooLarge)?;
         self.stamps.push(WireStamp {
             time: stamp.time,
             counter: stamp.counter,
             node,
         });
-        self.stamp_places.insert(text.to_owned(), place);
+        self.stamp_places.insert(stamp.clone(), place);
         Ok(place)
     }
 
     fn encode<Value: Clone>(
         &mut self,
         register: &Register<Value>,
-    ) -> Result<Reference<Value>, Error> {
+    ) -> Result<Reference<Value>, EncodeError> {
         Ok(Reference {
             value: register.value.clone(),
             stamp: self.refer(&register.stamp)?,
@@ -221,33 +177,30 @@ impl Table {
     }
 }
 
-/// A received change's table, read back into stamps as the app writes them.
-struct Stamps(Vec<String>);
+/// A received change's table, read back into stamps.
+struct Stamps(Box<[Stamp]>);
 
 impl Stamps {
-    /// The stamps of the table, each checked, and every node id in it, also one no stamp uses.
-    fn read(nodes: &[String], stamps: &[WireStamp]) -> Result<Self, Error> {
-        let nodes = nodes
+    /// The table's stamps, each checked; its node ids were checked as they were read.
+    fn read(nodes: &[NodeId], stamps: &[WireStamp]) -> Result<Self, DecodeError> {
+        let stamps = stamps
             .iter()
-            .map(|text| text.parse())
-            .collect::<Result<Vec<Node>, _>>()?;
-        let mut texts = Vec::with_capacity(stamps.len());
-        for stamp in stamps {
-            let node = usize::try_from(stamp.node)
-                .ok()
-                .and_then(|place| nodes.get(place))
-                .ok_or(Error::StampReference)?;
-            texts.push(Stamp::new(stamp.time, stamp.counter, node.clone())?.to_string());
-        }
-
-        Ok(Self(texts))
+            .map(|stamp| {
+                let node = usize::try_from(stamp.node)
+                    .ok()
+                    .and_then(|place| nodes.get(place))
+                    .ok_or(DecodeError::StampReference)?;
+                Ok(Stamp::new(stamp.time, stamp.counter, node.clone())?)
+            })
+            .collect::<Result<_, DecodeError>>()?;
+        Ok(Self(stamps))
     }
 
-    fn decode<Value>(&self, reference: Reference<Value>) -> Result<Register<Value>, Error> {
+    fn decode<Value>(&self, reference: Reference<Value>) -> Result<Register<Value>, DecodeError> {
         let stamp = usize::try_from(reference.stamp)
             .ok()
             .and_then(|place| self.0.get(place))
-            .ok_or(Error::StampReference)?;
+            .ok_or(DecodeError::StampReference)?;
         Ok(Register {
             value: reference.value,
             stamp: stamp.clone(),
@@ -255,7 +208,7 @@ impl Stamps {
     }
 }
 
-fn encode_activity(table: &mut Table, activity: &Activity) -> Result<WireActivity, Error> {
+fn encode_activity(table: &mut Table, activity: &Activity) -> Result<WireActivity, EncodeError> {
     Ok(WireActivity {
         id: activity.id.clone(),
         name: table.encode(&activity.name)?,
@@ -267,7 +220,7 @@ fn encode_activity(table: &mut Table, activity: &Activity) -> Result<WireActivit
     })
 }
 
-fn encode_block(table: &mut Table, block: &Block) -> Result<WireBlock, Error> {
+fn encode_block(table: &mut Table, block: &Block) -> Result<WireBlock, EncodeError> {
     Ok(WireBlock {
         id: block.id.clone(),
         time: table.encode(&block.time)?,
@@ -275,7 +228,7 @@ fn encode_block(table: &mut Table, block: &Block) -> Result<WireBlock, Error> {
     })
 }
 
-fn encode_settings(table: &mut Table, settings: &Settings) -> Result<WireSettings, Error> {
+fn encode_settings(table: &mut Table, settings: &Settings) -> Result<WireSettings, EncodeError> {
     Ok(WireSettings {
         day_hours: WireDayHours {
             start: table.encode(&settings.day_hours.start)?,
@@ -285,10 +238,10 @@ fn encode_settings(table: &mut Table, settings: &Settings) -> Result<WireSetting
     })
 }
 
-fn encode_device(table: &mut Table, device: &Device) -> Result<WireDevice, Error> {
+fn encode_device(table: &mut Table, device: &Device) -> Result<WireDevice, EncodeError> {
     let membership = &device.membership;
     Ok(WireDevice {
-        key: decode_hexadecimal(&device.id, "device key")?,
+        key: device.id,
         identity: table.encode(&device.identity)?,
         name: table.encode(&device.name)?,
         membership: Reference {
@@ -301,7 +254,7 @@ fn encode_device(table: &mut Table, device: &Device) -> Result<WireDevice, Error
     })
 }
 
-fn encode_change(change: &Change) -> Result<WireChange, Error> {
+fn encode_change(change: &Change) -> Result<WireChange, EncodeError> {
     let mut table = Table::default();
     let activities = change
         .activities
@@ -325,8 +278,8 @@ fn encode_change(change: &Change) -> Result<WireChange, Error> {
         .collect::<Result<_, _>>()?;
     Ok(WireChange {
         version: change.version,
-        nodes: table.nodes,
-        stamps: table.stamps,
+        nodes: table.nodes.into(),
+        stamps: table.stamps.into(),
         activities,
         blocks,
         settings,
@@ -334,7 +287,7 @@ fn encode_change(change: &Change) -> Result<WireChange, Error> {
     })
 }
 
-fn decode_activity(stamps: &Stamps, activity: WireActivity) -> Result<Activity, Error> {
+fn decode_activity(stamps: &Stamps, activity: WireActivity) -> Result<Activity, DecodeError> {
     Ok(Activity {
         id: activity.id,
         name: stamps.decode(activity.name)?,
@@ -346,7 +299,7 @@ fn decode_activity(stamps: &Stamps, activity: WireActivity) -> Result<Activity, 
     })
 }
 
-fn decode_block(stamps: &Stamps, block: WireBlock) -> Result<Block, Error> {
+fn decode_block(stamps: &Stamps, block: WireBlock) -> Result<Block, DecodeError> {
     Ok(Block {
         id: block.id,
         time: stamps.decode(block.time)?,
@@ -354,7 +307,7 @@ fn decode_block(stamps: &Stamps, block: WireBlock) -> Result<Block, Error> {
     })
 }
 
-fn decode_settings(stamps: &Stamps, settings: WireSettings) -> Result<Settings, Error> {
+fn decode_settings(stamps: &Stamps, settings: WireSettings) -> Result<Settings, DecodeError> {
     Ok(Settings {
         day_hours: DayHours {
             start: stamps.decode(settings.day_hours.start)?,
@@ -364,14 +317,14 @@ fn decode_settings(stamps: &Stamps, settings: WireSettings) -> Result<Settings, 
     })
 }
 
-fn decode_device(stamps: &Stamps, device: WireDevice) -> Result<Device, Error> {
+fn decode_device(stamps: &Stamps, device: WireDevice) -> Result<Device, DecodeError> {
     let membership = stamps.decode(device.membership)?;
     if membership.value.proof.is_some() {
-        return Err(Error::Proof);
+        return Err(DecodeError::Proof);
     }
 
     Ok(Device {
-        id: encode_hexadecimal(&device.key),
+        id: device.key,
         identity: stamps.decode(device.identity)?,
         name: stamps.decode(device.name)?,
         membership: Register {
@@ -384,7 +337,7 @@ fn decode_device(stamps: &Stamps, device: WireDevice) -> Result<Device, Error> {
     })
 }
 
-fn decode_change(change: WireChange) -> Result<Change, Error> {
+fn decode_change(change: WireChange) -> Result<Change, DecodeError> {
     let stamps = Stamps::read(&change.nodes, &change.stamps)?;
     Ok(Change {
         version: change.version,
@@ -410,7 +363,7 @@ fn decode_change(change: WireChange) -> Result<Change, Error> {
     })
 }
 
-fn encode_message(message: &Message) -> Result<WireMessage, Error> {
+fn encode_message(message: &Message) -> Result<WireMessage, EncodeError> {
     Ok(match message {
         Message::Hello {
             version,
@@ -419,22 +372,22 @@ fn encode_message(message: &Message) -> Result<WireMessage, Error> {
             received,
         } => WireMessage::Hello {
             version: *version,
-            group: decode_hexadecimal(group_id, "group id")?,
-            counter: check_counter(*counter)?,
-            received: check_counter(*received)?,
+            group: *group_id,
+            counter: *counter,
+            received: *received,
         },
         Message::Rows { change, up_to } => WireMessage::Rows {
             change: encode_change(change)?,
-            up_to: check_counter(*up_to)?,
+            up_to: *up_to,
         },
         Message::Have { received } => WireMessage::Have {
-            received: check_counter(*received)?,
+            received: *received,
         },
         Message::Refused { reason } => WireMessage::Refused { reason: *reason },
     })
 }
 
-fn decode_message(message: WireMessage) -> Result<Message, Error> {
+fn decode_message(message: WireMessage) -> Result<Message, DecodeError> {
     Ok(match message {
         WireMessage::Hello {
             version,
@@ -443,49 +396,47 @@ fn decode_message(message: WireMessage) -> Result<Message, Error> {
             received,
         } => Message::Hello {
             version,
-            group_id: encode_hexadecimal(&group),
-            counter: check_counter(counter)?,
-            received: check_counter(received)?,
+            group_id: group,
+            counter,
+            received,
         },
         WireMessage::Rows { change, up_to } => Message::Rows {
             change: decode_change(change)?,
-            up_to: check_counter(up_to)?,
+            up_to,
         },
-        WireMessage::Have { received } => Message::Have {
-            received: check_counter(received)?,
-        },
+        WireMessage::Have { received } => Message::Have { received },
         WireMessage::Refused { reason } => Message::Refused { reason },
     })
 }
 
 /// Refuses a `Hello` or a `Rows` from a newer app by the version that comes first, before reading
 /// a layout this app may not know.
-fn check_version(bytes: &[u8]) -> Result<(), Error> {
+fn check_version(bytes: &[u8]) -> Result<(), DecodeError> {
     let (tag, rest) = postcard::take_from_bytes::<u32>(bytes)?;
     let ours = match tag {
         HELLO => PROTOCOL_VERSION,
         ROWS => FORMAT_VERSION,
         _ => return Ok(()),
     };
-    let (version, _) = postcard::take_from_bytes::<u32>(rest)?;
+    let (version, _) = postcard::take_from_bytes::<u8>(rest)?;
     if version > ours {
-        return Err(Error::NewerVersion);
+        return Err(DecodeError::NewerVersion);
     }
 
     Ok(())
 }
 
 /// A message's bytes.
-pub(crate) fn encode(message: &Message) -> Result<Vec<u8>, Error> {
-    Ok(postcard::to_allocvec(&encode_message(message)?)?)
+pub(crate) fn encode(message: &Message) -> Result<Vec<u8>, EncodeError> {
+    postcard::to_allocvec(&encode_message(message)?).map_err(EncodeError::Write)
 }
 
 /// A message read from its bytes, all of them.
-pub(crate) fn decode(bytes: &[u8]) -> Result<Message, Error> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<Message, DecodeError> {
     check_version(bytes)?;
     let (message, rest) = postcard::take_from_bytes::<WireMessage>(bytes)?;
     if !rest.is_empty() {
-        return Err(Error::TrailingBytes);
+        return Err(DecodeError::TrailingBytes);
     }
 
     decode_message(message)
@@ -501,6 +452,9 @@ mod test {
     /// `UPDATE_TEST_VECTORS=1 cargo test --locked -p week-budget-planner-protocol` writes them anew from
     /// `build_vectors`, for a deliberate change of the layout; otherwise the tests check against them.
     const VECTORS_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/test-vectors.json");
+
+    /// The highest whole number JavaScript holds exactly, which a counter can't pass.
+    const MAX_COUNTER: u64 = (1 << 53) - 1;
 
     const LOWEST: &str = "0000000000000-000000-";
     const PHONE: &str = "1763200000000-000003-phone";
@@ -644,6 +598,11 @@ mod test {
         postcard::to_allocvec(&WireMessage::Rows { change, up_to }).unwrap()
     }
 
+    /// Raw fields as postcard writes them.
+    fn write(fields: &impl Serialize) -> Vec<u8> {
+        postcard::to_allocvec(fields).unwrap()
+    }
+
     fn build_invalid_bytes() -> Vec<(&'static str, Vec<u8>, &'static str)> {
         let messages = build_valid_messages();
         let find =
@@ -652,25 +611,29 @@ mod test {
         trailing.push(0);
         let mut truncated = find("rows with every kind of row, sharing stamps");
         truncated.pop();
-        let write = |message: &WireMessage| postcard::to_allocvec(message).unwrap();
-        let past_javascript = write(&WireMessage::Have {
-            received: MAX_COUNTER + 1,
-        });
-        let hello = |counter, received| WireMessage::Hello {
-            version: 1,
-            group: [0; 16],
-            counter,
-            received,
-        };
-        let empty_change = || WireChange {
-            version: 1,
-            nodes: Vec::new(),
-            stamps: Vec::new(),
-            activities: Vec::new(),
-            blocks: Vec::new(),
-            settings: None,
-            devices: Vec::new(),
-        };
+        // The types can't hold what no app writes, so these are written as the layout's raw fields:
+        // a message's place, then its fields in order.
+        let past_javascript = write(&(2_u32, MAX_COUNTER + 1));
+        let hello =
+            |counter: u64, received: u64| write(&(0_u32, 1_u8, [0_u8; 16], counter, received));
+        // A Rows with an empty change: its version, four empty lists around no settings, and upTo.
+        let empty_rows = write(&(
+            1_u32,
+            1_u8,
+            0_u8,
+            0_u8,
+            0_u8,
+            0_u8,
+            0_u8,
+            0_u8,
+            MAX_COUNTER + 1,
+        ));
+        let mut invalid_node = find("rows with every kind of row, sharing stamps");
+        let place = invalid_node
+            .windows(5)
+            .position(|window| window == b"phone")
+            .unwrap();
+        invalid_node[place + 3] = b'!';
         vec![
             // What follows the version is no layout this one knows, so the version alone refuses it.
             (
@@ -693,31 +656,24 @@ mod test {
             (
                 "a counter past JavaScript's exact numbers",
                 past_javascript,
-                "counter",
+                "unreadable",
             ),
             (
                 "a hello with a counter past JavaScript's exact numbers",
-                write(&hello(MAX_COUNTER + 1, 0)),
-                "counter",
+                hello(MAX_COUNTER + 1, 0),
+                "unreadable",
             ),
             (
                 "a hello having received past JavaScript's exact numbers",
-                write(&hello(0, MAX_COUNTER + 1)),
-                "counter",
+                hello(0, MAX_COUNTER + 1),
+                "unreadable",
             ),
             (
                 "rows up to a counter past JavaScript's exact numbers",
-                write(&WireMessage::Rows {
-                    change: empty_change(),
-                    up_to: MAX_COUNTER + 1,
-                }),
-                "counter",
+                empty_rows,
+                "unreadable",
             ),
-            (
-                "a node id no app writes, which no stamp uses",
-                encode_altered_rows(|change| change.nodes.push("not valid!".to_owned())),
-                "stamp",
-            ),
+            ("a node id no app writes", invalid_node, "unreadable"),
             (
                 "a register referring past the table",
                 encode_altered_rows(|change| change.blocks[0].time.stamp = 9),
@@ -736,7 +692,7 @@ mod test {
             (
                 "a membership with a proof",
                 encode_altered_rows(|change| {
-                    change.devices[0].membership.value.proof = Some(vec![1, 2, 3]);
+                    change.devices[0].membership.value.proof = Some(Box::new([1, 2, 3]));
                 }),
                 "proof",
             ),
@@ -747,14 +703,14 @@ mod test {
         let valid: Vec<Value> = build_valid_messages()
             .into_iter()
             .map(|(name, message)| {
-                let bytes = encode_hexadecimal(&encode_value(&message));
+                let bytes = crate::hexadecimal::encode(&encode_value(&message));
                 json!({ "name": name, "message": message, "bytes": bytes })
             })
             .collect();
         let invalid: Vec<Value> = build_invalid_bytes()
             .into_iter()
             .map(|(name, bytes, problem)| {
-                json!({ "name": name, "bytes": encode_hexadecimal(&bytes), "problem": problem })
+                json!({ "name": name, "bytes": crate::hexadecimal::encode(&bytes), "problem": problem })
             })
             .collect();
         json!({ "valid": valid, "invalid": invalid })
@@ -769,19 +725,15 @@ mod test {
             .collect()
     }
 
-    fn name_problem(error: &Error) -> &'static str {
+    fn name_problem(error: &DecodeError) -> &'static str {
         match error {
-            Error::NotAMessage(_) => "not-a-message",
-            Error::Unreadable(_) => "unreadable",
-            Error::NewerVersion => "newer-version",
-            Error::TrailingBytes => "trailing-bytes",
-            Error::Stamp(_) => "stamp",
-            Error::StampReference => "stamp-reference",
-            Error::Hexadecimal(_) => "hexadecimal",
-            Error::Proof => "proof",
-            Error::Counter => "counter",
-            Error::TooLarge => "too-large",
-            Error::Write(_) => "write",
+            DecodeError::Unreadable(_) => "unreadable",
+            DecodeError::NewerVersion => "newer-version",
+            DecodeError::TrailingBytes => "trailing-bytes",
+            DecodeError::Stamp(_) => "stamp",
+            DecodeError::StampReference => "stamp-reference",
+            DecodeError::Proof => "proof",
+            DecodeError::Write(_) => "write",
         }
     }
 
@@ -832,13 +784,16 @@ mod test {
 
     #[test]
     fn writes_each_message_with_its_place_first() {
+        let number = |value| ChangeNumber::try_from(value).unwrap();
         let hello = WireMessage::Hello {
-            version: 1,
-            group: [0; 16],
-            counter: 0,
-            received: 0,
+            version: Version::MIN,
+            group: GroupId::default(),
+            counter: number(0),
+            received: number(0),
         };
-        let have = WireMessage::Have { received: 300 };
+        let have = WireMessage::Have {
+            received: number(300),
+        };
         assert_eq!(postcard::to_allocvec(&hello).unwrap()[0], 0);
         assert_eq!(postcard::to_allocvec(&have).unwrap(), [2, 0xac, 0x02]);
     }
@@ -846,11 +801,14 @@ mod test {
     #[test]
     fn writes_a_stamp_once_however_often_it_is_used() {
         let mut table = Table::default();
-        let first = table.refer(PHONE).unwrap();
-        let again = table.refer(PHONE).unwrap();
-        let other = table.refer(LAPTOP).unwrap();
+        let phone: Stamp = PHONE.parse().unwrap();
+        let laptop: Stamp = LAPTOP.parse().unwrap();
+        let first = table.refer(&phone).unwrap();
+        let again = table.refer(&phone).unwrap();
+        let other = table.refer(&laptop).unwrap();
         assert_eq!((first, again, other), (0, 0, 1));
-        assert_eq!(table.nodes, ["phone", "laptop"]);
+        let nodes: Vec<String> = table.nodes.into_iter().map(String::from).collect();
+        assert_eq!(nodes, ["phone", "laptop"]);
         assert_eq!(table.stamps.len(), 2);
     }
 
@@ -887,15 +845,5 @@ mod test {
         ] {
             assert!(crate::encode(&message.to_string()).is_err(), "{message}");
         }
-    }
-
-    #[test]
-    fn reads_and_writes_hexadecimal_keys() {
-        let key = "00ff10ab".repeat(4);
-        let bytes: [u8; 16] = decode_hexadecimal(&key, "group id").unwrap();
-        assert_eq!(encode_hexadecimal(&bytes), key);
-        assert!(decode_hexadecimal::<16>(&key.to_uppercase(), "group id").is_err());
-        assert!(decode_hexadecimal::<16>(&key[1..], "group id").is_err());
-        assert!(decode_hexadecimal::<16>(&"g".repeat(32), "group id").is_err());
     }
 }

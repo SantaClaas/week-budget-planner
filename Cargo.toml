@@ -45,8 +45,12 @@ tracing-subscriber = { version = "=0.3.23", default-features = false, features =
   "json",
   "std",
 ] }
+# A device's relay, checked as the app checks it: an http or https URL as the WHATWG URL Standard
+# writes it, which url implements; iroh already uses it.
+url = "=2.5.9"
 # The sync protocol's messages and wire format, shared by the crates that speak it.
-week-budget-planner-protocol = { path = "crates/protocol" }
+# An exact version as well as the path, so cargo-deny doesn't take it for a wildcard (`*`).
+week-budget-planner-protocol = { path = "crates/protocol", version = "=0.1.0" }
 # The transport's bindings to JavaScript, at the version wasm-bindgen-cli has to match.
 wasm-bindgen = "=0.2.130"
 wasm-bindgen-futures = "=0.4.80"

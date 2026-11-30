@@ -60,9 +60,18 @@ impl Failure {
     }
 }
 
-impl From<week_budget_planner_protocol::Error> for Failure {
-    fn from(error: week_budget_planner_protocol::Error) -> Self {
-        let is_newer = matches!(error, week_budget_planner_protocol::Error::NewerVersion);
+impl From<week_budget_planner_protocol::EncodeError> for Failure {
+    fn from(error: week_budget_planner_protocol::EncodeError) -> Self {
+        Self::new(Type::Invalid, error)
+    }
+}
+
+impl From<week_budget_planner_protocol::DecodeError> for Failure {
+    fn from(error: week_budget_planner_protocol::DecodeError) -> Self {
+        let is_newer = matches!(
+            error,
+            week_budget_planner_protocol::DecodeError::NewerVersion
+        );
         Self::new(
             if is_newer {
                 Type::NewerVersion

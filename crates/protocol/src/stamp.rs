@@ -5,6 +5,7 @@
 use std::fmt::{self, Display};
 use std::str::FromStr;
 
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 /// The latest time a stamp can hold: 13 digits of milliseconds.
@@ -20,16 +21,25 @@ const MAX_NODE_CHARACTERS: usize = 40;
 pub struct Invalid(String);
 
 /// A node id: up to 40 ASCII letters and digits, empty only in the lowest stamp.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) struct Node(String);
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub(crate) struct NodeId(Box<str>);
 
-impl Node {
-    pub(crate) fn as_str(&self) -> &str {
-        &self.0
+impl TryFrom<String> for NodeId {
+    type Error = Invalid;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        text.parse()
     }
 }
 
-impl FromStr for Node {
+impl From<NodeId> for String {
+    fn from(node: NodeId) -> Self {
+        node.0.into()
+    }
+}
+
+impl FromStr for NodeId {
     type Err = Invalid;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
@@ -39,21 +49,23 @@ impl FromStr for Node {
             return Err(Invalid(text.to_owned()));
         }
 
-        Ok(Self(text.to_owned()))
+        Ok(Self(text.into()))
     }
 }
 
-/// A stamp's parts.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+/// A stamp's parts. In JSON it's the text the app writes, read and written through `FromStr` and
+/// `Display`, so a stamp the app couldn't have written isn't read at all.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub(crate) struct Stamp {
     pub(crate) time: u64,
     pub(crate) counter: u32,
-    pub(crate) node: Node,
+    pub(crate) node: NodeId,
 }
 
 impl Stamp {
     /// The stamp of these parts, when each is in range and only the lowest stamp lacks a node id.
-    pub(crate) fn new(time: u64, counter: u32, node: Node) -> Result<Self, Invalid> {
+    pub(crate) fn new(time: u64, counter: u32, node: NodeId) -> Result<Self, Invalid> {
         let is_lowest = time == 0 && counter == 0;
         let is_valid =
             time <= MAX_TIME && counter <= MAX_COUNTER && (is_lowest || !node.0.is_empty());
@@ -93,6 +105,20 @@ impl FromStr for Stamp {
     }
 }
 
+impl TryFrom<String> for Stamp {
+    type Error = Invalid;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        text.parse()
+    }
+}
+
+impl From<Stamp> for String {
+    fn from(stamp: Stamp) -> Self {
+        stamp.to_string()
+    }
+}
+
 impl Display for Stamp {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
@@ -112,7 +138,7 @@ mod test {
         let stamp: Stamp = "1763200000000-000003-K7dq9".parse().unwrap();
         assert_eq!(stamp.time, 1_763_200_000_000);
         assert_eq!(stamp.counter, 3);
-        assert_eq!(stamp.node.as_str(), "K7dq9");
+        assert_eq!(stamp.node, "K7dq9".parse().unwrap());
         assert_eq!(stamp.to_string(), "1763200000000-000003-K7dq9");
     }
 
@@ -139,7 +165,7 @@ mod test {
 
     #[test]
     fn refuses_parts_out_of_range() {
-        let node: Node = "node".parse().unwrap();
+        let node: NodeId = "node".parse().unwrap();
         assert!(Stamp::new(MAX_TIME + 1, 0, node.clone()).is_err());
         assert!(Stamp::new(0, MAX_COUNTER + 1, node).is_err());
         assert!(Stamp::new(1, 0, "".parse().unwrap()).is_err());
