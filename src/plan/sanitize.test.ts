@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import exampleWeek from "../../examples/example-week.json";
 import { sanitizePlan } from "./sanitize.ts";
 import { createPredictableIds } from "./test-data.ts";
-import { PALETTE, SHAPES } from "./activity/look.ts";
+import { PALETTE, SHAPES } from "./activity/library.ts";
 
 const readDayHours = (input: unknown) => sanitizePlan(input, createPredictableIds()).dayHours;
 

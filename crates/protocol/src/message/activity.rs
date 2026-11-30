@@ -10,8 +10,8 @@ use super::Register;
 use super::name::Name;
 use super::week::{MINUTES_PER_DAY, MINUTES_PER_SLOT, MINUTES_PER_WEEK};
 
-// `Hue` and `Shape`, generated from look.json, which the app's tests hold equal to
-// src/plan/activity/look.ts (see build.rs).
+// `Hue` and `Shape`, generated from src/plan/activity/look.json, the one list the app's constants
+// come from too (see build.rs).
 include!(concat!(env!("OUT_DIR"), "/look.rs"));
 
 /// An id as the app keeps it: 1 to 40 characters, counted as JavaScript counts a string's length.

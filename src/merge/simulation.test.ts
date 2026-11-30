@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import exampleWeek from "../../examples/example-week.json";
 import type { Activity } from "../plan/activity/index.ts";
 import * as activityList from "../plan/activity/list.ts";
-import { DEFAULT_SHAPES, PALETTE } from "../plan/activity/look.ts";
+import { DEFAULT_SHAPES } from "../plan/activity/look.ts";
 import type { Block } from "../plan/block/index.ts";
 import { createEmptyPlan, type Plan } from "../plan/index.ts";
 import { sanitizePlan } from "../plan/sanitize.ts";
@@ -27,6 +27,7 @@ import {
   sanitizeEnd as sanitizeDayEnd,
   sanitizeStart as sanitizeDayStart,
 } from "../plan/day-hours.ts";
+import { PALETTE } from "../plan/activity/library.ts";
 
 /** How many runs, each with its own seed, and how many of them one test makes. */
 const RUNS = 400;
