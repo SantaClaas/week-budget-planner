@@ -63,6 +63,7 @@ url = "=2.5.9"
 # The sync protocol's messages and wire format, shared by the crates that speak it.
 # An exact version as well as the path, so cargo-deny doesn't take it for a wildcard (`*`).
 week-budget-planner-protocol = { path = "crates/protocol", version = "=0.1.0" }
+# The browser's transport, which the server's relay is tested with natively.
 week-budget-planner-transport = { path = "crates/transport", version = "=0.1.0" }
 # The transport's bindings to JavaScript, at the version wasm-bindgen-cli has to match.
 wasm-bindgen = "=0.2.130"
