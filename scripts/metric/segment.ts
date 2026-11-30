@@ -77,26 +77,3 @@ export function findTypeScriptSegment(path: string): Segment | undefined {
 
   return undefined;
 }
-
-/**
- * Whether a repository-relative path is a Rust source file in the Cargo workspace.
- *
- * @param path - Path relative to the repository root.
- */
-export function isRustSourceFile(path: string): boolean {
-  const normalized = normalizePath(path);
-  return normalized.startsWith("crates/") && normalized.endsWith(".rs");
-}
-
-/**
- * Whether a Rust file consists purely of tests by its path (integration tests or `*_test.rs`).
- * Inline `#[cfg(test)]` modules inside other files are separated during parsing.
- *
- * @param path - Path relative to the repository root.
- */
-export function isRustTestFile(path: string): boolean {
-  const normalized = normalizePath(path);
-  if (!isRustSourceFile(normalized)) return false;
-
-  return /^crates\/[^/]+\/tests\//u.test(normalized) || normalized.endsWith("_test.rs");
-}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findTypeScriptSegment, isRustSourceFile, isRustTestFile } from "./segment.ts";
+import { findTypeScriptSegment } from "./segment.ts";
 
 describe("segment classification", () => {
   it("classifies shipped app code separately from tests and tooling", () => {
@@ -29,15 +29,5 @@ describe("segment classification", () => {
     expect(findTypeScriptSegment("dist/index.js")).toBeUndefined();
     expect(findTypeScriptSegment("docs/METRICS.md")).toBeUndefined();
     expect(findTypeScriptSegment("scripts/material-shapes/Main.kt")).toBeUndefined();
-  });
-
-  it("identifies Rust workspace files and test-only Rust paths", () => {
-    expect(isRustSourceFile("crates/server/src/main.rs")).toBe(true);
-    expect(isRustSourceFile("crates/transport/src/lib.rs")).toBe(true);
-    expect(isRustSourceFile("src/main.rs")).toBe(false);
-
-    expect(isRustTestFile("crates/server/src/relay/transport_test.rs")).toBe(true);
-    expect(isRustTestFile("crates/server/tests/integration.rs")).toBe(true);
-    expect(isRustTestFile("crates/server/src/relay.rs")).toBe(false);
   });
 });

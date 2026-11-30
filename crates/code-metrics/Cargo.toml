@@ -1,0 +1,16 @@
+[package]
+name = "week-budget-planner-code-metrics"
+description = "Measures the workspace's Rust for docs/METRICS.md with rust-analyzer's parser (see crates/code-metrics/README.md)."
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ra_ap_syntax.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
