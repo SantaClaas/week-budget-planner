@@ -2,7 +2,7 @@
 # built with pnpm and doesn't depend on any of this.
 [workspace]
 resolver = "3"
-members = ["crates/server", "crates/transport"]
+members = ["crates/code-metrics", "crates/server", "crates/transport"]
 
 [workspace.package]
 edition = "2024"
@@ -26,6 +26,10 @@ iroh-relay = { version = "=1.5.0", default-features = false, features = ["server
 n0-error = "=1.0.3"
 # Timeouts that work in the browser, where tokio's timers don't; iroh uses it too.
 n0-future = "=0.3.2"
+# rust-analyzer's lossless parser, which keeps comments, for the code metrics (crates/code-metrics).
+ra_ap_syntax = "=0.0.363"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
 thiserror = "=2.0.21"
 tokio = { version = "=1.54.1", features = ["macros", "net", "rt-multi-thread", "signal"] }
 tower = { version = "=0.5.3", default-features = false, features = ["util"] }
