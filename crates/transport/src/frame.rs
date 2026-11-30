@@ -1,6 +1,10 @@
 //! Frames: how one message's bytes travel on a stream that carries many, each after its length.
 //! A stream is only bytes in order, with nothing to say where one message ends and the next begins,
 //! so each goes as its length, 4 bytes big-endian, and then the bytes themselves.
+//!
+//! Our own rather than tokio-util's `LengthDelimitedCodec`: that works on tokio's `AsyncRead`,
+//! which iroh's stream in the browser would need an adapter for, and a frame half received when a
+//! deadline passes has to stay for the next read, which the stream's own buffer does.
 
 use thiserror::Error;
 
