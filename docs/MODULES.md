@@ -21,6 +21,7 @@ flowchart LR
   module_font["font"]
   module_icons["icons"]
   module_index["index"]
+  module_indexed_database["indexed-database"]
   module_keeping["keeping"]
   module_layout["layout"]
   module_merge["merge"]
@@ -71,6 +72,7 @@ flowchart LR
   module_database --> module_result
   module_database --> module_sync
   module_device --> module_brand
+  module_device --> module_indexed_database
   module_device --> module_result
   module_index --> module_App
   module_index --> module_font
@@ -78,6 +80,7 @@ flowchart LR
   module_index --> module_layout
   module_index --> module_polyfill
   module_index --> module_trusted_html
+  module_indexed_database --> module_result
   module_keeping --> module_download
   module_keeping --> module_icons
   module_keeping --> module_plan
