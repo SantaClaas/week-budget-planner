@@ -901,3 +901,32 @@ describe("self-service protocol state machine", () => {
     ]);
   });
 });
+
+describe("a device that just joined", () => {
+  it("takes the device that let it in as in the group, until its list arrives", () => {
+    const phone = createGroupState(phoneRow.id, [phoneRow, laptopRow]);
+    // The laptop's list is empty: it joined through the phone a moment ago.
+    const empty = createGroupState(laptopRow.id, [], createEmptyPlan());
+    const laptop = createProtocolState({
+      self: laptopRow.id,
+      groupId,
+      rows: empty.rows,
+      origins: empty.origins,
+      counter: empty.counter,
+      sponsor: phoneRow.id,
+    });
+
+    const opened = stepProtocol(laptop, { type: "connected", peer: phoneRow.id });
+    expect(findSent(opened.effects)).toEqual([expect.objectContaining({ type: "hello" })]);
+
+    const synced = syncPeers(phone, laptop);
+    expect(readPlan(synced.second.rows)).toEqual(readPlan(synced.first.rows));
+    expect(synced.second.rows.devices.has(phoneRow.id)).toBe(true);
+  });
+
+  it("closes a stranger without a sponsor, as before", () => {
+    const empty = createGroupState(laptopRow.id, [], createEmptyPlan());
+    const opened = stepProtocol(empty, { type: "connected", peer: phoneRow.id });
+    expect(opened.effects).toEqual([{ type: "close", peer: phoneRow.id }]);
+  });
+});

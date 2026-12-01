@@ -70,6 +70,8 @@ export type ProtocolState = {
   /** Currently open connections. */
   readonly peers: ReadonlyMap<DeviceKey, PeerConnection>;
   readonly status: SyncStatus;
+  /** The device that let this one join, taken as in the group until the list holds its row. */
+  readonly sponsor?: DeviceKey;
 };
 
 /** What can happen to the state machine. */
@@ -117,10 +119,16 @@ const readProgress = (
 const findHigher = (first: ChangeNumber, second: ChangeNumber): ChangeNumber =>
   first > second ? first : second;
 
-/** Whether `device` is currently in the group (a member or a temporary window, not removed). */
-const isInGroup = (rows: Rows, device: DeviceKey): boolean => {
-  const row = rows.devices.get(device);
-  return row !== undefined && row.membership.value.status !== "removed";
+/**
+ * Whether `device` is currently in the group (a member or a temporary window, not removed), as the
+ * device list says, or as the device that let this one in, until the list holds its row: a device
+ * that just joined has an empty list, and gets it from that device first.
+ */
+const isInGroup = (state: ProtocolState, device: DeviceKey): boolean => {
+  const row = state.rows.devices.get(device);
+  if (row === undefined) return device === state.sponsor;
+
+  return row.membership.value.status !== "removed";
 };
 
 /** Whether `device` is explicitly marked removed in the device list. */
@@ -212,7 +220,7 @@ function updatePeers(
   const peers = new Map(state.peers);
   const effects: ProtocolEffect[] = [...prefix];
   for (const [peer, connection] of listSortedPeers(state.peers)) {
-    if (!isInGroup(state.rows, peer)) {
+    if (!isInGroup(state, peer)) {
       peers.delete(peer);
       if (isRemovedDevice(state.rows, peer)) {
         effects.push({ type: "send", peer, message: { type: "refused", reason: "not-in-group" } });
@@ -255,7 +263,7 @@ function handleConnected(state: ProtocolState, peer: DeviceKey): StepResult {
     };
   }
 
-  if (!isInGroup(state.rows, peer)) return { state, effects: [{ type: "close", peer }] };
+  if (!isInGroup(state, peer)) return { state, effects: [{ type: "close", peer }] };
 
   const peers = new Map<DeviceKey, PeerConnection>([
     ...state.peers,
@@ -378,7 +386,7 @@ function handleRows(
     nextState.rows.devices.get(nextState.self)?.membership.value.status === "removed";
   if (isSelfRemoved) return stopSyncing(nextState, effects);
 
-  if (isInGroup(nextState.rows, peer)) {
+  if (isInGroup(nextState, peer)) {
     effects.push({ type: "send", peer, message: { type: "have", received } });
   }
 
@@ -471,6 +479,8 @@ export function createProtocolState(initial: {
   readonly origins: Origins;
   readonly counter: ChangeNumber;
   readonly progress?: ReadonlyMap<DeviceKey, PeerProgress>;
+  /** The device that let this one join just now, whose row the list doesn't hold yet. */
+  readonly sponsor?: DeviceKey;
 }): ProtocolState {
   return {
     self: initial.self,
@@ -480,6 +490,7 @@ export function createProtocolState(initial: {
     counter: initial.counter,
     progress: new Map(initial.progress ?? []),
     peers: new Map(),
+    ...(initial.sponsor === undefined ? {} : { sponsor: initial.sponsor }),
     status:
       initial.rows.devices.get(initial.self)?.membership.value.status === "removed"
         ? "removed"
