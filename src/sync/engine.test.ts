@@ -28,7 +28,7 @@ import {
   noteAction,
   parseChangeNumber,
 } from "./origin.ts";
-import { admit } from "./join/admit.ts";
+import { admit, type OpenCode } from "./join/admit.ts";
 import { request } from "./join/request.ts";
 import type { PeerProgress } from "./protocol.ts";
 
@@ -493,7 +493,8 @@ describe("joining with a code", () => {
 
   /** The phone, in a group of one, letting in whoever the test's `confirm` lets in. */
   function startPhone(network: Network, confirm: () => boolean) {
-    let isOpen = true;
+    const code: OpenCode = { secret, confirm: () => Promise.resolve(confirm()) };
+    let open: OpenCode | undefined = code;
     const keeper: { current?: MemoryKeeper } = {};
     const phone = startDevice(network, phoneRow, createStored(workPlan, [phoneRow]), {
       admit: (peer, channel) =>
@@ -502,11 +503,12 @@ describe("joining with a code", () => {
             self: phoneRow.id,
             groupId: GROUP_ID,
             timeout: 1000,
-            readSecret: () => (isOpen ? secret : undefined),
-            useSecret: () => {
-              isOpen = false;
+            readCode: () => open,
+            useCode: (used) => {
+              const isOpen = open === used;
+              open = undefined;
+              return isOpen;
             },
-            confirm: () => Promise.resolve(confirm()),
             addDevice: (device) =>
               requireValue(keeper.current, "keeper").addDevice(device, 1_764_000_000_600),
           },
@@ -519,15 +521,19 @@ describe("joining with a code", () => {
   }
 
   /** The laptop asking to join through the phone, with the code's secret `withSecret`. */
-  async function askToJoin(network: Network, withSecret: Uint8Array<ArrayBuffer>) {
-    network.setOnline(laptopRow.id, true);
-    const channel = await network.createLink(laptopRow.id).connect(phoneRow.id, 1000);
+  async function askToJoin(
+    network: Network,
+    withSecret: Uint8Array<ArrayBuffer>,
+    row: DeviceRow = laptopRow,
+  ) {
+    network.setOnline(row.id, true);
+    const channel = await network.createLink(row.id).connect(phoneRow.id, 1000);
     if (typeof channel === "string") throw new TypeError(`Not connected: ${channel}.`);
 
     const comparisons: string[] = [];
     const joined = await request(
       {
-        self: laptopRow.id,
+        self: row.id,
         inviting: phoneRow.id,
         secret: withSecret,
         name,
@@ -571,6 +577,60 @@ describe("joining with a code", () => {
     startPhone(network, () => false);
     expect((await askToJoin(network, secret)).joined).toBe("not-confirmed");
     expect((await askToJoin(network, secret)).joined).toBe("invalid-code");
+  });
+
+  it("lets in one device of two that try the same code at once", async () => {
+    const network = new Network();
+    startPhone(network, () => true);
+    const tablet = createDevice("c", createStamp(1_764_000_000_000, 0, "phone"));
+    const results = (
+      await Promise.all([askToJoin(network, secret), askToJoin(network, secret, tablet)])
+    ).map((asked) => asked.joined);
+    expect(results).toContainEqual({ groupId: GROUP_ID });
+    expect(results).toContain("invalid-code");
+  });
+
+  it("tells a removed device it was removed, also while codes are let in", async () => {
+    const network = new Network();
+    const removedLaptop: DeviceRow = {
+      ...laptopRow,
+      membership: {
+        value: { status: "removed", proof: null },
+        stamp: createStamp(1_764_000_000_400, 0, "phone"),
+      },
+    };
+    const phone = startPhone(network, () => true);
+    await phone.keeper.addDevice(
+      {
+        id: removedLaptop.id,
+        identity: removedLaptop.identity.value,
+        name: removedLaptop.name.value,
+        membership: removedLaptop.membership.value,
+      },
+      1_764_000_000_400,
+    );
+    const laptop = startDevice(network, laptopRow, createStored(workPlan, [phoneRow, laptopRow]));
+
+    await vi.waitFor(() => {
+      expect(laptop.statuses.at(-1)).toBe("removed");
+    });
+  });
+
+  it("reaches the device it joined through after a reload, before the list arrived", async () => {
+    const network = new Network();
+    const phone = startDevice(network, phoneRow, createStored(workPlan, [phoneRow, laptopRow]));
+    await vi.waitFor(() => {
+      expect(phone.statuses).toEqual(["alone"]);
+    });
+    // The laptop was let in and reloaded before the phone's list reached it.
+    const laptop = startDevice(network, laptopRow, createStored(createEmptyPlan(), []), {
+      sponsor: phoneRow.id,
+    });
+
+    await vi.waitFor(() => {
+      expect(readNames(laptop)).toEqual(["Work"]);
+      expect(laptop.keeper.stored.rows.devices.has(phoneRow.id)).toBe(true);
+    });
   });
 
   it("declines a proof made with another secret", async () => {

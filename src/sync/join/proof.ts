@@ -5,7 +5,7 @@
  *   the label "week-budget-planner join 1" in UTF-8, the inviting device's key and the new device's
  *   key, 32 bytes each. The keys make it good for this one connection only, and the secret never
  *   travels. It's checked with `crypto.subtle.verify`, which takes as long whichever byte differs.
- * - **The comparison code** both devices show, so the person can check that the device asking is
+ * - **The comparison digits** both devices show, so the person can check that the device asking is
  *   the one in their hand: the first 4 bytes of SHA-256 over the label
  *   "week-budget-planner compare 1" and the same two keys, as a whole number big-endian, modulo a
  *   million, as six digits. A device that connected with the code from somewhere else has another
@@ -56,12 +56,20 @@ export async function sign(secret: Uint8Array<ArrayBuffer>, keys: Keys): Promise
   return encodeHexadecimal(new Uint8Array(signature));
 }
 
-/** Whether a received proof is the one the code's secret makes for these two keys. */
+/** A proof as `sign` writes it: 64 lowercase hexadecimal digits, 32 bytes. */
+const PROOF = /^[0-9a-f]{64}$/u;
+
+/**
+ * Whether a received proof is the one the code's secret makes for these two keys. Anything but 64
+ * lowercase hexadecimal digits isn't, here as where the message is read.
+ */
 export async function verify(
   secret: Uint8Array<ArrayBuffer>,
   keys: Keys,
   proof: string,
 ): Promise<boolean> {
+  if (!PROOF.test(proof)) return false;
+
   return crypto.subtle.verify(
     "HMAC",
     await importSecret(secret),

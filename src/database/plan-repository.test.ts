@@ -806,7 +806,7 @@ describe("dropping the rows to take a group's plan", () => {
     await save(database, (plan) => ({ ...plan, activities: plan.activities.slice(1) }));
     const before = await loadRows(database);
 
-    expect(await dropRows(database)).toBe("dropped");
+    expect(await dropRows(database, true)).toBe("dropped");
 
     const after = await loadRows(database);
     expect(after.rows.activities.size).toBe(0);
@@ -814,5 +814,36 @@ describe("dropping the rows to take a group's plan", () => {
     expect(after.isStored).toBe(false);
     expect(after.node).toEqual(before.node);
     expect(after.counter).toBe(before.counter);
+  });
+});
+
+describe("dropping what doesn't carry over to add this plan to a group's", () => {
+  it("drops the device list and the progress, and keeps the plan", async () => {
+    const { database } = await openTestDatabase();
+    await save(database, createExample);
+    const device = createDevice("d");
+    await saveDevice(
+      database,
+      {
+        id: device.id,
+        identity: device.identity.value,
+        name: device.name.value,
+        membership: device.membership.value,
+      },
+      NOW,
+      createNodeId,
+    );
+    await saveProgress(database, device.id, {
+      received: createChangeNumber(2),
+      delivered: createChangeNumber(3),
+    });
+    const before = await loadRows(database);
+
+    expect(await dropRows(database, false)).toBe("dropped");
+
+    const after = await loadRows(database);
+    expect(after.rows.devices.size).toBe(0);
+    expect(await loadProgress(database)).toEqual(new Map());
+    expect(readPlan(after.rows)).toEqual(readPlan(before.rows));
   });
 });

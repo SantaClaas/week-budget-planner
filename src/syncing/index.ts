@@ -35,7 +35,7 @@ import {
   type Keeper,
 } from "../sync/engine.ts";
 import * as group from "../sync/group.ts";
-import { admit, type JoinRequest } from "../sync/join/admit.ts";
+import { admit, type JoinRequest, type OpenCode } from "../sync/join/admit.ts";
 import * as joinCode from "../sync/join/code.ts";
 import { request, type RequestProblem } from "../sync/join/request.ts";
 import { create as createLink, PROTOCOL } from "../sync/link.ts";
@@ -64,13 +64,7 @@ const CONFIRMATION_TIMEOUT_MILLISECONDS = 5 * 60_000;
  * This tab's open code, while syncing runs here: its secret, until when it works, and who decides
  * on the device that comes with it. It works once.
  */
-let invitation:
-  | {
-      readonly secret: Uint8Array<ArrayBuffer>;
-      readonly expiresAt: Temporal.Instant;
-      confirm(request: JoinRequest): Promise<boolean>;
-    }
-  | undefined;
+let invitation: (OpenCode & { readonly expiresAt: Temporal.Instant }) | undefined;
 /** This device's key, while syncing runs in this tab. */
 let runningAs: DeviceKey | undefined;
 
@@ -114,16 +108,21 @@ function waitForAbort(signal: AbortSignal): Promise<"aborted"> {
 }
 
 /**
- * Starts this browser's node on the relay of the app's own origin, trying again while it can't be
- * reached, and gives back its key, or undefined once `signal` aborts.
+ * Starts this browser's node on the relay of the app's own origin, and gives back its key.
+ *
+ * @param isRetried - Whether to try again every few minutes while the relay can't be reached, as
+ *   syncing in the background does; joining, which a person waits for, tries once.
+ * @returns The key, "unreachable" after one attempt that isn't retried, or "stopped" once
+ *   `signal` aborts.
  */
 async function spawn(
   transport: Transport,
   secret: key.NodeSecret,
   options: Options,
-): Promise<DeviceKey | undefined> {
+  isRetried: boolean,
+): Promise<DeviceKey | "unreachable" | "stopped"> {
   for (;;) {
-    if (options.signal.aborted) return undefined;
+    if (options.signal.aborted) return "stopped";
 
     // oxlint-disable-next-line no-await-in-loop -- one attempt at a time, then a wait before the next.
     const spawned = await transport.spawn(
@@ -132,9 +131,16 @@ async function spawn(
       [PROTOCOL],
       ATTEMPT_TIMEOUT_MILLISECONDS,
     );
-    if (typeof spawned !== "string") return parseDeviceKey(spawned.nodeId);
+    if (typeof spawned !== "string") {
+      const self = parseDeviceKey(spawned.nodeId);
+      if (self === undefined) throw new Error(`The transport gave a node id that isn't a key.`);
+
+      return self;
+    }
 
     options.onStatus("unreachable");
+    if (!isRetried) return "unreachable";
+
     // oxlint-disable-next-line no-await-in-loop -- the wait between two attempts.
     await wait(RETRY_INTERVAL_MILLISECONDS, options.signal);
   }
@@ -176,7 +182,7 @@ async function runEngine(
   self: DeviceKey,
   groupId: group.GroupId,
   options: Options,
-  joinedThrough?: { peer: DeviceKey; channel: Channel },
+  joining: { joinedThrough?: { peer: DeviceKey; channel: Channel }; sponsor?: DeviceKey } = {},
 ): Promise<"stopped"> {
   const keeper = createKeeper();
   const progress = await loadSyncProgress();
@@ -201,26 +207,27 @@ async function runEngine(
     onStatus: (status) => {
       options.onStatus(status);
     },
-    admit: (peer, channel) => {
-      // The code this admission used up, whose `confirm` decides on the device.
-      let used: typeof invitation;
-      return admit(
+    admit: (peer, channel) =>
+      admit(
         {
           self,
           groupId,
-          timeout: CONFIRMATION_TIMEOUT_MILLISECONDS,
-          readSecret: () => {
+          timeout: ATTEMPT_TIMEOUT_MILLISECONDS,
+          readCode: () => {
             const open = invitation;
             const isOpen =
               open !== undefined &&
               Temporal.Instant.compare(Temporal.Now.instant(), open.expiresAt) < 0;
-            return isOpen ? open.secret : undefined;
+            return isOpen ? open : undefined;
           },
-          useSecret: () => {
-            used = invitation;
-            invitation = undefined;
+          useCode: (code) => {
+            const isOpen =
+              invitation === code &&
+              Temporal.Instant.compare(Temporal.Now.instant(), invitation.expiresAt) < 0;
+            if (isOpen) invitation = undefined;
+
+            return isOpen;
           },
-          confirm: async (joining) => (await used?.confirm(joining)) ?? false,
           addDevice: async (device) => {
             const saved = await saveDeviceRow(device, Temporal.Now.instant());
             if (saved === "newer-version") throw new Error("A newer version runs in another tab.");
@@ -230,9 +237,8 @@ async function runEngine(
         },
         peer,
         channel,
-      );
-    },
-    ...(joinedThrough === undefined ? {} : { joinedThrough }),
+      ),
+    ...joining,
   });
   runningAs = self;
   cleanup.defer(async () => {
@@ -277,16 +283,26 @@ function readOwnRelay(): Relay {
 async function run(
   secret: key.NodeSecret,
   groupId: group.GroupId,
+  sponsor: DeviceKey | undefined,
   options: Options,
 ): Promise<"stopped"> {
   await using cleanup = new AsyncDisposableStack();
   const transport = startTransport();
   cleanup.defer(async () => void (await transport.stop()));
-  const self = await spawn(transport, secret, options);
-  if (self === undefined) return "stopped";
+  const self = await spawn(transport, secret, options, true);
+  if (self === "stopped" || self === "unreachable") return "stopped";
 
-  await addToDeviceList(createKeeper(), self, readOwnRelay());
-  return await runEngine(cleanup, transport, self, groupId, options);
+  // A device that joined is put on the list by the device it joined through.
+  if (sponsor === undefined) await addToDeviceList(createKeeper(), self, readOwnRelay());
+
+  return await runEngine(
+    cleanup,
+    transport,
+    self,
+    groupId,
+    options,
+    sponsor === undefined ? {} : { sponsor },
+  );
 }
 
 /**
@@ -304,8 +320,11 @@ export async function start(options: Options): Promise<Result<"started", "off" |
 
   if (typeof secret === "string") return secret;
 
+  const sponsor = await group.loadSponsor();
   navigator.locks
-    .request(LOCK_NAME, { signal: options.signal }, () => run(secret, groupId, options))
+    .request(LOCK_NAME, { signal: options.signal }, () =>
+      run(secret, groupId, sponsor === "unavailable" ? undefined : sponsor, options),
+    )
     .catch((error: unknown) => {
       // Stopping while still waiting for the lock leaves the queue, which rejects the request.
       if (error instanceof DOMException && error.name === "AbortError") return;
@@ -369,20 +388,102 @@ type JoinProblem =
   | RequestProblem
   | key.KeyProblem
   | "invalid-code"
+  /** This browser's node couldn't reach the relay. */
+  | "unreachable"
   /** A code for a relay other than the app's own, which the transport can't reach yet. */
   | "other-relay"
   /** This device syncs in a group already. */
-  | "already-in-group";
+  | "already-in-group"
+  /** Joining was stopped before it ended. */
+  | "stopped";
 
 /**
  * Whether the plan here is one nobody chose: an example week nobody kept, or an empty plan, which
- * joining drops without asking.
+ * joining drops without asking, or "newer-version" when a newer version of the app runs.
  */
-async function isPlanUnchosen(): Promise<boolean> {
+async function isPlanUnchosen(): Promise<boolean | "newer-version"> {
   const loaded = await createStore().load();
-  if (loaded === "newer-version") return false;
+  if (loaded === "newer-version") return loaded;
 
   return loaded.plan.exampleLoadedAt !== null || loaded.plan.activities.length === 0;
+}
+
+/**
+ * Decides what happens to the plan here, before anything is sent: "group" drops it for the
+ * group's, "both" keeps it to add to the group's.
+ */
+async function choosePlan(options: JoinOptions): Promise<"group" | "both" | "newer-version"> {
+  const isUnchosen = await isPlanUnchosen();
+  if (isUnchosen === "newer-version") return isUnchosen;
+
+  return isUnchosen ? "group" : options.choosePlan();
+}
+
+/**
+ * Joins on a connection to the device the code came from, in the tab that holds syncing's lock,
+ * and syncs from then on: what `join` runs once the plan here is decided.
+ *
+ * @param settle - Gives `join` its outcome, as soon as it's known, while syncing goes on.
+ */
+async function runJoin(
+  read: joinCode.Invitation,
+  secret: key.NodeSecret,
+  plan: "group" | "both",
+  options: JoinOptions,
+  settle: (outcome: Result<"joined", JoinProblem>) => void,
+): Promise<"stopped"> {
+  await using cleanup = new AsyncDisposableStack();
+  const transport = startTransport();
+  cleanup.defer(async () => void (await transport.stop()));
+  const self = await spawn(transport, secret, options, false);
+  if (self === "stopped" || self === "unreachable") {
+    settle(self === "stopped" ? "stopped" : "unreachable");
+    return "stopped";
+  }
+
+  const channel = await createLink(transport).connect(read.key, ATTEMPT_TIMEOUT_MILLISECONDS);
+  if (typeof channel === "string") {
+    settle(channel === "newer-version" ? channel : "no-answer");
+    return "stopped";
+  }
+
+  cleanup.defer(() => channel.close());
+  const joined = await request(
+    {
+      self,
+      inviting: read.key,
+      secret: read.secret,
+      name: nameBrowser(navigator.userAgent),
+      relay: readOwnRelay(),
+      timeout: CONFIRMATION_TIMEOUT_MILLISECONDS,
+      showComparison: (comparison) => {
+        options.showComparison(comparison);
+      },
+    },
+    channel,
+  );
+  if (typeof joined === "string") {
+    settle(joined);
+    return "stopped";
+  }
+
+  // The device list and the progress of another group never carry over; the plan does, if chosen.
+  const dropped = await dropPlan({ isPlanDropped: plan === "group" });
+  if (dropped === "newer-version") {
+    settle(dropped);
+    return "stopped";
+  }
+
+  const kept = await group.keep(joined.groupId, read.key);
+  if (kept === "unavailable") {
+    settle(kept);
+    return "stopped";
+  }
+
+  settle("joined");
+  return await runEngine(cleanup, transport, self, joined.groupId, options, {
+    joinedThrough: { peer: read.key, channel },
+  });
 }
 
 /**
@@ -396,72 +497,36 @@ export async function join(
   options: JoinOptions,
 ): Promise<Result<"joined", JoinProblem>> {
   const read = joinCode.read(text);
-  if (read === "newer-version" || read === "invalid-code") {
-    return read === "newer-version" ? "newer-version" : "invalid-code";
-  }
+  if (typeof read === "string") return read;
 
-  const ownRelay = readOwnRelay();
-  if (read.relay !== undefined && read.relay !== ownRelay) return "other-relay";
+  if (read.relay !== undefined && read.relay !== readOwnRelay()) return "other-relay";
 
   const existing = await group.load();
   if (existing === "unavailable") return "unavailable";
 
   if (existing !== undefined) return "already-in-group";
 
-  const isDropped = (await isPlanUnchosen()) || (await options.choosePlan()) === "group";
+  const plan = await choosePlan(options);
+  if (plan === "newer-version") return plan;
+
   const secret = await key.create();
   if (typeof secret === "string") return secret;
 
   const { promise: outcome, resolve } = Promise.withResolvers<Result<"joined", JoinProblem>>();
   navigator.locks
-    .request(LOCK_NAME, { signal: options.signal }, async () => {
-      await using cleanup = new AsyncDisposableStack();
-      const transport = startTransport();
-      cleanup.defer(async () => void (await transport.stop()));
-      const self = await spawn(transport, secret, options);
-      if (self === undefined) return "stopped";
-
-      const channel = await createLink(transport).connect(read.key, ATTEMPT_TIMEOUT_MILLISECONDS);
-      if (typeof channel === "string") {
-        resolve(channel === "newer-version" ? channel : "no-answer");
-        return "stopped";
-      }
-
-      const joined = await request(
-        {
-          self,
-          inviting: read.key,
-          secret: read.secret,
-          name: nameBrowser(navigator.userAgent),
-          relay: ownRelay,
-          timeout: CONFIRMATION_TIMEOUT_MILLISECONDS,
-          showComparison: (comparison) => {
-            options.showComparison(comparison);
-          },
-        },
-        channel,
-      );
-      if (typeof joined === "string") {
-        await channel.close();
-        resolve(joined);
-        return "stopped";
-      }
-
-      if (isDropped && (await dropPlan()) === "newer-version") return "stopped";
-
-      await group.keep(joined.groupId);
-      resolve("joined");
-      return await runEngine(cleanup, transport, self, joined.groupId, options, {
-        peer: read.key,
-        channel,
-      });
-    })
+    .request(LOCK_NAME, { signal: options.signal }, () =>
+      runJoin(read, secret, plan, options, resolve),
+    )
     .catch((error: unknown) => {
       if (!(error instanceof DOMException && error.name === "AbortError")) {
         console.error("[syncing] joining failed", error);
       }
 
-      resolve("no-answer");
+      resolve("stopped");
+    })
+    // Whatever way the lock's work ended, join gives an answer: the first one given stands.
+    .finally(() => {
+      resolve("stopped");
     });
   return outcome;
 }

@@ -106,13 +106,19 @@ export type EngineOptions = {
    * "admitted", once the device is on the list, and the engine syncs on it from then on; anything
    * else closes it. Without it, such a connection is closed.
    */
-  admit?(peer: DeviceKey, channel: Channel): Promise<"admitted" | "declined">;
+  admit?(peer: DeviceKey, channel: Channel): Promise<"admitted" | "declined" | "newer-version">;
   /**
    * The connection this device just joined the group on, to the device that let it in, which the
    * engine syncs on first (src/sync/join/request.ts). That device counts as in the group until
    * the list it sends holds its row.
    */
   readonly joinedThrough?: { readonly peer: DeviceKey; readonly channel: Channel };
+  /**
+   * The device this one joined through, when the list it sends hasn't arrived yet, as after a
+   * reload between joining and the first rows: it counts as in the group, and is reached for,
+   * until the list holds its row. `joinedThrough` implies it.
+   */
+  readonly sponsor?: DeviceKey;
   /**
    * Calls back every `milliseconds`.
    * @mustUse Gives back the function that stops it.
@@ -157,6 +163,12 @@ const isMember = (rows: Rows, device: DeviceKey): boolean => {
   const status = rows.devices.get(device)?.membership.value.status;
   return status !== undefined && status !== "removed";
 };
+
+/** The sponsor the state machine starts with: the one joined through, or the one given. */
+function readSponsor(options: EngineOptions): { sponsor?: DeviceKey } {
+  const sponsor = options.joinedThrough?.peer ?? options.sponsor;
+  return sponsor === undefined ? {} : { sponsor };
+}
 
 /** Starts the engine: it reads the stored rows, then answers and tries the other devices. */
 export function start(options: EngineOptions): Engine {
@@ -357,7 +369,7 @@ export function start(options: EngineOptions): Engine {
     channel: Channel,
     take: (peer: DeviceKey, channel: Channel, opener: DeviceKey) => void,
   ): Promise<void> {
-    let admitted: "admitted" | "declined";
+    let admitted: "admitted" | "declined" | "newer-version";
     try {
       admitted = (await options.admit?.(peer, channel)) ?? "declined";
     } catch (error) {
@@ -365,8 +377,11 @@ export function start(options: EngineOptions): Engine {
       admitted = "declined";
     }
 
-    if (admitted !== "admitted") {
+    if (admitted !== "admitted" || isStopped) {
       await channel.close();
+      // The device asking runs a newer app, which this one has to reload to sync with.
+      if (admitted === "newer-version") runInOrder(() => applyEffects([{ type: "reload-needed" }]));
+
       return;
     }
 
@@ -382,7 +397,13 @@ export function start(options: EngineOptions): Engine {
    * opened stays (see `isKept`).
    */
   function takeConnection(peer: DeviceKey, channel: Channel, opener: DeviceKey): void {
-    const isStranger = state !== undefined && !isMember(state.rows, peer) && peer !== state.sponsor;
+    // Only a key the list doesn't hold at all may be joining. A removed device's row is there, and
+    // the state machine tells it so.
+    const isStranger =
+      state !== undefined &&
+      state.status !== "removed" &&
+      !state.rows.devices.has(peer) &&
+      peer !== state.sponsor;
     if (isStranger && opener === peer && options.admit !== undefined && !isStopped) {
       void admitStranger(peer, channel, takeConnection);
       return;
@@ -419,10 +440,14 @@ export function start(options: EngineOptions): Engine {
     runInOrder(() => {
       if (state === undefined || isStopped || state.status === "removed") return;
 
-      for (const peer of state.rows.devices.keys()) {
+      const { sponsor } = state;
+      const peers = new Set(state.rows.devices.keys());
+      if (sponsor !== undefined && !state.rows.devices.has(sponsor)) peers.add(sponsor);
+
+      for (const peer of peers) {
         const isWanted =
           peer !== self &&
-          isMember(state.rows, peer) &&
+          (isMember(state.rows, peer) || peer === sponsor) &&
           !connections.has(peer) &&
           !attempts.has(peer);
         if (isWanted) void attempt(peer);
@@ -454,7 +479,7 @@ export function start(options: EngineOptions): Engine {
       self,
       groupId: options.groupId,
       progress: options.progress,
-      ...(options.joinedThrough === undefined ? {} : { sponsor: options.joinedThrough.peer }),
+      ...readSponsor(options),
     });
     reportStatus();
   });

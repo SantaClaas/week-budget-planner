@@ -194,14 +194,17 @@ export async function saveDeviceRow(
 }
 
 /**
- * Drops this device's plan, without deletion markers, as it joins a group with the group's plan
- * (see `dropRows` in src/database/plan-repository.ts), and tells the tabs, which show the empty
- * plan until the group's arrives.
+ * Drops what doesn't carry over into a group this device joins, without deletion markers: the
+ * device list and progress of a group it was in, and its plan, when it takes the group's (see
+ * `dropRows` in src/database/plan-repository.ts). Tells the tabs, which show the empty plan until
+ * the group's arrives.
  */
-export async function dropPlan(): Promise<Result<"dropped", "newer-version">> {
+export async function dropPlan(choice: {
+  readonly isPlanDropped: boolean;
+}): Promise<Result<"dropped", "newer-version">> {
   const database = getDatabase();
   const dropped = await navigator.locks.request(SAVE_LOCK, () =>
-    runOnDatabase(() => dropRows(database)),
+    runOnDatabase(() => dropRows(database, choice.isPlanDropped)),
   );
   if (dropped === "newer-version") return dropped;
 
