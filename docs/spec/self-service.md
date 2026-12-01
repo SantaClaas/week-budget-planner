@@ -150,19 +150,29 @@ sequenceDiagram
   Person->>New: scans or pastes the code
   New->>Old: connects to the key from the code, through the relay
   Note over New,Old: the transport proves to the new device<br/>that this is the device whose code it read
-  New->>Old: "let me in": its name, and a proof that it knows the secret
-  Old->>Person: "Let this device in?", with its name
-  Person-->>Old: confirms
+  New->>Old: Join: its name, its relay, and a proof that it knows the secret
+  New->>Person: shows the comparison digits
+  Old->>Person: "Let this device in?", with its name and the same digits
+  Person-->>Old: confirms, having seen both devices show the same digits
+  Old->>New: Admitted: the group's id
   Old->>New: Rows: everything, the device list with the new device in it
   New->>Person: what to do with a plan already here?
 ```
 
 - **No server takes part,** beyond the relay passing bytes. The new device finds the old one by the key in the code, so nothing has to look anything up, and it works with any relay.
 - **Nobody in between can step in.** The new device connects to the very key it read from the screen, and the transport proves the other end holds it. The secret proves to the old device that whoever connects read its screen.
+- **The code is 79 characters of base32** (RFC 4648: capital letters and the digits 2 to 7, no padding), which a QR code holds in its compact alphanumeric mode: the code's version (1), the device's key (32 bytes) and the secret (16 bytes), and the relay's URL after them only when it isn't the app's own, which the new device already loaded the app from. A pasted code may bring spaces, line breaks and small letters, which are read as if they weren't there and as capitals. In code: [`src/sync/join/code.ts`](../../src/sync/join/code.ts).
 - **The code is long:** about 80 letters and digits as text. It's scanned with the camera, after the app has asked (see [Browser permissions](security.md#browser-permissions) in [Security](security.md)), or copied and pasted, for example through the person's own notes. It is not for typing. A short code would need a service that turns it into a key, and self-service has none.
 - **The old device shows the code and the new one reads it,** and not the other way round, for the reason given under [Adding a device](identity.md#adding-a-device) in [Identity, sign-in and groups](identity.md).
-- **Someone who sees the code** and uses it within its ten minutes, before the person does, would be asking to join. So the old device shows what is asking and waits for the person to confirm, and the code works once.
-- **A plan already on the new device:** an example week nobody kept, or an empty plan, is dropped. Otherwise the device asks whether to use the group's plan or to add this device's activities to it (see [Joining](sync.md#joining) in [The sync protocol](sync.md)).
+- **Someone who sees the code** and uses it within its ten minutes, before the person does, would be asking to join, under any name it likes. So both devices show the same six **comparison digits**, and the old device asks only once the person has seen that they match: whoever connected with a copied code has another key, so other digits, and can't know which the person's device shows. The code works once, whether the person lets the device in or not.
+- **What's proven, exactly** (to be reviewed, like the rest, see [What the cryptography is for](identity.md#what-the-cryptography-is-for) in [Identity, sign-in and groups](identity.md)):
+  - **The proof** is HMAC-SHA256, keyed with the code's secret, over the label `week-budget-planner join 1` in UTF-8, the old device's key and the new device's key, 32 bytes each. The keys make it good for this one connection only, and the secret never travels. The old device checks it with the Web Crypto API's `verify`, which takes as long whichever byte differs.
+  - **The comparison digits** are the first 4 bytes of SHA-256 over the label `week-budget-planner compare 1` and the same two keys, as a whole number big-endian, modulo a million, as six digits ("482 913").
+  - **Each label names its purpose and its version,** so neither value can stand in for the other or for anything else made from the same secret or keys. The tests' expected values were computed with Python's `hmac` and `hashlib`, apart from the code under test.
+  - **The browser's own cryptography does it,** the Web Crypto API, with nothing more to download. Another platform implements the same construction with its own, and matches the same values.
+  - In code: [`src/sync/join/proof.ts`](../../src/sync/join/proof.ts); the two sides are [`src/sync/join/request.ts`](../../src/sync/join/request.ts) and [`src/sync/join/admit.ts`](../../src/sync/join/admit.ts), and [`src/syncing/index.ts`](../../src/syncing/index.ts) puts them in the app (`invite`, `join`).
+- **A plan already on the new device:** an example week nobody kept, or an empty plan, is dropped. Otherwise the device asks whether to use the group's plan or to add this device's activities to it (see [Joining](sync.md#joining) in [The sync protocol](sync.md)). It asks before it sends anything, and drops the plan only once the other device let it in. Dropped means gone, without deletion markers, which would delete the same rows on every device of the group.
+- **The new device syncs on the connection it joined on,** taking the device that let it in as in the group until the device list it sends holds that device's row. Joining shares the sync protocol's name on the transport, and differs only in its first message, which is encrypted, so the relay can't tell a join from a sync.
 - **Approved later** (see [Approved later, by a device that's in](identity.md#approved-later-by-a-device-thats-in) in [Identity, sign-in and groups](identity.md)) needs the two devices to meet through the relay anyway, so in self-service it saves nothing over the code. It belongs to table service, where the mailbox can hold the request.
 
 ## Removing a device
@@ -215,6 +225,7 @@ Self-service passes through nothing else of ours.
 | --- | --- | --- |
 | each device's key and its IP address | it carries the connection | another relay (see [Self-service and table service](network.md#self-service-and-table-service) in [Network](network.md)) |
 | which devices connect to which, so which devices belong together | every packet names the device it's for | nothing here |
+| when a device joins: a key it hasn't seen before connects to one it has | the same | nothing here; joining looks like any other connection otherwise |
 | when a person's devices are online, and when something changes | the connections and their traffic | nothing here |
 | roughly how much changed | the size of what passes | padding, as for the mailbox |
 

@@ -48,7 +48,7 @@ export type RefusedMessage = {
  * read the code (see Adding a device in docs/spec/self-service.md). The protocol's version comes
  * first, as in `Hello`.
  */
-export type JoinMessage = {
+type JoinMessage = {
   readonly type: "join";
   readonly version: typeof PROTOCOL_VERSION;
   readonly name: DeviceName;
@@ -58,7 +58,7 @@ export type JoinMessage = {
 };
 
 /** The device the new one joins through let it in, to this group. */
-export type AdmittedMessage = { readonly type: "admitted"; readonly groupId: GroupId };
+type AdmittedMessage = { readonly type: "admitted"; readonly groupId: GroupId };
 
 /**
  * Why the device the new one joins through declined it: the person didn't let it in, or no code

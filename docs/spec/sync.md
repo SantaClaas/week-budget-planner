@@ -122,6 +122,9 @@ sequenceDiagram
 | `Rows` (variant 1) | the change (below), the counter value it brings the receiver up to `u64` |
 | `Have` (variant 2) | the counter value the sender has the receiver's changes up to `u64` |
 | `Refused` (variant 3) | the reason: not in the group (0) or a newer version is needed (1) |
+| `Join` (variant 4) | protocol version `u8`, from 1, the new device's name (text), its relay (text), its proof (32 bytes) (see [Adding a device](self-service.md#adding-a-device) in [Self-service](self-service.md)) |
+| `Admitted` (variant 5) | group id 16 bytes |
+| `Declined` (variant 6) | the reason: the person didn't let it in (0), or no code of the device's is open (1) |
 
 | Part of a change | Fields, in order |
 | --- | --- |
@@ -132,7 +135,7 @@ sequenceDiagram
 | settings | the day hours, as the registers start `u8` and end `u8`, and the register example week loaded at (option of text) |
 | device | key 32 bytes, then the registers identity (relay text), name (text), membership (status: member 0, removed 1, temporary 2; proof as an option of bytes) |
 
-- **The version comes first** in a `Hello` and, through its change, in a `Rows`, so a message from a newer app is told apart before anything in its layout is read, and refused as a newer version rather than as invalid.
+- **The version comes first** in a `Hello` and a `Join` and, through its change, in a `Rows`, so a message from a newer app is told apart before anything in its layout is read, and refused as a newer version rather than as invalid.
 - **Stamps are listed in the order the change's registers first use them**, and node ids in the order their stamps first come, so the same change always gives the same bytes. A stamp whose place or node id's place isn't in the table is refused, and so is a stamp out of range.
 - **Every value is checked as it's read**, by the same rules as the app's (see [What is received is checked](merge.md#what-is-received-is-checked) in [Merging changes](merge.md)): a day of the week is 0 to 6, a hue is one of the palette's, a counter is at most 2⁵³ − 1, so that every implementation holds it exactly, and so on. A message with a value that breaks its rule is refused whole, before it reaches the app, which still checks what it gets.
 - **A membership's proof** has its place already, so the passkey guard won't need a new layout, but one that arrives is refused until something can check it.

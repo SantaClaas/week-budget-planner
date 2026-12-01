@@ -6,6 +6,13 @@ import { expect, type Page } from "@playwright/test";
 
 import type { PlanStore } from "../src/storage/plan-store.ts";
 
+/** The planner's plan, the part these tests read and change. */
+type TestPlan = {
+  activities: readonly { readonly id: string; readonly name: string }[];
+  blocks: readonly unknown[];
+  dayHours: { start: number; end: number };
+};
+
 declare global {
   interface Window {
     // The planner's part these tests read. Its full type would pull the app's modules, Vite's
@@ -13,14 +20,18 @@ declare global {
     weekBudgetPlanner?: {
       store: PlanStore;
       planner: {
-        plan(): {
-          activities: readonly unknown[];
-          blocks: readonly unknown[];
-          dayHours: { start: number; end: number };
-        };
+        plan(): TestPlan;
+        change(update: (before: TestPlan) => TestPlan): void;
       };
       /** Syncing in this tab, until a screen turns it on (SantaClaas/week-budget-planner#99). */
-      syncing: { status(): string | undefined; turnOn(): Promise<string> };
+      syncing: {
+        status(): string | undefined;
+        turnOn(): Promise<string>;
+        invite(
+          confirm: (request: { name: string; comparison: string }) => Promise<boolean>,
+        ): Promise<{ code: string } | string>;
+        join(code: string, showComparison: (comparison: string) => void): Promise<string>;
+      };
     };
   }
 }

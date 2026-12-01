@@ -333,6 +333,21 @@ export function App(): JSX.Element {
               const syncing = await import("./syncing/index.ts");
               return syncing.turnOn({ signal: syncingSignal, onStatus: showSyncingStatus });
             },
+            /** Opens a code; `confirm` decides on the device that comes with it. */
+            invite: async (confirm: Parameters<typeof import("./syncing/index.ts").invite>[0]) => {
+              const syncing = await import("./syncing/index.ts");
+              return syncing.invite(confirm);
+            },
+            /** Joins with a code, taking the group's plan when the plan here is the person's. */
+            join: async (code: string, showComparison: (comparison: string) => void) => {
+              const syncing = await import("./syncing/index.ts");
+              return syncing.join(code, {
+                signal,
+                onStatus: showSyncingStatus,
+                showComparison,
+                choosePlan: () => Promise.resolve("group"),
+              });
+            },
           },
         },
       });

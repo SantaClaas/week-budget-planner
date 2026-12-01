@@ -550,7 +550,7 @@ describe("joining with a code", () => {
     });
 
     const { joined, channel, comparisons } = await askToJoin(network, secret);
-    expect(joined).toBe(GROUP_ID);
+    expect(joined).toEqual({ groupId: GROUP_ID });
     expect(comparisons).toEqual([expect.stringMatching(/^\d{3} \d{3}$/u)]);
     const laptop = startDevice(network, laptopRow, createStored(createEmptyPlan(), []), {
       joinedThrough: { peer: phoneRow.id, channel },

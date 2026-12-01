@@ -10,7 +10,7 @@
  * don't hold up the connection's keep-alives (see Where it runs in crates/transport/README.md).
  *
  * Nothing here loads on a normal start: the app first asks the vault whether this device syncs at
- * all (see `startSyncingIfOn` in src/App.tsx).
+ * all (see `startIfOn` in src/App.tsx).
  */
 import {
   nameBrowser,
@@ -21,9 +21,23 @@ import {
 } from "../device/index.ts";
 import * as key from "../device/key.ts";
 import type { Result } from "../result.ts";
-import { addDeviceRow, createKeeper, loadSyncProgress } from "../storage/database.ts";
-import { start as startEngine, type EngineStatus } from "../sync/engine.ts";
+import {
+  create as createStore,
+  createKeeper,
+  dropPlan,
+  loadSyncProgress,
+  saveDeviceRow,
+} from "../storage/database.ts";
+import {
+  start as startEngine,
+  type Channel,
+  type EngineStatus,
+  type Keeper,
+} from "../sync/engine.ts";
 import * as group from "../sync/group.ts";
+import { admit, type JoinRequest } from "../sync/join/admit.ts";
+import * as joinCode from "../sync/join/code.ts";
+import { request, type RequestProblem } from "../sync/join/request.ts";
 import { create as createLink, PROTOCOL } from "../sync/link.ts";
 import { start as startTransport, type Transport } from "../transport/index.ts";
 
@@ -41,6 +55,24 @@ const ATTEMPT_TIMEOUT_MILLISECONDS = 10_000;
 const WAIT_TIMEOUT_MILLISECONDS = 60_000;
 /** How often to try the devices that aren't connected, and the relay while it's unreachable. */
 const RETRY_INTERVAL_MILLISECONDS = 3 * 60_000;
+/** How long a code works (see Adding a device in docs/spec/self-service.md). */
+const CODE_LIFETIME = Temporal.Duration.from({ minutes: 10 });
+/** How long a new device waits for the person to decide on the other one. */
+const CONFIRMATION_TIMEOUT_MILLISECONDS = 5 * 60_000;
+
+/**
+ * This tab's open code, while syncing runs here: its secret, until when it works, and who decides
+ * on the device that comes with it. It works once.
+ */
+let invitation:
+  | {
+      readonly secret: Uint8Array<ArrayBuffer>;
+      readonly expiresAt: Temporal.Instant;
+      confirm(request: JoinRequest): Promise<boolean>;
+    }
+  | undefined;
+/** This device's key, while syncing runs in this tab. */
+let runningAs: DeviceKey | undefined;
 
 type Options = {
   /** Called whenever the status changes. */
@@ -49,28 +81,20 @@ type Options = {
   readonly signal: AbortSignal;
 };
 
-/**
- * Something that cuts a wait short: the network coming back, or the tab shown again, which is when
- * the relay or another device may be reachable now.
- */
-type Wake = EventTarget;
-
-/** Waits `milliseconds`, or less once `signal` aborts or `wake` fires. */
-function wait(milliseconds: number, signal: AbortSignal, wake: Wake): Promise<"waited"> {
-  if (signal.aborted) return Promise.resolve("waited");
-
+/** Waits `milliseconds`, or less once `signal` aborts. */
+function wait(milliseconds: number, signal: AbortSignal): Promise<"waited"> {
   const { promise, resolve } = Promise.withResolvers<"waited">();
-  const ending = new AbortController();
-  const end = (): void => {
-    ending.abort();
+  const timer = setTimeout(() => {
     resolve("waited");
-  };
-  const timer = setTimeout(end, milliseconds);
-  ending.signal.addEventListener("abort", () => {
-    clearTimeout(timer);
-  });
-  signal.addEventListener("abort", end, { signal: ending.signal });
-  wake.addEventListener("wake", end, { signal: ending.signal });
+  }, milliseconds);
+  signal.addEventListener(
+    "abort",
+    () => {
+      clearTimeout(timer);
+      resolve("waited");
+    },
+    { once: true },
+  );
   return promise;
 }
 
@@ -90,51 +114,29 @@ function waitForAbort(signal: AbortSignal): Promise<"aborted"> {
 }
 
 /**
- * Starts this browser's node in a transport of its own, on the app's own relay: the node's key, or
- * "unreachable" or "stopped" once `signal` aborts, either with the transport stopped again.
- */
-async function spawnOnce(
-  secret: key.NodeSecret,
-  relay: Relay,
-  signal: AbortSignal,
-): Promise<{ transport: Transport; self: DeviceKey } | "unreachable" | "stopped"> {
-  await using cleanup = new AsyncDisposableStack();
-  const transport = startTransport();
-  cleanup.defer(async () => void (await transport.stop()));
-  const spawned = await transport.spawn(secret, relay, [PROTOCOL], ATTEMPT_TIMEOUT_MILLISECONDS);
-  if (signal.aborted) return "stopped";
-
-  if (typeof spawned === "string") return "unreachable";
-
-  const self = parseDeviceKey(spawned.nodeId);
-  if (self === undefined) throw new Error("The transport gave a node id that isn't a key.");
-
-  // Kept running: the caller stops it.
-  cleanup.move();
-  return { transport, self };
-}
-
-/**
- * Starts this browser's node, trying again while the relay can't be reached: its key, with the
- * transport it runs in, or "stopped" once `signal` aborts. Each attempt starts a new transport, so
- * one that failed for good, such as a module that couldn't be fetched offline, doesn't stay.
+ * Starts this browser's node on the relay of the app's own origin, trying again while it can't be
+ * reached, and gives back its key, or undefined once `signal` aborts.
  */
 async function spawn(
+  transport: Transport,
   secret: key.NodeSecret,
-  relay: Relay,
   options: Options,
-  wake: Wake,
-): Promise<{ transport: Transport; self: DeviceKey } | "stopped"> {
+): Promise<DeviceKey | undefined> {
   for (;;) {
-    if (options.signal.aborted) return "stopped";
+    if (options.signal.aborted) return undefined;
 
     // oxlint-disable-next-line no-await-in-loop -- one attempt at a time, then a wait before the next.
-    const spawned = await spawnOnce(secret, relay, options.signal);
-    if (spawned !== "unreachable") return spawned;
+    const spawned = await transport.spawn(
+      secret,
+      location.origin,
+      [PROTOCOL],
+      ATTEMPT_TIMEOUT_MILLISECONDS,
+    );
+    if (typeof spawned !== "string") return parseDeviceKey(spawned.nodeId);
 
     options.onStatus("unreachable");
     // oxlint-disable-next-line no-await-in-loop -- the wait between two attempts.
-    await wait(RETRY_INTERVAL_MILLISECONDS, options.signal, wake);
+    await wait(RETRY_INTERVAL_MILLISECONDS, options.signal);
   }
 }
 
@@ -143,8 +145,11 @@ async function spawn(
  * app's own relay, named as the browser says what it is. It's an action like any other, so the
  * other devices get it with the next sync.
  */
-const addToDeviceList = (self: DeviceKey, relay: Relay): ReturnType<typeof addDeviceRow> =>
-  addDeviceRow(
+async function addToDeviceList(keeper: Keeper, self: DeviceKey, relay: Relay): Promise<"listed"> {
+  const isListed = await keeper.hold((stored) => Promise.resolve(stored.rows.devices.has(self)));
+  if (isListed) return "listed";
+
+  const saved = await saveDeviceRow(
     {
       id: self,
       identity: { relay },
@@ -153,51 +158,29 @@ const addToDeviceList = (self: DeviceKey, relay: Relay): ReturnType<typeof addDe
     },
     Temporal.Now.instant(),
   );
+  if (saved === "newer-version") throw new Error("A newer version of the app runs in another tab.");
 
-/** Runs syncing in this tab until `options.signal` aborts. */
-async function run(
-  secret: key.NodeSecret,
+  return "listed";
+}
+
+/**
+ * Runs the engine in this tab until `options.signal` aborts, admitting a device that comes with
+ * this tab's open code.
+ *
+ * @param cleanup - What ends with syncing here: the engine and the listeners join it.
+ * @param joinedThrough - The connection this device just joined on, which the engine syncs first.
+ */
+async function runEngine(
+  cleanup: AsyncDisposableStack,
+  transport: Transport,
+  self: DeviceKey,
   groupId: group.GroupId,
   options: Options,
+  joinedThrough?: { peer: DeviceKey; channel: Channel },
 ): Promise<"stopped"> {
-  const relay = parseRelay(new URL("/", location.origin).href);
-  if (relay === undefined) throw new Error(`${location.origin} isn't a relay's address.`);
-
-  await using cleanup = new AsyncDisposableStack();
-  // The network coming back, or the tab shown again, is when the relay or another device may be
-  // reachable now: it cuts the wait for the relay short, and then has the engine try the devices.
-  const wake: Wake = new EventTarget();
-  const listening = new AbortController();
-  cleanup.defer(() => {
-    listening.abort();
-  });
-  window.addEventListener(
-    "online",
-    () => {
-      wake.dispatchEvent(new Event("wake"));
-    },
-    { signal: listening.signal },
-  );
-  document.addEventListener(
-    "visibilitychange",
-    () => {
-      if (document.visibilityState === "visible") wake.dispatchEvent(new Event("wake"));
-    },
-    { signal: listening.signal },
-  );
-
-  const spawned = await spawn(secret, relay, options, wake);
-  if (spawned === "stopped") return spawned;
-
-  const { transport, self } = spawned;
-  cleanup.defer(async () => void (await transport.stop()));
-  const listed = await addToDeviceList(self, relay);
-  if (listed === "newer-version") return "stopped";
-
+  const keeper = createKeeper();
   const progress = await loadSyncProgress();
   if (progress === "newer-version") return "stopped";
-
-  const keeper = createKeeper();
 
   const engine = startEngine({
     self,
@@ -218,12 +201,62 @@ async function run(
     onStatus: (status) => {
       options.onStatus(status);
     },
+    admit: (peer, channel) => {
+      // The code this admission used up, whose `confirm` decides on the device.
+      let used: typeof invitation;
+      return admit(
+        {
+          self,
+          groupId,
+          timeout: CONFIRMATION_TIMEOUT_MILLISECONDS,
+          readSecret: () => {
+            const open = invitation;
+            const isOpen =
+              open !== undefined &&
+              Temporal.Instant.compare(Temporal.Now.instant(), open.expiresAt) < 0;
+            return isOpen ? open.secret : undefined;
+          },
+          useSecret: () => {
+            used = invitation;
+            invitation = undefined;
+          },
+          confirm: async (joining) => (await used?.confirm(joining)) ?? false,
+          addDevice: async (device) => {
+            const saved = await saveDeviceRow(device, Temporal.Now.instant());
+            if (saved === "newer-version") throw new Error("A newer version runs in another tab.");
+
+            return "added";
+          },
+        },
+        peer,
+        channel,
+      );
+    },
+    ...(joinedThrough === undefined ? {} : { joinedThrough }),
   });
-  cleanup.defer(async () => void (await engine.stop()));
-  wake.addEventListener(
-    "wake",
+  runningAs = self;
+  cleanup.defer(async () => {
+    runningAs = undefined;
+    invitation = undefined;
+    await engine.stop();
+  });
+
+  // The network coming back, or the tab shown again, is when another device may be online now.
+  const listening = new AbortController();
+  cleanup.defer(() => {
+    listening.abort();
+  });
+  window.addEventListener(
+    "online",
     () => {
       engine.reach();
+    },
+    { signal: listening.signal },
+  );
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.visibilityState === "visible") engine.reach();
     },
     { signal: listening.signal },
   );
@@ -232,8 +265,29 @@ async function run(
   return "stopped";
 }
 
-/** What ends syncing in this tab, once it was started here. */
-let started: AbortSignal | undefined;
+/** The app's own relay: the origin it's served from, where the server runs the relay. */
+function readOwnRelay(): Relay {
+  const relay = parseRelay(new URL("/", location.origin).href);
+  if (relay === undefined) throw new Error(`${location.origin} isn't a relay's address.`);
+
+  return relay;
+}
+
+/** Runs syncing in this tab until `options.signal` aborts. */
+async function run(
+  secret: key.NodeSecret,
+  groupId: group.GroupId,
+  options: Options,
+): Promise<"stopped"> {
+  await using cleanup = new AsyncDisposableStack();
+  const transport = startTransport();
+  cleanup.defer(async () => void (await transport.stop()));
+  const self = await spawn(transport, secret, options);
+  if (self === undefined) return "stopped";
+
+  await addToDeviceList(createKeeper(), self, readOwnRelay());
+  return await runEngine(cleanup, transport, self, groupId, options);
+}
 
 /**
  * Starts syncing, when this device syncs in a group, in whichever tab holds the lock: this one now,
@@ -250,10 +304,6 @@ export async function start(options: Options): Promise<Result<"started", "off" |
 
   if (typeof secret === "string") return secret;
 
-  // Started once per tab, until it stops: a second request would queue behind the first.
-  if (started !== undefined && !started.aborted) return "started";
-
-  started = options.signal;
   navigator.locks
     .request(LOCK_NAME, { signal: options.signal }, () => run(secret, groupId, options))
     .catch((error: unknown) => {
@@ -273,7 +323,145 @@ export async function turnOn(options: Options): ReturnType<typeof start> {
   const secret = await key.create();
   if (typeof secret === "string") return secret;
 
-  if ((await group.create()) === "unavailable") return "unavailable";
+  const existing = await group.load();
+  if (existing === "unavailable") return "unavailable";
+
+  if (existing === undefined && (await group.keep(group.create())) === "unavailable") {
+    return "unavailable";
+  }
 
   return start(options);
+}
+
+/**
+ * Opens a code for adding a device, while syncing runs in this tab: it works once, for ten minutes,
+ * and a new one replaces the last.
+ *
+ * @param confirm - Asks the person whether to let in the device that comes with the code.
+ * @returns The code, as the text a QR code and the copy button carry, and until when it works, or
+ *   "not-here" when syncing doesn't run in this tab.
+ */
+export function invite(
+  confirm: (request: JoinRequest) => Promise<boolean>,
+): Result<{ code: string; expiresAt: Temporal.Instant }, "not-here"> {
+  const self = runningAs;
+  if (self === undefined) return "not-here";
+
+  const secret = joinCode.createSecret();
+  const expiresAt = Temporal.Now.instant().add(CODE_LIFETIME);
+  invitation = { secret, expiresAt, confirm };
+  return { code: joinCode.write({ key: self, secret, relay: undefined }), expiresAt };
+}
+
+/** What a new device needs from the screens while it joins. */
+type JoinOptions = Options & {
+  /** Shows the digits the other device shows too, for the person to compare. */
+  showComparison(comparison: string): void;
+  /**
+   * Asks what to do with the plan already here, one that is the person's own: use the group's
+   * instead, or add this one's activities to it (see Joining in docs/spec/sync.md).
+   */
+  choosePlan(): Promise<"group" | "both">;
+};
+
+/** Why joining ended without a group. */
+type JoinProblem =
+  | RequestProblem
+  | key.KeyProblem
+  | "invalid-code"
+  /** A code for a relay other than the app's own, which the transport can't reach yet. */
+  | "other-relay"
+  /** This device syncs in a group already. */
+  | "already-in-group";
+
+/**
+ * Whether the plan here is one nobody chose: an example week nobody kept, or an empty plan, which
+ * joining drops without asking.
+ */
+async function isPlanUnchosen(): Promise<boolean> {
+  const loaded = await createStore().load();
+  if (loaded === "newer-version") return false;
+
+  return loaded.plan.exampleLoadedAt !== null || loaded.plan.activities.length === 0;
+}
+
+/**
+ * Joins a group with a code another device shows, and syncs from then on. A plan already here is
+ * dropped when nobody chose it, otherwise the person decides first, before anything is sent.
+ *
+ * @returns "joined" once the other device let this one in, or why not.
+ */
+export async function join(
+  text: string,
+  options: JoinOptions,
+): Promise<Result<"joined", JoinProblem>> {
+  const read = joinCode.read(text);
+  if (read === "newer-version" || read === "invalid-code") {
+    return read === "newer-version" ? "newer-version" : "invalid-code";
+  }
+
+  const ownRelay = readOwnRelay();
+  if (read.relay !== undefined && read.relay !== ownRelay) return "other-relay";
+
+  const existing = await group.load();
+  if (existing === "unavailable") return "unavailable";
+
+  if (existing !== undefined) return "already-in-group";
+
+  const isDropped = (await isPlanUnchosen()) || (await options.choosePlan()) === "group";
+  const secret = await key.create();
+  if (typeof secret === "string") return secret;
+
+  const { promise: outcome, resolve } = Promise.withResolvers<Result<"joined", JoinProblem>>();
+  navigator.locks
+    .request(LOCK_NAME, { signal: options.signal }, async () => {
+      await using cleanup = new AsyncDisposableStack();
+      const transport = startTransport();
+      cleanup.defer(async () => void (await transport.stop()));
+      const self = await spawn(transport, secret, options);
+      if (self === undefined) return "stopped";
+
+      const channel = await createLink(transport).connect(read.key, ATTEMPT_TIMEOUT_MILLISECONDS);
+      if (typeof channel === "string") {
+        resolve(channel === "newer-version" ? channel : "no-answer");
+        return "stopped";
+      }
+
+      const joined = await request(
+        {
+          self,
+          inviting: read.key,
+          secret: read.secret,
+          name: nameBrowser(navigator.userAgent),
+          relay: ownRelay,
+          timeout: CONFIRMATION_TIMEOUT_MILLISECONDS,
+          showComparison: (comparison) => {
+            options.showComparison(comparison);
+          },
+        },
+        channel,
+      );
+      if (typeof joined === "string") {
+        await channel.close();
+        resolve(joined);
+        return "stopped";
+      }
+
+      if (isDropped && (await dropPlan()) === "newer-version") return "stopped";
+
+      await group.keep(joined.groupId);
+      resolve("joined");
+      return await runEngine(cleanup, transport, self, joined.groupId, options, {
+        peer: read.key,
+        channel,
+      });
+    })
+    .catch((error: unknown) => {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        console.error("[syncing] joining failed", error);
+      }
+
+      resolve("no-answer");
+    });
+  return outcome;
 }
