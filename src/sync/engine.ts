@@ -101,6 +101,19 @@ export type EngineOptions = {
   /** How often to try the devices that aren't connected, in milliseconds. */
   readonly retryInterval: number;
   /**
+   * Decides on a connection from a device that isn't on the list, which may be a new one joining
+   * with a code (src/sync/join/admit.ts). It has the connection to itself until it gives back
+   * "admitted", once the device is on the list, and the engine syncs on it from then on; anything
+   * else closes it. Without it, such a connection is closed.
+   */
+  admit?(peer: DeviceKey, channel: Channel): Promise<"admitted" | "declined">;
+  /**
+   * The connection this device just joined the group on, to the device that let it in, which the
+   * engine syncs on first (src/sync/join/request.ts). That device counts as in the group until
+   * the list it sends holds its row.
+   */
+  readonly joinedThrough?: { readonly peer: DeviceKey; readonly channel: Channel };
+  /**
    * Calls back every `milliseconds`.
    * @mustUse Gives back the function that stops it.
    */
@@ -332,10 +345,49 @@ export function start(options: EngineOptions): Engine {
   }
 
   /**
+   * Lets a device that isn't on the list try to join, outside the queue, since it waits for the
+   * person to confirm. Once it's admitted, the state is brought up to the rows that now list it,
+   * and the connection is taken like any other.
+   *
+   * @param take - Takes the connection once the device is on the list: `takeConnection`, passed in
+   *   since it calls this function in turn.
+   */
+  async function admitStranger(
+    peer: DeviceKey,
+    channel: Channel,
+    take: (peer: DeviceKey, channel: Channel, opener: DeviceKey) => void,
+  ): Promise<void> {
+    let admitted: "admitted" | "declined";
+    try {
+      admitted = (await options.admit?.(peer, channel)) ?? "declined";
+    } catch (error) {
+      console.error("[sync] a device's request to join failed", error);
+      admitted = "declined";
+    }
+
+    if (admitted !== "admitted") {
+      await channel.close();
+      return;
+    }
+
+    runInOrder(async () => {
+      const effects = await keeper.hold((stored) => Promise.resolve(updateFromStored(stored)));
+      await applyEffects(effects);
+      take(peer, channel, peer);
+    });
+  }
+
+  /**
    * Takes a new connection to a device, unless one is kept already: of two, the one the lower key
    * opened stays (see `isKept`).
    */
   function takeConnection(peer: DeviceKey, channel: Channel, opener: DeviceKey): void {
+    const isStranger = state !== undefined && !isMember(state.rows, peer) && peer !== state.sponsor;
+    if (isStranger && opener === peer && options.admit !== undefined && !isStopped) {
+      void admitStranger(peer, channel, takeConnection);
+      return;
+    }
+
     const existing = connections.get(peer);
     const isNewKept = existing === undefined || isKept(opener, existing.opener);
     if (isStopped || !isNewKept) {
@@ -402,9 +454,17 @@ export function start(options: EngineOptions): Engine {
       self,
       groupId: options.groupId,
       progress: options.progress,
+      ...(options.joinedThrough === undefined ? {} : { sponsor: options.joinedThrough.peer }),
     });
     reportStatus();
   });
+  if (options.joinedThrough !== undefined) {
+    const { peer, channel } = options.joinedThrough;
+    runInOrder(() => {
+      takeConnection(peer, channel, self);
+    });
+  }
+
   void answer();
   reach();
   const stopRepeating = options.repeat(options.retryInterval, reach);
