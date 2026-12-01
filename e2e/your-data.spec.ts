@@ -7,7 +7,14 @@ import { connect } from "@tursodatabase/database";
 import * as driverCore from "drizzle-orm/tursodatabase/driver-core";
 import { migrate } from "drizzle-orm/tursodatabase/wasm-migrator";
 
-import { ISOLATED_URL, PAGES_URL, expectStatus, removeFirstBlock } from "./app.ts";
+import {
+  ISOLATED_URL,
+  PAGES_URL,
+  countKeys,
+  expectStatus,
+  keepKey,
+  removeFirstBlock,
+} from "./app.ts";
 
 // Settings › Your data and Storage (see Export, import and reset, and Keeping the data, in
 // docs/spec/persistence.md): the paths that keep, replace or delete the user's plan.
@@ -213,28 +220,7 @@ test("deletes the device's keys for syncing with all data", async ({ page }) => 
   await removeFirstBlock(page);
   await page.reload();
   await expectStatus(page, "full", "5 activities · 7 blocks");
-  // A key as src/device/key.ts keeps it. Nothing in the app makes one yet, so the test puts a
-  // record in the keys' database itself.
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        const request = indexedDB.open("week-budget-planner-keys", 1);
-        request.addEventListener("upgradeneeded", () => {
-          request.result.createObjectStore("keys");
-        });
-        request.addEventListener("error", () => {
-          reject(new Error("The keys' database didn't open.", { cause: request.error }));
-        });
-        request.addEventListener("success", () => {
-          const transaction = request.result.transaction("keys", "readwrite");
-          transaction.objectStore("keys").put({ ciphertext: new ArrayBuffer(48) }, "node");
-          transaction.addEventListener("complete", () => {
-            request.result.close();
-            resolve();
-          });
-        });
-      }),
-  );
+  await keepKey(page);
 
   await page.getByRole("button", { name: "Delete all data" }).click();
   await page
@@ -244,23 +230,7 @@ test("deletes the device's keys for syncing with all data", async ({ page }) => 
   // The database is gone, so the app starts again with the example week.
   await expectStatus(page, "full");
 
-  const count = await page.evaluate(
-    () =>
-      new Promise<number>((resolve, reject) => {
-        const request = indexedDB.open("week-budget-planner-keys", 1);
-        request.addEventListener("error", () => {
-          reject(new Error("The keys' database didn't open.", { cause: request.error }));
-        });
-        request.addEventListener("success", () => {
-          const counted = request.result.transaction("keys").objectStore("keys").count();
-          counted.addEventListener("success", () => {
-            request.result.close();
-            resolve(counted.result);
-          });
-        });
-      }),
-  );
-  expect(count).toBe(0);
+  expect(await countKeys(page)).toBe(0);
 });
 
 test("says how safely the plan is kept, and how big it is", async ({ page }) => {

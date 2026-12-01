@@ -201,3 +201,50 @@ export async function readDescription(page: Page, buttonName: string): Promise<s
   const description: unknown = button?.description?.value;
   return typeof description === "string" ? description : undefined;
 }
+
+/**
+ * Puts a key in the keys' database as src/device/key.ts keeps it, for a test of what deletes it,
+ * without turning syncing on.
+ */
+export function keepKey(page: Page): Promise<void> {
+  return page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("week-budget-planner-keys", 1);
+        request.addEventListener("upgradeneeded", () => {
+          request.result.createObjectStore("keys");
+        });
+        request.addEventListener("error", () => {
+          reject(new Error("The keys' database didn't open.", { cause: request.error }));
+        });
+        request.addEventListener("success", () => {
+          const transaction = request.result.transaction("keys", "readwrite");
+          transaction.objectStore("keys").put({ ciphertext: new ArrayBuffer(48) }, "node");
+          transaction.addEventListener("complete", () => {
+            request.result.close();
+            resolve();
+          });
+        });
+      }),
+  );
+}
+
+/** How many records the keys' database holds. */
+export function countKeys(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const request = indexedDB.open("week-budget-planner-keys", 1);
+        request.addEventListener("error", () => {
+          reject(new Error("The keys' database didn't open.", { cause: request.error }));
+        });
+        request.addEventListener("success", () => {
+          const counted = request.result.transaction("keys").objectStore("keys").count();
+          counted.addEventListener("success", () => {
+            request.result.close();
+            resolve(counted.result);
+          });
+        });
+      }),
+  );
+}
