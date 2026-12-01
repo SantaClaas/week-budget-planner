@@ -558,7 +558,7 @@ describe("joining with a code", () => {
 
     await vi.waitFor(() => {
       expect(readNames(laptop)).toEqual(["Work"]);
-      expect([...laptop.keeper.stored.rows.devices.keys()].toSorted()).toEqual(
+      expect(laptop.keeper.stored.rows.devices.keys().toArray().toSorted()).toEqual(
         [phoneRow.id, laptopRow.id].toSorted(),
       );
       expect(laptop.statuses.at(-1)).toBe("in-step");
