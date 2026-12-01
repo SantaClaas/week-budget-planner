@@ -1,7 +1,8 @@
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { create, load, remove } from "./key.ts";
+import { create, load } from "./key.ts";
+import { empty } from "./vault.ts";
 
 /** A request's result. */
 function waitFor<Value>(request: IDBRequest<Value>): Promise<Value> {
@@ -100,7 +101,7 @@ describe("the device's key", () => {
 
   it("is gone after it's removed, and a new one is made next time", async () => {
     const first = await create();
-    expect(await remove()).toBe("removed");
+    expect(await empty()).toBe("emptied");
     expect(await load()).toBeUndefined();
 
     const second = await create();

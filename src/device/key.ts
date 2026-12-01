@@ -1,14 +1,15 @@
 /**
  * The device's key: the secret half of its node's key on the transport, which makes its id there
  * (see Keys in docs/spec/identity.md). It's made the first time syncing is turned on, and kept in
- * IndexedDB rather than in the SQLite database, so an export never holds it and an import never
+ * the device's vault (./vault.ts), in IndexedDB rather than in the SQLite database, so an export never holds it and an import never
  * brings one. Where it's kept it's wrapped: encrypted with a storage key that the browser keeps as
  * one the page can use and not read, so a copy of the stored bytes alone is useless.
  *
- * The wrapping is the Web Crypto API's, as the browser's cryptography is (see Keys in
- * docs/spec/identity.md), and could only be: only the browser can hold a key that can't be read.
+ * The wrapping is the Web Crypto API's, not the Rust module's like the rest of the cryptography:
+ * only the browser can hold a key that can't be read, and the Rust module would need its bytes.
  */
-import * as indexedDatabase from "../indexed-database.ts";
+import type * as indexedDatabase from "../indexed-database.ts";
+import * as vault from "./vault.ts";
 import type { Result } from "../result.ts";
 
 /** The device's secret key: 32 bytes, which any value of makes a valid Ed25519 key for iroh. */
@@ -21,10 +22,6 @@ export type KeyProblem =
   /** A key is stored, and can't be unwrapped: its storage key or its bytes changed. */
   | "unreadable";
 
-/** The database the keys are kept in, apart from the plan's. */
-const DATABASE_NAME = "week-budget-planner-keys";
-const DATABASE_VERSION = 1;
-const STORE_NAME = "keys";
 /** The record of the storage key, a `CryptoKey` that can't be extracted. */
 const STORAGE_KEY = "storage";
 /** The record of the node's secret key, wrapped. */
@@ -50,17 +47,11 @@ const isWrapped = (value: unknown): value is Wrapped =>
   "ciphertext" in value &&
   value.ciphertext instanceof ArrayBuffer;
 
-/** Opens the keys' database, making its store the first time. */
-const openDatabase = (): ReturnType<typeof indexedDatabase.open> =>
-  indexedDatabase.open(DATABASE_NAME, DATABASE_VERSION, (database) => {
-    database.createObjectStore(STORE_NAME);
-  });
-
 /** The storage key and the wrapped node key as stored, either of them undefined when it isn't. */
 async function readRecords(
-  read: (keys: readonly string[]) => Promise<unknown[]>,
+  store: indexedDatabase.Transaction["store"],
 ): Promise<{ storageKey: unknown; wrapped: unknown }> {
-  const [storageKey, wrapped] = await read([STORAGE_KEY, NODE_KEY]);
+  const [storageKey, wrapped] = await Promise.all([store.get(STORAGE_KEY), store.get(NODE_KEY)]);
   return { storageKey, wrapped };
 }
 
@@ -112,15 +103,13 @@ async function keepFirst(
   database: indexedDatabase.Database,
   made: { storageKey: CryptoKey; wrapped: Wrapped },
 ): Promise<{ storageKey: unknown; wrapped: unknown }> {
-  using writing = database.startWriting(STORE_NAME);
-  const kept = await readRecords((keys) => Promise.all(keys.map((key) => writing.store.get(key))));
-  // Either record kept means a key was made here: one that's partly gone stays "unreadable", and
-  // never quietly becomes a new device.
-  if (kept.storageKey !== undefined || kept.wrapped !== undefined) return kept;
+  using transaction = database.startTransaction(vault.STORE_NAME, "readwrite");
+  const kept = await readRecords(transaction.store);
+  if (kept.storageKey !== undefined && kept.wrapped !== undefined) return kept;
 
-  await writing.store.put(STORAGE_KEY, made.storageKey);
-  await writing.store.put(NODE_KEY, made.wrapped);
-  await writing.commit();
+  await transaction.store.put(STORAGE_KEY, made.storageKey);
+  await transaction.store.put(NODE_KEY, made.wrapped);
+  await transaction.commit();
   return made;
 }
 
@@ -129,29 +118,24 @@ async function keepFirst(
  * doesn't sync reads nothing more than this.
  */
 export async function load(): Promise<Result<NodeSecret | undefined, KeyProblem>> {
-  const opened = await openDatabase();
+  const opened = await vault.open();
   if (opened === "unavailable") return opened;
 
-  let records: Awaited<ReturnType<typeof readRecords>>;
-  {
-    // Closed before the Web Crypto call below, which no transaction may wait for.
-    using database = opened;
-    records = await readRecords((keys) => database.read(STORE_NAME, keys));
-  }
-
-  const { storageKey, wrapped } = records;
+  using database = opened;
+  using transaction = database.startTransaction(vault.STORE_NAME, "readonly");
+  const { storageKey, wrapped } = await readRecords(transaction.store);
   if (storageKey === undefined && wrapped === undefined) return undefined;
 
-  return unwrap(storageKey, wrapped);
+  return await unwrap(storageKey, wrapped);
 }
 
 /**
  * The device's key, made now if syncing was never turned on here. A key that's stored and can't be
- * unwrapped stays "unreadable": the device keeps its id until the person chooses to `remove` it
- * and join again as a new device.
+ * unwrapped stays "unreadable": the device keeps its id until the person chooses to empty the
+ * vault and join again as a new device.
  */
 export async function create(): Promise<Result<NodeSecret, KeyProblem>> {
-  const opened = await openDatabase();
+  const opened = await vault.open();
   if (opened === "unavailable") return opened;
 
   using database = opened;
@@ -160,16 +144,4 @@ export async function create(): Promise<Result<NodeSecret, KeyProblem>> {
   const made = await makeKeys();
   const kept = await keepFirst(database, made);
   return await unwrap(kept.storageKey, kept.wrapped);
-}
-
-/** Deletes the device's keys, as clearing the browser's data does: the device is new afterwards. */
-export async function remove(): Promise<Result<"removed", "unavailable">> {
-  const opened = await openDatabase();
-  if (opened === "unavailable") return opened;
-
-  using database = opened;
-  using writing = database.startWriting(STORE_NAME);
-  await writing.store.clear();
-  await writing.commit();
-  return "removed";
 }
