@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DeviceKey } from "../device/index.ts";
-import { make } from "../merge/change.ts";
+import { make, setDevice, type DeviceValues } from "../merge/change.ts";
 import { convertPlan, readPlan, type Rows } from "../merge/index.ts";
 import type { DeviceRow } from "../merge/row.ts";
 import { createDevice, createStamp, requireValue } from "../merge/test-data.ts";
+import { parseDeviceName, parseRelay } from "../device/index.ts";
 import { createEmptyPlan, type Plan } from "../plan/index.ts";
 import { createActivity } from "../plan/test-data.ts";
 import type { Result } from "../result.ts";
@@ -13,6 +14,7 @@ import {
   type Channel,
   type ChannelProblem,
   type Engine,
+  type EngineOptions,
   type EngineStatus,
   type Keeper,
   type Link,
@@ -26,6 +28,8 @@ import {
   noteAction,
   parseChangeNumber,
 } from "./origin.ts";
+import { admit } from "./join/admit.ts";
+import { request } from "./join/request.ts";
 import type { PeerProgress } from "./protocol.ts";
 
 const GROUP_ID = requireValue(parseGroupId("0123456789abcdef0123456789abcdef"), "group id");
@@ -185,6 +189,25 @@ class MemoryKeeper implements Keeper {
     };
   }
 
+  /** Saves an action on the device list as a tab does, and tells the engine. */
+  async addDevice(values: DeviceValues, time: number): Promise<"added"> {
+    await this.hold((stored) => {
+      const made = setDevice(stored.rows, values, createStamp(time, 0, "adder"));
+      const counter = incrementChangeNumber(stored.counter);
+      if (counter === "out-of-range") throw new Error("The test's counter is at its highest.");
+
+      this.stored = {
+        rows: made.rows,
+        origins: noteAction(stored.rows, made.rows, stored.origins, counter),
+        counter,
+      };
+      return Promise.resolve();
+    });
+    for (const listener of this.#listeners) listener();
+
+    return "added";
+  }
+
   /** Saves an action as a tab does, and tells the engine. */
   async act(self: DeviceKey, time: number, perform: (plan: Plan) => Plan): Promise<void> {
     await this.hold((stored) => {
@@ -251,7 +274,12 @@ afterEach(async () => {
   await Promise.all(running.splice(0).map((engine) => engine.stop()));
 });
 
-function startDevice(network: Network, row: DeviceRow, stored: Stored): Device {
+function startDevice(
+  network: Network,
+  row: DeviceRow,
+  stored: Stored,
+  more: Partial<EngineOptions> = {},
+): Device {
   const keeper = new MemoryKeeper(stored);
   const statuses: EngineStatus[] = [];
   let repeated: () => void = ignore;
@@ -275,6 +303,7 @@ function startDevice(network: Network, row: DeviceRow, stored: Stored): Device {
     onStatus: (status) => {
       statuses.push(status);
     },
+    ...more,
   });
   running.push(engine);
   return {
@@ -454,5 +483,101 @@ describe("the sync engine", () => {
       expect(statuses.at(-1)).toBe("newer-version");
     });
     expect(phone.statuses).not.toContain("newer-version");
+  });
+});
+
+describe("joining with a code", () => {
+  const secret = Uint8Array.from({ length: 16 }, (_, index) => index);
+  const name = requireValue(parseDeviceName("Firefox on Linux"), "name");
+  const relay = requireValue(parseRelay("https://relay.example/"), "relay");
+
+  /** The phone, in a group of one, letting in whoever the test's `confirm` lets in. */
+  function startPhone(network: Network, confirm: () => boolean) {
+    let isOpen = true;
+    const keeper: { current?: MemoryKeeper } = {};
+    const phone = startDevice(network, phoneRow, createStored(workPlan, [phoneRow]), {
+      admit: (peer, channel) =>
+        admit(
+          {
+            self: phoneRow.id,
+            groupId: GROUP_ID,
+            timeout: 1000,
+            readSecret: () => (isOpen ? secret : undefined),
+            useSecret: () => {
+              isOpen = false;
+            },
+            confirm: () => Promise.resolve(confirm()),
+            addDevice: (device) =>
+              requireValue(keeper.current, "keeper").addDevice(device, 1_764_000_000_600),
+          },
+          peer,
+          channel,
+        ),
+    });
+    keeper.current = phone.keeper;
+    return phone;
+  }
+
+  /** The laptop asking to join through the phone, with the code's secret `withSecret`. */
+  async function askToJoin(network: Network, withSecret: Uint8Array<ArrayBuffer>) {
+    network.setOnline(laptopRow.id, true);
+    const channel = await network.createLink(laptopRow.id).connect(phoneRow.id, 1000);
+    if (typeof channel === "string") throw new TypeError(`Not connected: ${channel}.`);
+
+    const comparisons: string[] = [];
+    const joined = await request(
+      {
+        self: laptopRow.id,
+        inviting: phoneRow.id,
+        secret: withSecret,
+        name,
+        relay,
+        timeout: 1000,
+        showComparison: (comparison) => {
+          comparisons.push(comparison);
+        },
+      },
+      channel,
+    );
+    return { joined, channel, comparisons };
+  }
+
+  it("lets a device in that the person confirms, and syncs it on the same connection", async () => {
+    const network = new Network();
+    const phone = startPhone(network, () => true);
+    await vi.waitFor(() => {
+      expect(phone.statuses).toEqual(["alone"]);
+    });
+
+    const { joined, channel, comparisons } = await askToJoin(network, secret);
+    expect(joined).toBe(GROUP_ID);
+    expect(comparisons).toEqual([expect.stringMatching(/^\d{3} \d{3}$/u)]);
+    const laptop = startDevice(network, laptopRow, createStored(createEmptyPlan(), []), {
+      joinedThrough: { peer: phoneRow.id, channel },
+    });
+
+    await vi.waitFor(() => {
+      expect(readNames(laptop)).toEqual(["Work"]);
+      expect([...laptop.keeper.stored.rows.devices.keys()].toSorted()).toEqual(
+        [phoneRow.id, laptopRow.id].toSorted(),
+      );
+      expect(laptop.statuses.at(-1)).toBe("in-step");
+    });
+    expect(phone.keeper.stored.rows.devices.get(laptopRow.id)?.name.value).toBe(name);
+  });
+
+  it("declines a device the person doesn't confirm, and the code works only once", async () => {
+    const network = new Network();
+    startPhone(network, () => false);
+    expect((await askToJoin(network, secret)).joined).toBe("not-confirmed");
+    expect((await askToJoin(network, secret)).joined).toBe("invalid-code");
+  });
+
+  it("declines a proof made with another secret", async () => {
+    const network = new Network();
+    const phone = startPhone(network, () => true);
+    const other = Uint8Array.from({ length: 16 }, () => 7);
+    expect((await askToJoin(network, other)).joined).toBe("invalid-code");
+    expect(phone.keeper.stored.rows.devices.has(laptopRow.id)).toBe(false);
   });
 });
