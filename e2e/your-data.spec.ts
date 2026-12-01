@@ -207,6 +207,62 @@ test("deletes all data after asking, and starts over", async ({ page }) => {
   await expectStatus(page, "full");
 });
 
+test("deletes the device's keys for syncing with all data", async ({ page }) => {
+  await openSettings(page);
+  // A plan that isn't the example week, so the example week shows once everything was deleted.
+  await removeFirstBlock(page);
+  await page.reload();
+  await expectStatus(page, "full", "5 activities · 7 blocks");
+  // A key as src/device/key.ts keeps it. Nothing in the app makes one yet, so the test puts a
+  // record in the keys' database itself.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("week-budget-planner-keys", 1);
+        request.addEventListener("upgradeneeded", () => {
+          request.result.createObjectStore("keys");
+        });
+        request.addEventListener("error", () => {
+          reject(new Error("The keys' database didn't open.", { cause: request.error }));
+        });
+        request.addEventListener("success", () => {
+          const transaction = request.result.transaction("keys", "readwrite");
+          transaction.objectStore("keys").put({ ciphertext: new ArrayBuffer(48) }, "node");
+          transaction.addEventListener("complete", () => {
+            request.result.close();
+            resolve();
+          });
+        });
+      }),
+  );
+
+  await page.getByRole("button", { name: "Delete all data" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Delete all data?" })
+    .getByRole("button", { name: "Delete all data" })
+    .click();
+  // The database is gone, so the app starts again with the example week.
+  await expectStatus(page, "full");
+
+  const count = await page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const request = indexedDB.open("week-budget-planner-keys", 1);
+        request.addEventListener("error", () => {
+          reject(new Error("The keys' database didn't open.", { cause: request.error }));
+        });
+        request.addEventListener("success", () => {
+          const counted = request.result.transaction("keys").objectStore("keys").count();
+          counted.addEventListener("success", () => {
+            request.result.close();
+            resolve(counted.result);
+          });
+        });
+      }),
+  );
+  expect(count).toBe(0);
+});
+
 test("says how safely the plan is kept, and how big it is", async ({ page }) => {
   await openSettings(page);
   await expect(page.getByText("Keeping your plan")).toBeVisible();

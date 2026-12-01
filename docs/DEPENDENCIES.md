@@ -43,6 +43,7 @@ Where a reason is already written down, the row links to it instead of repeating
 | `vitest` | The unit tests (see [`docs/guidelines/tests.md`](guidelines/tests.md)). |
 | `@vitest/coverage-v8` | Test coverage for the metrics ([`docs/METRICS.md`](METRICS.md)). |
 | `@tursodatabase/database` | The same database in Node, so the repository's tests need no browser (see [Persistence](spec/persistence.md)). |
+| `fake-indexeddb` | IndexedDB in Node, so the device's keys ([`src/device/key.ts`](../src/device/key.ts)) are tested in Vitest, with IndexedDB's own rules for transactions, the ones the key's "made once" depends on. Its own stand-in would test our assumptions about IndexedDB instead. No dependencies of its own. |
 | `@playwright/test` | The browser tests (see [`docs/guidelines/tests.md`](guidelines/tests.md)). |
 | `@axe-core/playwright` | axe's accessibility rules in the browser tests (see [Automatic accessibility checks](guidelines/tests.md#automatic-accessibility-checks) in [`docs/guidelines/tests.md`](guidelines/tests.md)). |
 | `@stryker-mutator/core` | Mutation testing of the pure core (see [Mutation testing](guidelines/tests.md#mutation-testing) in [`docs/guidelines/tests.md`](guidelines/tests.md)). |
