@@ -23,7 +23,8 @@ use crate::hexadecimal;
 use crate::stamp::Stamp;
 use activity::Activity;
 use block::Block;
-use device::Device;
+use device::{Device, Relay};
+use name::Name;
 use settings::Settings;
 
 /// A value with the stamp it was written with.
@@ -163,6 +164,20 @@ pub(crate) enum Reason {
     NewerVersion,
 }
 
+/// A new device's proof that it read the code it joins with: an HMAC-SHA256, 32 bytes, 64 lowercase
+/// hexadecimal digits in JSON (see Adding a device in docs/spec/self-service.md).
+pub(crate) type Proof = Bytes<32>;
+
+/// Why the device a new one joins through declined it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Decline {
+    /// The person didn't let it in.
+    NotConfirmed,
+    /// No code of the device's is open: it expired, was used, or the proof doesn't match it.
+    InvalidCode,
+}
+
 /// One message between two devices (see The messages in docs/spec/self-service.md).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
@@ -187,5 +202,21 @@ pub(crate) enum Message {
     },
     Refused {
         reason: Reason,
+    },
+    /// A new device asks to join, with the code it read (see Adding a device in
+    /// docs/spec/self-service.md). The protocol's version comes first, as in `Hello`.
+    Join {
+        version: Version,
+        name: Name,
+        relay: Relay,
+        proof: Proof,
+    },
+    /// The device the new one joins through let it in: the group it's in from now on.
+    Admitted {
+        group_id: GroupId,
+    },
+    /// It didn't.
+    Declined {
+        reason: Decline,
     },
 }

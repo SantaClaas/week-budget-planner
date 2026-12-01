@@ -4,6 +4,7 @@
 import { parse as parseChange, type Problem as ChangeProblem } from "../merge/check.ts";
 import type { Change } from "../merge/index.ts";
 import { isRecord, readExact } from "../merge/record.ts";
+import { parseDeviceName, parseRelay, type DeviceName, type Relay } from "../device/index.ts";
 import type { Result } from "../result.ts";
 import { parseGroupId, type GroupId } from "./group.ts";
 import { parseChangeNumber, type ChangeNumber } from "./origin.ts";
@@ -42,7 +43,39 @@ export type RefusedMessage = {
   readonly reason: RefusalReason;
 };
 
-export type Message = HelloMessage | RowsMessage | HaveMessage | RefusedMessage;
+/**
+ * A new device asks to join, with its name, the relay it's reached through, and its proof that it
+ * read the code (see Adding a device in docs/spec/self-service.md). The protocol's version comes
+ * first, as in `Hello`.
+ */
+export type JoinMessage = {
+  readonly type: "join";
+  readonly version: typeof PROTOCOL_VERSION;
+  readonly name: DeviceName;
+  readonly relay: Relay;
+  /** HMAC-SHA256 over both devices' keys with the code's secret, 64 lowercase hexadecimal digits. */
+  readonly proof: string;
+};
+
+/** The device the new one joins through let it in, to this group. */
+export type AdmittedMessage = { readonly type: "admitted"; readonly groupId: GroupId };
+
+/**
+ * Why the device the new one joins through declined it: the person didn't let it in, or no code
+ * of the device's is open (it expired, was used, or the proof doesn't match it).
+ */
+type DeclineReason = "not-confirmed" | "invalid-code";
+
+export type DeclinedMessage = { readonly type: "declined"; readonly reason: DeclineReason };
+
+export type Message =
+  | HelloMessage
+  | RowsMessage
+  | HaveMessage
+  | RefusedMessage
+  | JoinMessage
+  | AdmittedMessage
+  | DeclinedMessage;
 
 /** Why a received message was refused. `"newer-version"` comes from either `Hello` or `Rows`. */
 export type MessageProblem =
@@ -50,7 +83,8 @@ export type MessageProblem =
   | "not-a-message"
   | "invalid-group"
   | "invalid-counter"
-  | "invalid-reason";
+  | "invalid-reason"
+  | "invalid-device";
 
 const parseCounter = (value: unknown): Result<ChangeNumber, "invalid-counter"> => {
   if (typeof value !== "number") return "invalid-counter";
@@ -115,6 +149,43 @@ function parseRefused(value: Record<string, unknown>): Result<RefusedMessage, Me
   return { type: "refused", reason };
 }
 
+/** An HMAC-SHA256: 64 lowercase hexadecimal digits. */
+const PROOF = /^[0-9a-f]{64}$/u;
+
+function parseJoin(value: Record<string, unknown>): Result<JoinMessage, MessageProblem> {
+  if (isFromNewerProtocol(value)) return "newer-version";
+
+  const fields = readExact(value, ["type", "version", "name", "relay", "proof"]);
+  if (fields?.["version"] !== PROTOCOL_VERSION) return "not-a-message";
+
+  const name = parseDeviceName(fields["name"]);
+  const relay = parseRelay(fields["relay"]);
+  const proof = fields["proof"];
+  if (name === undefined || relay === undefined) return "invalid-device";
+
+  if (typeof proof !== "string" || !PROOF.test(proof)) return "not-a-message";
+
+  return { type: "join", version: PROTOCOL_VERSION, name, relay, proof };
+}
+
+function parseAdmitted(value: Record<string, unknown>): Result<AdmittedMessage, MessageProblem> {
+  const fields = readExact(value, ["type", "groupId"]);
+  if (fields === undefined) return "not-a-message";
+
+  const groupId = parseGroupId(fields["groupId"]);
+  return groupId === undefined ? "invalid-group" : { type: "admitted", groupId };
+}
+
+function parseDeclined(value: Record<string, unknown>): Result<DeclinedMessage, MessageProblem> {
+  const fields = readExact(value, ["type", "reason"]);
+  if (fields === undefined) return "not-a-message";
+
+  const reason = fields["reason"];
+  if (reason !== "not-confirmed" && reason !== "invalid-code") return "invalid-reason";
+
+  return { type: "declined", reason };
+}
+
 /**
  * Parses a received protocol message strictly. A `Hello` from a newer protocol version or a `Rows`
  * carrying a newer change format returns `"newer-version"` so the caller can offer to reload.
@@ -131,6 +202,12 @@ export function parseMessage(value: unknown): Result<Message, MessageProblem> {
       return parseHave(value);
     case "refused":
       return parseRefused(value);
+    case "join":
+      return parseJoin(value);
+    case "admitted":
+      return parseAdmitted(value);
+    case "declined":
+      return parseDeclined(value);
     default:
       return "not-a-message";
   }

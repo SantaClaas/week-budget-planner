@@ -11,6 +11,11 @@
       "problem": "newer-version"
     },
     {
+      "bytes": "0402ff",
+      "name": "a join from a newer protocol",
+      "problem": "newer-version"
+    },
+    {
       "bytes": "02ac0200",
       "name": "a byte after the message",
       "problem": "trailing-bytes"
@@ -114,6 +119,41 @@
         "type": "refused"
       },
       "name": "refused, a newer version is needed"
+    },
+    {
+      "bytes": "04011046697265666f78206f6e204c696e75781668747470733a2f2f72656c61792e6578616d706c652fabababababababababababababababababababababababababababababababab",
+      "message": {
+        "name": "Firefox on Linux",
+        "proof": "abababababababababababababababababababababababababababababababab",
+        "relay": "https://relay.example/",
+        "type": "join",
+        "version": 1
+      },
+      "name": "join"
+    },
+    {
+      "bytes": "050123456789abcdef0123456789abcdef",
+      "message": {
+        "groupId": "0123456789abcdef0123456789abcdef",
+        "type": "admitted"
+      },
+      "name": "admitted"
+    },
+    {
+      "bytes": "0600",
+      "message": {
+        "reason": "not-confirmed",
+        "type": "declined"
+      },
+      "name": "declined, not confirmed"
+    },
+    {
+      "bytes": "0601",
+      "message": {
+        "reason": "invalid-code",
+        "type": "declined"
+      },
+      "name": "declined, an invalid code"
     },
     {
       "bytes": "010100000000000000",

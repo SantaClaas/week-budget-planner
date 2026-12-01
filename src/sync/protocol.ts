@@ -436,6 +436,13 @@ function handleReceived(state: ProtocolState, peer: DeviceKey, raw: unknown): St
     case "refused":
       result = handleRefused(state, peer, parsed);
       break;
+    case "join":
+    case "admitted":
+    case "declined":
+      // Joining happens before syncing, on a connection of its own (src/sync/join/), never on one
+      // the state machine already runs.
+      result = closePeer(state, peer);
+      break;
   }
 
   return result;
