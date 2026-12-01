@@ -13,10 +13,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::message::activity::{self, ActivityExistence, ActivityId, Budget, Hue, OrderKey, Shape};
 use crate::message::block::{self, BlockExistence, BlockId, BlockTime};
-use crate::message::device::{self, DeviceKey, Identity, Status};
+use crate::message::device::{self, DeviceKey, Identity, Relay, Status};
 use crate::message::name::Name;
 use crate::message::settings::{self, DayEnd, DayStart, Instant};
-use crate::message::{self, ChangeNumber, GroupId, Reason, Register, Version};
+use crate::message::{self, ChangeNumber, Decline, GroupId, Proof, Reason, Register, Version};
 use crate::stamp::{self, NodeId};
 use crate::{DecodeError, EncodeError};
 
@@ -28,6 +28,7 @@ const FORMAT_VERSION: u8 = 1;
 /// The place of each message in this module's `Message`, which postcard writes first.
 const HELLO: u32 = 0;
 const ROWS: u32 = 1;
+const JOIN: u32 = 4;
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Stamp {
@@ -119,6 +120,18 @@ enum Message {
     },
     Refused {
         reason: Reason,
+    },
+    Join {
+        version: Version,
+        name: Name,
+        relay: Relay,
+        proof: Proof,
+    },
+    Admitted {
+        group: GroupId,
+    },
+    Declined {
+        reason: Decline,
     },
 }
 
@@ -385,6 +398,19 @@ fn encode_message(message: &message::Message) -> Result<Message, EncodeError> {
             received: *received,
         },
         message::Message::Refused { reason } => Message::Refused { reason: *reason },
+        message::Message::Join {
+            version,
+            name,
+            relay,
+            proof,
+        } => Message::Join {
+            version: *version,
+            name: name.clone(),
+            relay: relay.clone(),
+            proof: *proof,
+        },
+        message::Message::Admitted { group_id } => Message::Admitted { group: *group_id },
+        message::Message::Declined { reason } => Message::Declined { reason: *reason },
     })
 }
 
@@ -407,15 +433,28 @@ fn decode_message(message: Message) -> Result<message::Message, DecodeError> {
         },
         Message::Have { received } => message::Message::Have { received },
         Message::Refused { reason } => message::Message::Refused { reason },
+        Message::Join {
+            version,
+            name,
+            relay,
+            proof,
+        } => message::Message::Join {
+            version,
+            name,
+            relay,
+            proof,
+        },
+        Message::Admitted { group } => message::Message::Admitted { group_id: group },
+        Message::Declined { reason } => message::Message::Declined { reason },
     })
 }
 
-/// Refuses a `Hello` or a `Rows` from a newer app by the version that comes first, before reading
+/// Refuses a `Hello`, a `Join` or a `Rows` from a newer app by the version that comes first, before reading
 /// a layout this app may not know.
 fn check_version(bytes: &[u8]) -> Result<(), DecodeError> {
     let (tag, rest) = postcard::take_from_bytes::<u32>(bytes)?;
     let ours = match tag {
-        HELLO => PROTOCOL_VERSION,
+        HELLO | JOIN => PROTOCOL_VERSION,
         ROWS => FORMAT_VERSION,
         _ => return Ok(()),
     };
@@ -553,6 +592,28 @@ mod test {
                 json!({ "type": "refused", "reason": "newer-version" }),
             ),
             (
+                "join",
+                json!({
+                    "type": "join",
+                    "version": 1,
+                    "name": "Firefox on Linux",
+                    "relay": "https://relay.example/",
+                    "proof": "ab".repeat(32),
+                }),
+            ),
+            (
+                "admitted",
+                json!({ "type": "admitted", "groupId": "0123456789abcdef0123456789abcdef" }),
+            ),
+            (
+                "declined, not confirmed",
+                json!({ "type": "declined", "reason": "not-confirmed" }),
+            ),
+            (
+                "declined, an invalid code",
+                json!({ "type": "declined", "reason": "invalid-code" }),
+            ),
+            (
                 "rows with an empty change",
                 json!({ "type": "rows", "change": empty, "upTo": 0 }),
             ),
@@ -645,6 +706,11 @@ mod test {
             (
                 "rows with a change of a newer format",
                 vec![1, 2, 0xff],
+                "newer-version",
+            ),
+            (
+                "a join from a newer protocol",
+                vec![4, 2, 0xff],
                 "newer-version",
             ),
             ("a byte after the message", trailing, "trailing-bytes"),
