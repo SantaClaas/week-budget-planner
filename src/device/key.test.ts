@@ -86,6 +86,18 @@ describe("the device's key", () => {
     expect(await create()).toBe("unreadable");
   });
 
+  it.each(["storage", "node"])(
+    "stays unreadable when only one of its records is gone, the %s one",
+    async (record) => {
+      expect(await create()).toHaveLength(32);
+      const store = await openStore("readwrite");
+      await waitFor(store.delete(record));
+
+      expect(await load()).toBe("unreadable");
+      expect(await create()).toBe("unreadable");
+    },
+  );
+
   it("is gone after it's removed, and a new one is made next time", async () => {
     const first = await create();
     expect(await remove()).toBe("removed");

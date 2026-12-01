@@ -16,6 +16,7 @@ import { rebuild as rebuildImport, type ImportProblem } from "./import.ts";
 import { runMigrations } from "./migration.ts";
 import { createRandomNodeId } from "./node.ts";
 import { loadNode, type StoredNode } from "./plan-repository.ts";
+import * as key from "../device/key.ts";
 import type { Result } from "../result.ts";
 
 const DATABASE_FILE = "week-budget-planner.db";
@@ -348,6 +349,19 @@ function broadcastReload(): void {
   location.reload();
 }
 
+/** Deletes the device's keys for syncing, kept apart from the plan (src/device/key.ts). */
+async function removeKeys(): Promise<"removed" | "failed"> {
+  try {
+    // "unavailable": without IndexedDB nothing could have been kept there.
+    void (await key.remove());
+  } catch (error) {
+    console.error("[database] the plan is deleted, and the device's keys couldn't be", error);
+    return "failed";
+  }
+
+  return "removed";
+}
+
 async function replaceDatabaseFile(bytes: Uint8Array<ArrayBuffer>): Promise<void> {
   const root = await navigator.storage.getDirectory();
   // Drop the WAL so it cannot be replayed over the imported file.
@@ -406,6 +420,9 @@ const localService: DatabaseService = {
       throw error;
     }
 
+    // The device's keys go with the plan, as clearing the browser's data would take both, and only
+    // once the plan is gone. Every tab reloads either way: the plan is gone already.
+    await removeKeys();
     broadcastReload();
     return "wiped";
   },
