@@ -6,7 +6,7 @@ A timeline of lines of code, comment lines, bundle size, function length, comple
 
 **These numbers are observations, not targets.** As [`docs/guidelines/tests.md`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [`docs/guidelines/principles.md`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
-Latest recorded commit: `3427b69` (2026-12-01) — Say why each dependency is there, and why not (485 commits tracked).
+Latest recorded commit: `4625d9a` (2026-12-01) — Answer the review: a batch helper, encode's own error, an early continue (489 commits tracked).
 
 ## Current snapshot
 
@@ -16,32 +16,32 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Rollup | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All code** | All TypeScript + Rust segments | 350 | 33214 (+87) | 5235 (+13) | 2755 (+8) | 7 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 62.3% (4941/7929) | 57.9% (+0.1%) (1365/2357) |
-| **Shipped** | App (`src/`, service worker) + Rust crates | 160 | 13567 | 3380 | 1191 | 6 / 22 / 265 | 1 / 3 / 44 | 2 / 5 / 30 | 57.0% (3250/5700) | 50.4% (902/1789) |
-| **TypeScript** | App + Tooling + TS tests | 291 | 28530 (+87) | 4686 (+13) | 2453 (+8) | 6 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 59.8% (+0.1%) (3639/6083) | 59.0% (+0.2%) (1084/1837) |
-| **Rust** | Rust crates + Rust tests | 59 | 4684 | 549 | 302 | 8 / 24 / 100 | 0 / 2.9 / 44 | 1 / 5 / 30 | 70.5% (1302/1846) | 54.0% (281/520) |
+| **All code** | All TypeScript + Rust segments | 357 | 34789 (+8) | 5556 (+9) | 2952 (+1) | 7 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 63.0% (+0.7%) (5285/8388) | 55.8% (-2.1%) (1474/2641) |
+| **Shipped** | App (`src/`, service worker) + Rust crates | 164 | 14464 (+8) | 3675 (+9) | 1297 (+1) | 6 / 22 / 265 | 1 / 3 / 44 | 2 / 5 / 30 | 58.4% (+1.4%) (3594/6159) | 48.8% (-1.6%) (1011/2073) |
+| **TypeScript** | App + Tooling + TS tests | 296 | 29795 (+3) | 4917 (+5) | 2628 (+1) | 6 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 59.6% (-0.2%) (3818/6401) | 58.3% (-0.7%) (1138/1952) |
+| **Rust** | Rust crates + Rust tests | 61 | 4994 (+5) | 639 (+4) | 324 | 8 / 24.7 / 100 | 0 / 2.7 / 44 | 1 / 5 / 30 | 73.8% (+3.3%) (1467/1987) | 48.8% (-5.2%) (336/689) |
 
 ### By segment
 
 | Segment | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 127 | 10400 | 2859 | 993 | 5 / 22 / 265 | 1 / 3 / 15 | 2 / 4 / 13 | 50.5% (1948/3854) | 48.9% (621/1269) |
-| **Rust crates (shipped)** | `crates/` non-test functions | 33 | 3167 | 521 | 198 | 8 / 23.3 / 100 | 0 / 3 / 44 | 2 / 6 / 30 | 70.5% (1302/1846) | 54.0% (281/520) |
-| **Tooling** | `scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs | 50 | 5413 (+54) | 961 (+13) | 398 (+4) | 8 / 27.3 (-0.4) / 155 | 1 / 6.3 (+0.3) / 56 | 2 / 7 / 37 | 75.9% (+0.1%) (1691/2229) | 81.5% (+0.3%) (463/568) |
-| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 114 | 12717 (+33) | 866 | 1062 (+4) | 7 / 21 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
-| **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 26 | 1517 | 28 | 104 | 9 / 25.4 / 91 | 0 / 1 / 3 | 1 / 2 / 7 | — | — |
+| **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 130 | 11120 (+3) | 3068 (+5) | 1083 (+1) | 5 / 22 / 265 | 1 / 3 (-0.9) / 15 | 2 / 4 / 13 | 51.0% (+0.5%) (2127/4172) | 48.8% (-0.1%) (675/1384) |
+| **Rust crates (shipped)** | `crates/` non-test functions | 34 | 3344 (+5) | 607 (+4) | 214 | 8 / 22.7 / 100 | 0 / 3 / 44 | 2 / 6 / 30 | 73.8% (+3.3%) (1467/1987) | 48.8% (-5.2%) (336/689) |
+| **Tooling** | `scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs | 50 | 5417 | 962 | 398 | 8 / 27.3 / 155 | 1 / 6.3 / 56 | 2 / 7 / 37 | 75.9% (1691/2229) | 81.5% (463/568) |
+| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 116 | 13258 | 887 | 1147 | 7 / 21 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
+| **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 27 | 1650 | 32 | 110 | 9 / 27.4 / 91 | 0 / 1 / 3 | 1 / 2 / 11 | — | — |
 
 ### Bundle size
 
 | Bucket | Scope | Uncompressed | Gzip |
 | --- | --- | ---: | ---: |
-| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 391.2 KB | 128.0 KB (+3 B) |
-| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.22 MB | 409.8 KB (+3 B) |
-| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 952.7 KB | 256.3 KB (+5 B) |
+| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 391.2 KB | 128.0 KB (-5 B) |
+| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.22 MB (+49 B) | 409.8 KB (+8 B) |
+| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 952.8 KB (+49 B) | 256.3 KB (+8 B) |
 | **CSS** | Stylesheets (`assets/*.css`) | 137.9 KB | 30.7 KB |
 | **Fonts** | Web fonts (`assets/*.woff2`) | 120.9 KB | 120.9 KB |
 | **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB | 3.96 MB |
-| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.83 MB | 4.37 MB (+3 B) |
+| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.83 MB (+49 B) | 4.37 MB (+8 B) |
 
 ## Timelines
 
@@ -63,6 +63,10 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Commit | Date | Lines (shipped) | Comments | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Initial bundle (raw / gzip) | Subject |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `4625d9a` | 2026-12-01 | 34789 (14464) | 5556 | 2952 (1297) | 6 / 22 | 1 / 3 | 2 / 5 | 58.4% | 391.2 KB / 128.0 KB | Answer the review: a batch helper, encode's own error, an early continue |
+| `4615bf5` | 2026-12-01 | 34781 (14456) | 5547 | 2951 (1296) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | Say why the server's tests depend on the transport |
+| `537aabb` | 2026-12-01 | 34781 (14456) | 5547 | 2951 (1296) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | Say why the frames are our own, not tokio-util's codec |
+| `b8a000e` | 2026-12-01 | 34781 (14456) | 5543 | 2951 (1296) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | Sync engine: connect, answer, merge and save, on the transport |
 | `3427b69` | 2026-12-01 | 33214 (13567) | 5235 | 2755 (1191) | 6 / 22 | 1 / 3 | 2 / 5 | 57.0% | 391.2 KB / 128.0 KB | Say why each dependency is there, and why not |
 | `49cdb6b` | 2026-12-01 | 33127 (13567) | 5222 | 2747 (1191) | 6 / 22 | 1 / 3 | 2 / 5 | 57.0% | 391.2 KB / 128.0 KB | Test the closing question in a tab that isn't the leader |
 | `b0ff0c2` | 2026-12-01 | 33101 (13567) | 5218 | 2743 (1191) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | Ask before the tab closes while a change is still saving |
@@ -74,10 +78,6 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 | `fbbebec` | 2026-11-30 | 32899 (13548) | 5151 | 2723 (1194) | 6 / 22.7 | 1 / 3 | 2 / 5 | — | — | Mark every number that can't be zero with a NonZero type |
 | `bb76af2` | 2026-11-30 | 32891 (13541) | 5150 | 2722 (1193) | 6 / 22.8 | 1 / 3 | 2 / 5 | — | — | Generate the hue and shape enums at build time, and say what a stamp's … |
 | `c62199f` | 2026-11-30 | 32825 (13475) | 5136 | 2717 (1188) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | Give every value of the protocol its rule as a type, and each operation… |
-| `18fc44f` | 2026-11-30 | 32148 (12965) | 5072 | 2654 (1137) | 6 / 23 | 1 / 4 | 2 / 5 | — | — | Send the day hours as dayHours, as the app now names them |
-| `0a9055b` | 2026-11-30 | 32131 (12952) | 5071 | 2654 (1137) | 6 / 23 | 1 / 4 | 2 / 5 | — | — | Check every node id, and pin every value's place on the wire |
-| `7f61f34` | 2026-11-30 | 32013 (12945) | 5067 | 2650 (1137) | 6 / 23 | 1 / 4 | 2 / 5 | — | — | Encode the sync messages in postcard's wire format, with test vectors |
-| `dbc11a9` | 2026-11-30 | 31004 (12280) | 4948 | 2588 (1102) | 6 / 23 | 1 / 4 | 2 / 5 | 52.7% | 390.8 KB / 127.9 KB | Parse Rust metrics with rust-analyzer's ra_ap_syntax and cargo metadata |
 
 ## How each metric is counted
 
