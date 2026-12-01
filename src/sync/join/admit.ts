@@ -36,7 +36,8 @@ async function decline(
   reason: DeclinedMessage["reason"],
   timeout: number,
 ): Promise<"declined"> {
-  await channel.send({ type: "declined", reason }, timeout);
+  // Declined either way: whether the message arrives changes nothing on this side.
+  void (await channel.send({ type: "declined", reason }, timeout));
   return "declined";
 }
 

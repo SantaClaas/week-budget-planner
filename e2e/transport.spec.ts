@@ -1,4 +1,11 @@
-import { expect, test, type ConsoleMessage, type Page, type Route } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Browser,
+  type ConsoleMessage,
+  type Page,
+  type Route,
+} from "@playwright/test";
 
 import { expectStatus } from "./app.ts";
 import { startRelayProxy } from "./relay-proxy.ts";
@@ -166,4 +173,107 @@ test("turning syncing on starts the engine through the relay, and a reload start
   const emnapiCheck =
     "This document requires 'TrustedScript' assignment and no 'default' policy for 'TrustedScript' has been defined. The action has been blocked.";
   expect(errors.filter((error) => error !== emnapiCheck)).toEqual([]);
+});
+
+/** A device: a browser context of its own, with the app open at the full level. */
+async function openDevice(browser: Browser): Promise<{ page: Page } & AsyncDisposable> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(`${ORIGIN}${BASE}`);
+  await expectStatus(page, "full");
+  return { page, [Symbol.asyncDispose]: () => context.close() };
+}
+
+const readSyncingStatus = (page: Page) =>
+  page.evaluate(() => window.weekBudgetPlanner?.syncing.status());
+
+const readActivities = (page: Page) =>
+  page.evaluate(() => window.weekBudgetPlanner?.planner.plan().activities);
+
+/** Turns syncing on, and waits until this device is alone in its group on the relay. */
+async function turnSyncingOn(page: Page): Promise<void> {
+  expect(await page.evaluate(() => window.weekBudgetPlanner?.syncing.turnOn())).toBe("started");
+  await expect.poll(() => readSyncingStatus(page), { timeout: 20_000 }).toBe("alone");
+}
+
+/**
+ * Opens a code on a device, which lets in whatever comes with it, as a person confirming would,
+ * and notes the comparison digits it shows.
+ */
+async function invite(page: Page): Promise<string> {
+  const invited = await page.evaluate(() =>
+    window.weekBudgetPlanner?.syncing.invite((request) => {
+      document.documentElement.dataset["comparison"] = request.comparison;
+      return Promise.resolve(true);
+    }),
+  );
+  if (typeof invited !== "object") throw new TypeError(`No code: ${String(invited)}.`);
+
+  return invited.code;
+}
+
+/** Joins with a code, noting the comparison digits this device shows. */
+const join = (page: Page, code: string) =>
+  page.evaluate(
+    (text) =>
+      window.weekBudgetPlanner?.syncing.join(text, (comparison) => {
+        document.documentElement.dataset["comparison"] = comparison;
+      }),
+    code,
+  );
+
+const readComparison = (page: Page) =>
+  page.evaluate(() => document.documentElement.dataset["comparison"]);
+
+/** Renames the activity at `index` as an action in the planner. */
+const renameActivity = (page: Page, index: number, name: string) =>
+  page.evaluate(
+    ({ at, to }) => {
+      window.weekBudgetPlanner?.planner.change((plan) => ({
+        ...plan,
+        activities: plan.activities.map((activity, each) =>
+          each === at ? { ...activity, name: to } : activity,
+        ),
+      }));
+    },
+    { at: index, to: name },
+  );
+
+test("adds a device with its code, and a change on one reaches the other through the relay", async ({
+  browser,
+}) => {
+  // Two browser contexts: two devices, each with its own storage, on the server's relay.
+  await using phone = await openDevice(browser);
+  await using laptop = await openDevice(browser);
+  await turnSyncingOn(phone.page);
+
+  // The laptop's example week, which nobody kept, gives way to the phone's plan.
+  expect(await join(laptop.page, await invite(phone.page))).toBe("joined");
+  // Both showed the same digits, for the person to compare.
+  expect(await readComparison(laptop.page)).toMatch(/^\d{3} \d{3}$/u);
+  expect(await readComparison(phone.page)).toBe(await readComparison(laptop.page));
+  const phonePlan = await readActivities(phone.page);
+  await expect.poll(() => readActivities(laptop.page), { timeout: 20_000 }).toEqual(phonePlan);
+  await expect.poll(() => readSyncingStatus(laptop.page), { timeout: 20_000 }).toBe("in-step");
+
+  // A change on either reaches the other on the open connection.
+  await renameActivity(phone.page, 0, "Office");
+  await expect
+    .poll(async () => (await readActivities(laptop.page))?.[0]?.name, { timeout: 20_000 })
+    .toBe("Office");
+  await renameActivity(laptop.page, 1, "Library");
+  await expect
+    .poll(async () => (await readActivities(phone.page))?.[1]?.name, { timeout: 20_000 })
+    .toBe("Library");
+});
+
+test("a code works once: a second device with the same code is declined", async ({ browser }) => {
+  await using phone = await openDevice(browser);
+  await using first = await openDevice(browser);
+  await using second = await openDevice(browser);
+  await turnSyncingOn(phone.page);
+  const code = await invite(phone.page);
+
+  expect(await join(first.page, code)).toBe("joined");
+  expect(await join(second.page, code)).toBe("invalid-code");
 });

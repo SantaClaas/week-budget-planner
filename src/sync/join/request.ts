@@ -40,7 +40,7 @@ export type RequestOptions = {
 export async function request(
   options: RequestOptions,
   channel: Channel,
-): Promise<Result<GroupId, RequestProblem>> {
+): Promise<Result<{ groupId: GroupId }, RequestProblem>> {
   const keys = { inviting: options.inviting, joining: options.self };
   const sent = await channel.send(
     {
@@ -67,5 +67,5 @@ export async function request(
 
   if (answer.type === "declined") return answer.reason;
 
-  return answer.type === "admitted" ? answer.groupId : "no-answer";
+  return answer.type === "admitted" ? { groupId: answer.groupId } : "no-answer";
 }
