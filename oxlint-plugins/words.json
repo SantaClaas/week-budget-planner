@@ -184,22 +184,6 @@
     "wrap",
     "write"
   ],
-  "auxiliaryVerbs": [
-    "can",
-    "has",
-    "is"
-  ],
-  "prepositions": [
-    "at",
-    "by",
-    "for",
-    "from",
-    "in",
-    "into",
-    "of",
-    "on",
-    "to",
-    "until",
-    "with"
-  ]
+  "auxiliaryVerbs": ["can", "has", "is"],
+  "prepositions": ["at", "by", "for", "from", "in", "into", "of", "on", "to", "until", "with"]
 }
