@@ -174,6 +174,18 @@ export async function loadPlan(
   return { plan: sanitizePlan(readPlan(rows), ids), isStored };
 }
 
+/**
+ * Runs the statements in one batch, or nothing when there are none. Drizzle's `batch` takes a list
+ * its type proves isn't empty (`[first, ...rest]`), which a length check can't narrow an array to,
+ * so the first statement is taken out and put back.
+ */
+async function runBatch(database: Database, statements: BatchItem<"sqlite">[]): Promise<void> {
+  const [first, ...rest] = statements;
+  if (first === undefined) return;
+
+  await database.batch([first, ...rest]);
+}
+
 /** A row's origin, which the write being built has noted. */
 function requireOrigin<Key>(origins: ReadonlyMap<Key, Origin>, key: Key): Origin {
   const origin = origins.get(key);
@@ -323,14 +335,10 @@ export async function saveAction(
 
   const made = make(loaded.rows, update, stamp);
   const origins = noteAction(loaded.rows, made.rows, loaded.origins, counter);
-  const [first, ...rest] = buildChangeStatements(
+  await runBatch(
     database,
-    made.change,
-    origins,
-    { nodeId, clock: stamp, counter },
-    now,
+    buildChangeStatements(database, made.change, origins, { nodeId, clock: stamp, counter }, now),
   );
-  if (first) await database.batch([first, ...rest]);
 
   return readPlan(made.rows);
 }
@@ -407,18 +415,20 @@ export async function saveMerge(
   createNodeId: () => NodeId,
 ): Promise<"saved"> {
   const stored = await loadNode(database);
-  const [first, ...rest] = buildChangeStatements(
+  await runBatch(
     database,
-    merged.written,
-    merged.origins,
-    {
-      nodeId: stored?.nodeId ?? createNodeId(),
-      clock: advance(stored?.clock ?? LOWEST, merged.latestStamp),
-      counter: findHigher(stored?.counter ?? NO_CHANGE, merged.counter),
-    },
-    now,
+    buildChangeStatements(
+      database,
+      merged.written,
+      merged.origins,
+      {
+        nodeId: stored?.nodeId ?? createNodeId(),
+        clock: advance(stored?.clock ?? LOWEST, merged.latestStamp),
+        counter: findHigher(stored?.counter ?? NO_CHANGE, merged.counter),
+      },
+      now,
+    ),
   );
-  if (first) await database.batch([first, ...rest]);
 
   return "saved";
 }
