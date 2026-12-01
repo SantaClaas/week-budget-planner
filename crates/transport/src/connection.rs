@@ -124,18 +124,21 @@ impl Receiving {
                 .read_chunk(CHUNK_LENGTH)
                 .await
                 .map_err(|error| Failure::new(Type::Closed, error))?;
-            let Some(chunk) = chunk else {
-                if self.received.is_empty() {
-                    return Ok(None);
-                }
+            if let Some(chunk) = chunk {
+                self.received.extend_from_slice(&chunk);
+                continue;
+            }
 
-                let length = self.received.len();
-                return Err(Failure::new(
-                    Type::Closed,
-                    format!("the stream finished in the middle of a frame, after {length} bytes"),
-                ));
-            };
-            self.received.extend_from_slice(&chunk);
+            // The other side finished: between frames, or in the middle of one.
+            if self.received.is_empty() {
+                return Ok(None);
+            }
+
+            let length = self.received.len();
+            return Err(Failure::new(
+                Type::Closed,
+                format!("the stream finished in the middle of a frame, after {length} bytes"),
+            ));
         }
     }
 }

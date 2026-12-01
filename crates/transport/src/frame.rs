@@ -11,6 +11,13 @@ use thiserror::Error;
 /// How many bytes a frame's length takes.
 const HEADER_LENGTH: usize = 4;
 
+/// Why bytes can't be sent as one frame: a length of 4 bytes can't say how many there are.
+#[derive(Debug, Error)]
+#[error("{length} bytes, more than a frame's length of 4 bytes can say")]
+pub(crate) struct Unsayable {
+    length: usize,
+}
+
 /// Why the bytes on a stream aren't a frame the reader takes.
 #[derive(Debug, Error)]
 #[error("a frame of {length} bytes, more than the {limit} the reader takes")]
@@ -23,11 +30,10 @@ pub(crate) struct TooLong {
 ///
 /// # Errors
 ///
-/// [`TooLong`] for more bytes than a length of 4 bytes can say.
-pub(crate) fn encode(bytes: &[u8]) -> Result<Vec<u8>, TooLong> {
-    let length = u32::try_from(bytes.len()).map_err(|_| TooLong {
+/// [`Unsayable`] for more bytes than a length of 4 bytes can say.
+pub(crate) fn encode(bytes: &[u8]) -> Result<Vec<u8>, Unsayable> {
+    let length = u32::try_from(bytes.len()).map_err(|_| Unsayable {
         length: bytes.len(),
-        limit: u32::MAX.try_into().unwrap_or(usize::MAX),
     })?;
     let mut frame = Vec::with_capacity(HEADER_LENGTH + bytes.len());
     frame.extend_from_slice(&length.to_be_bytes());
@@ -50,7 +56,9 @@ pub(crate) fn take(received: &mut Vec<u8>, limit: usize) -> Result<Option<Vec<u8
         return Ok(None);
     };
 
-    // A length of 4 bytes fits a usize on every target the transport builds for.
+    // A length of 4 bytes fits a usize on the 32- and 64-bit targets the transport builds for.
+    // Where a usize were narrower, a length that doesn't fit is more than any buffer there could
+    // hold, so it's taken as the most there is, and refused below as longer than the limit.
     let length = usize::try_from(u32::from_be_bytes(*header)).unwrap_or(usize::MAX);
     if length > limit {
         return Err(TooLong { length, limit });
