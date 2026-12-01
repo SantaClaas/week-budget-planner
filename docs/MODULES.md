@@ -71,6 +71,7 @@ flowchart LR
   module_database --> module_result
   module_database --> module_sync
   module_device --> module_brand
+  module_device --> module_result
   module_index --> module_App
   module_index --> module_font
   module_index --> module_icons
@@ -112,6 +113,7 @@ flowchart LR
   module_planner --> module_storage
   module_progress --> module_plan
   module_settings --> module_appearance
+  module_settings -.-> module_device
   module_settings --> module_icons
   module_settings --> module_keeping
   module_settings --> module_plan

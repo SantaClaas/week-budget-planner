@@ -61,6 +61,7 @@
     "@types/node": "26.6.5",
     "@vitest/coverage-v8": "5.0.4",
     "drizzle-kit": "1.0.0-rc.4",
+    "fake-indexeddb": "6.2.8",
     "knip": "6.41.0",
     "oxfmt": "0.73.0",
     "oxlint": "1.88.0",

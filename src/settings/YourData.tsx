@@ -75,8 +75,41 @@ async function importPlan(store: PlanStore, file: File): Promise<void> {
   location.reload();
 }
 
-/** Deletes everything this browser stored, and reloads (the database reloads every tab itself). */
+/**
+ * Deletes the device's keys, as clearing the browser's data would, so the device is new afterwards.
+ * Its own chunk: nothing else on the page needs it.
+ */
+async function removeKeys(): Promise<"removed" | "failed"> {
+  let key: typeof import("../device/key.ts");
+  try {
+    key = await import("../device/key.ts");
+  } catch (error) {
+    console.error("[settings] couldn't load the code that deletes the device's keys", error);
+    return "failed";
+  }
+
+  let removed: Awaited<ReturnType<typeof key.remove>>;
+  try {
+    removed = await key.remove();
+  } catch (error) {
+    console.error("[settings] couldn't delete the device's keys", error);
+    return "failed";
+  }
+
+  // Without IndexedDB nothing could have been kept there.
+  return removed === "unavailable" ? "removed" : removed;
+}
+
+/**
+ * Deletes everything this browser stored, the device's keys first, and reloads (the database
+ * reloads every tab itself).
+ */
 async function deleteAllData(store: PlanStore): Promise<void> {
+  if ((await removeKeys()) === "failed") {
+    snackbar.show({ message: "Couldn't delete your data. Try again." });
+    return;
+  }
+
   let wiped: Awaited<ReturnType<PlanStore["wipe"]>>;
   try {
     wiped = await store.wipe();

@@ -1,0 +1,105 @@
+import { IDBFactory } from "fake-indexeddb";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { create, load, remove } from "./key.ts";
+
+/** The keys' database as the module keeps it, for reading and changing what's stored. */
+function openStore(mode: IDBTransactionMode): Promise<IDBObjectStore> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("week-budget-planner-keys");
+    request.addEventListener("success", () => {
+      resolve(request.result.transaction("keys", mode).objectStore("keys"));
+    });
+    request.addEventListener("error", () => {
+      reject(request.error ?? new Error("The test couldn't open the keys."));
+    });
+  });
+}
+
+/** A request's result. */
+function waitFor<Value>(request: IDBRequest<Value>): Promise<Value> {
+  return new Promise((resolve, reject) => {
+    request.addEventListener("success", () => {
+      resolve(request.result);
+    });
+    request.addEventListener("error", () => {
+      reject(request.error ?? new Error("A request in the test failed."));
+    });
+  });
+}
+
+/** The ciphertext of a stored node key, or a throw when the record isn't one. */
+function readCiphertext(record: unknown): Uint8Array<ArrayBuffer> {
+  const ciphertext: unknown =
+    typeof record === "object" && record !== null && "ciphertext" in record
+      ? record.ciphertext
+      : undefined;
+  if (!(ciphertext instanceof ArrayBuffer)) throw new TypeError("The record has no ciphertext.");
+
+  return new Uint8Array(ciphertext);
+}
+
+beforeEach(() => {
+  // A new, empty IndexedDB for each test.
+  vi.stubGlobal("indexedDB", new IDBFactory());
+});
+
+describe("the device's key", () => {
+  it("isn't there before syncing is turned on", async () => {
+    expect(await load()).toBeUndefined();
+  });
+
+  it("is made once, as 32 bytes, and read back the same", async () => {
+    const created = await create();
+    expect(created).toBeInstanceOf(Uint8Array);
+    expect(created).toHaveLength(32);
+
+    expect(await load()).toEqual(created);
+    expect(await create()).toEqual(created);
+  });
+
+  it("is the same key for two tabs that turn syncing on at once", async () => {
+    const [first, second] = await Promise.all([create(), create()]);
+    expect(second).toEqual(first);
+    expect(await load()).toEqual(first);
+  });
+
+  it("is stored wrapped, with a storage key the page can't read", async () => {
+    const created = await create();
+    const store = await openStore("readonly");
+    const [storageKey, wrapped] = await Promise.all([
+      waitFor<unknown>(store.get("storage")),
+      waitFor<unknown>(store.get("node")),
+    ]);
+
+    expect(storageKey).toBeInstanceOf(CryptoKey);
+    expect(storageKey).toMatchObject({ extractable: false });
+    // The stored bytes aren't the key's: 32 bytes and AES-GCM's 16-byte tag, encrypted.
+    const ciphertext = readCiphertext(wrapped);
+    expect(ciphertext).toHaveLength(48);
+    expect(ciphertext.subarray(0, 32)).not.toEqual(created);
+  });
+
+  it("says a key it can't unwrap is unreadable, and keeps it", async () => {
+    await create();
+    const store = await openStore("readwrite");
+    const wrapped = await waitFor<unknown>(store.get("node"));
+    const ciphertext = readCiphertext(wrapped);
+    // Every bit flipped, in the record's own bytes.
+    ciphertext.set(ciphertext.map((byte) => byte ^ 0xff));
+    await waitFor(store.put(wrapped, "node"));
+
+    expect(await load()).toBe("unreadable");
+    expect(await create()).toBe("unreadable");
+  });
+
+  it("is gone after it's removed, and a new one is made next time", async () => {
+    const first = await create();
+    expect(await remove()).toBe("removed");
+    expect(await load()).toBeUndefined();
+
+    const second = await create();
+    expect(second).toHaveLength(32);
+    expect(second).not.toEqual(first);
+  });
+});

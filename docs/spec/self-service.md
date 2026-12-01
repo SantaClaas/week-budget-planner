@@ -51,7 +51,7 @@ sequenceDiagram
 - **A device only syncs with devices on its list.** A connection from any other key is refused.
 - **No device is special.** Each can add another, and each holds everything.
 - **The node id in a stamp stays its own short id** (see [Stamps and the clock](merge.md#stamps-and-the-clock) in [Merging changes](merge.md)). It isn't the device's key, and changes on an import.
-- **The device's key** is the transport's (Ed25519, the iroh endpoint key), made on the device the first time syncing is turned on, kept outside the SQLite database and wrapped where it's stored (see [Keys](identity.md#keys) in [Identity, sign-in and groups](identity.md)). It is never in an export.
+- **The device's key** is the transport's (Ed25519, the iroh endpoint key), made on the device the first time syncing is turned on, kept outside the SQLite database, in IndexedDB, and wrapped where it's stored (see [Keys](identity.md#keys) in [Identity, sign-in and groups](identity.md)). It is never in an export ([`src/device/key.ts`](../../src/device/key.ts)).
 
 ## What a device keeps for syncing
 

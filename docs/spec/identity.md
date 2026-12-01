@@ -72,7 +72,8 @@ Rules about what the person gets, or choices that are the project's author's.
 - **Keys are not in the SQLite database,** so an export never contains one, and an import never brings one.
 - **Wrapped where they're stored:** the secret keys are encrypted with the storage key, which the browser holds as a key that can be used and not read. A copy of the stored bytes alone is then useless. A script running in the page could still use them while it runs, which is what the Content Security Policy and Trusted Types are there to prevent (see [Security](security.md)).
 - **The node id in a stamp is not a key.** It stays the short random id of [Merging changes](merge.md), and changes on an import. Every member holds the same epoch secret, so any member could write any stamp anyway: inside a group of one person's devices, nothing is signed per device. Sharing a plan with other people needs that, and MLS brings it.
-- **Clearing the browser's data removes the keys with the plan.** The device is then new, and joins again.
+- **Clearing the browser's data removes the keys with the plan,** and so does Delete all data in Settings. The device is then new, and joins again.
+- **In code:** the device's key is [`src/device/key.ts`](../../src/device/key.ts): `create` when syncing is turned on, `load` when the app starts syncing, and `remove`. The node encryption key and the epoch secret come with table service.
 - **A window that keeps nothing** holds its keys in memory only.
 
 ## The account
