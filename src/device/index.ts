@@ -92,3 +92,42 @@ const isMembershipStatus = (value: unknown): value is MembershipStatus =>
  */
 export const parseMembership = (status: unknown, proof: unknown): Membership | undefined =>
   isMembershipStatus(status) && proof === null ? { status, proof } : undefined;
+
+/** Browsers by what their user agent string says, the more specific first: Edge also says Chrome. */
+const BROWSERS: readonly (readonly [RegExp, string])[] = [
+  [/\bEdg(?:e|A|iOS)?\//u, "Edge"],
+  [/\b(?:OPR|Opera)\//u, "Opera"],
+  [/\b(?:Firefox|FxiOS)\//u, "Firefox"],
+  [/\b(?:Chrome|CriOS)\//u, "Chrome"],
+  [/\bSafari\//u, "Safari"],
+];
+
+/** Systems by what the user agent string says, the more specific first: Android also says Linux. */
+const SYSTEMS: readonly (readonly [RegExp, string])[] = [
+  [/\bAndroid\b/u, "Android"],
+  [/\biPhone\b/u, "iPhone"],
+  [/\biPad\b/u, "iPad"],
+  [/\bCrOS\b/u, "ChromeOS"],
+  [/\bMac OS X\b/u, "macOS"],
+  [/\bWindows\b/u, "Windows"],
+  [/\bLinux\b/u, "Linux"],
+];
+
+/** The first name whose pattern the text matches. */
+const findName = (
+  candidates: readonly (readonly [RegExp, string])[],
+  text: string,
+): string | undefined => candidates.find(([pattern]) => pattern.test(text))?.[1];
+
+/**
+ * A device's first name, as the browser says what it is: "Firefox on Linux" (see The device list
+ * in docs/spec/self-service.md). The person can rename it; this only has to tell their devices
+ * apart well enough to start with.
+ *
+ * @param userAgent - The browser's `navigator.userAgent`.
+ */
+export function nameBrowser(userAgent: string): DeviceName {
+  const browser = findName(BROWSERS, userAgent) ?? "Browser";
+  const system = findName(SYSTEMS, userAgent);
+  return brand<DeviceName>(system === undefined ? browser : `${browser} on ${system}`);
+}

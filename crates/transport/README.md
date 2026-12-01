@@ -22,7 +22,7 @@ Its node says nothing about syncing ([`src/lib.rs`](src/lib.rs), [`src/connectio
 
 - **Not the leader tab's main thread,** although the spec gives the leader the node's keys and the one connection. Browsers throttle timers in hidden tabs, Chrome down to once a minute after a while, and a leader tab is often hidden; the relay connection's keep-alives and the app's deadlines run on timers, and workers are throttled far less. A worker also keeps iroh's work off the thread that draws the week.
 - **Beside the database's worker, not inside it:** the database worker is Turso's, and a module of its own can start, fail and stop without touching the plan's storage.
-- **The leader starts it, and the other tabs reach it through the leader,** as they reach the database (see [`docs/guidelines/database.md`](../../docs/guidelines/database.md)). That wiring comes with adding a device, which gives a device its key and its group; until then the transport check below is the only page that starts it.
+- **One tab starts it: the one that holds syncing's Web Lock** ([`src/syncing/index.ts`](../../src/syncing/index.ts)). A device has one key, and the relay knows it by one connection, so only that tab runs the transport and the sync engine; when it closes, the lock and with it syncing pass to another tab. It's a lock of its own, not the database leader's, so syncing can start, stop and fail without touching the plan's storage. The other tabs see what it merges as they see another tab's save.
 
 ## Messages on a stream
 

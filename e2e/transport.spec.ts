@@ -145,3 +145,25 @@ test("the app's normal start asks for nothing of the transport's", async ({ page
   await expectStatus(page, "full");
   expect(asked.filter((path) => isTransportPath(path))).toEqual([]);
 });
+
+test("turning syncing on starts the engine through the relay, and a reload starts it again", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto(`${ORIGIN}${BASE}`);
+  await expectStatus(page, "full");
+  const readStatus = () => page.evaluate(() => window.weekBudgetPlanner?.syncing.status());
+
+  expect(await page.evaluate(() => window.weekBudgetPlanner?.syncing.turnOn())).toBe("started");
+  // Alone: this device is in a group of one, and its node reached the relay.
+  await expect.poll(readStatus, { timeout: 20_000 }).toBe("alone");
+
+  await page.reload();
+  await expectStatus(page, "full");
+  await expect.poll(readStatus, { timeout: 20_000 }).toBe("alone");
+  // The database engine's emnapi checks whether `new Function` works, on every load of the app
+  // (see Trusted Types in docs/spec/security.md); anything else is a bug.
+  const emnapiCheck =
+    "This document requires 'TrustedScript' assignment and no 'default' policy for 'TrustedScript' has been defined. The action has been blocked.";
+  expect(errors.filter((error) => error !== emnapiCheck)).toEqual([]);
+});

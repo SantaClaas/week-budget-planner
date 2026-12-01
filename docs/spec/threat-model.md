@@ -35,7 +35,7 @@ flowchart LR
     subgraph origin["Origin santaclaas.github.io"]
       page["The page: the app's code"]
       tabs["Other tabs of the app"]
-      storage[("OPFS database, localStorage")]
+      storage[("OPFS database, localStorage,<br/>the IndexedDB vault for syncing")]
       worker["Service worker"]
       others["The account's other<br/>GitHub Pages sites"]
     end

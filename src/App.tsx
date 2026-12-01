@@ -16,6 +16,7 @@ import type { Activity } from "./plan/activity/index.ts";
 import * as planner from "./planner/index.ts";
 import { SettingsPage } from "./settings/SettingsPage.tsx";
 import type { PlanStore } from "./storage/plan-store.ts";
+import type { SyncingStatus } from "./syncing/index.ts";
 import * as snackbar from "./snackbar/index.ts";
 import { Snackbar } from "./snackbar/Snackbar.tsx";
 import { TopAppBar } from "./top-app-bar/TopAppBar.tsx";
@@ -115,6 +116,28 @@ function NotFound(): JSX.Element {
 }
 
 /**
+ * Starts syncing when this device syncs in a group, at the full storage level. A device that
+ * doesn't sync loads only the small module that asks the vault, after the plan opened, and none of
+ * the engine or the transport (see docs/LOADING.md).
+ *
+ * @param onStatus - Called whenever syncing's status changes, in the tab that runs it.
+ */
+async function startSyncingIfOn(
+  signal: AbortSignal,
+  onStatus: (status: SyncingStatus) => void,
+): Promise<"started" | "off"> {
+  const group = await import("./sync/group.ts");
+  const groupId = await group.load();
+  if (groupId === undefined || groupId === "unavailable") return "off";
+
+  const syncing = await import("./syncing/index.ts");
+  const started = await syncing.start({ signal, onStatus });
+  if (started !== "started") console.warn("[app] syncing couldn't start", started);
+
+  return started === "started" ? started : "off";
+}
+
+/**
  * The app: the navigation, the page the address names, the live regions and the snackbar. It opens
  * storage, loads the example week on first run, and follows changes from other tabs.
  */
@@ -125,6 +148,14 @@ export function App(): JSX.Element {
   const [current, setCurrent] = createSignal<planner.Planner>();
   /** Where the plan is kept, which Settings › Your data exports, imports and deletes. */
   const [store, setStore] = createSignal<PlanStore>();
+  /**
+   * Syncing's status in the tab that runs it, undefined elsewhere and before it starts. The screens
+   * that show it are SantaClaas/week-budget-planner#99.
+   */
+  const [syncingStatus, setSyncingStatus] = createSignal<SyncingStatus>();
+  const showSyncingStatus = (status: SyncingStatus): void => {
+    setSyncingStatus(status);
+  };
   /** The planner and its store, once both are open. */
   const findOpened = (): { planner: planner.Planner; store: PlanStore } | undefined => {
     const openedPlanner = current();
@@ -278,10 +309,26 @@ export function App(): JSX.Element {
       );
       setStore(result.store);
       setCurrent(result.planner);
-      // A hook for the browser tests, which still drive the store directly in places.
+      // A hook for the browser tests, which still drive the store directly in places, and turn
+      // syncing on until a screen can.
       Object.assign(window, {
-        weekBudgetPlanner: { store: result.store, planner: result.planner },
+        weekBudgetPlanner: {
+          store: result.store,
+          planner: result.planner,
+          syncing: {
+            status: syncingStatus,
+            turnOn: async () => {
+              const syncing = await import("./syncing/index.ts");
+              return syncing.turnOn({ signal, onStatus: showSyncingStatus });
+            },
+          },
+        },
       });
+      if (result.store.level === "full") {
+        startSyncingIfOn(signal, showSyncingStatus).catch((error: unknown) => {
+          console.error("[app] syncing couldn't start", error);
+        });
+      }
     }
 
     // Opening falls back to a lower storage level by itself, so an error here is a bug.
