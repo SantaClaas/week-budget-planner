@@ -131,6 +131,8 @@ async function readValues(
   transaction.addEventListener("abort", () => {
     fail(transaction.error ?? new Error("An IndexedDB transaction was aborted."));
   });
+  // A failed read aborts the transaction before anything awaits `ended`; its own error is thrown.
+  ended.catch(() => "aborted");
   const values = await Promise.all(keys.map((key) => waitFor<unknown>(store.get(key))));
   await ended;
   return values;

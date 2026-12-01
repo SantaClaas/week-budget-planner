@@ -77,8 +77,9 @@ async function importPlan(store: PlanStore, file: File): Promise<void> {
 
 /**
  * Deletes the device's keys, as clearing the browser's data would, so the device is new afterwards,
- * where no database did it already: at the full level the database's own wipe removes them, once
- * the plan is gone. Its own chunk: nothing else on the page needs it.
+ * where no database did it already: at the full level, and for a broken database, the wipe removes
+ * them itself, once the plan is gone and before it reloads every tab. Its own chunk: nothing else
+ * on the page needs it.
  */
 async function removeKeys(): Promise<"removed" | "failed"> {
   let key: typeof import("../device/key.ts");
@@ -117,7 +118,8 @@ async function deleteAllData(store: PlanStore): Promise<void> {
 
   if (wiped === "newer-version") return;
 
-  if (store.level !== "full" && (await removeKeys()) === "failed") {
+  const isKeysRemovedByWipe = store.level === "full" || store.fallbackReason === "database-broken";
+  if (!isKeysRemovedByWipe && (await removeKeys()) === "failed") {
     snackbar.show({ message: "Couldn't delete your data. Try again." });
     return;
   }

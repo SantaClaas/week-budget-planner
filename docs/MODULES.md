@@ -127,6 +127,7 @@ flowchart LR
   module_snackbar --> module_announcement
   module_storage --> module_broadcast
   module_storage --> module_database
+  module_storage -.-> module_device
   module_storage --> module_merge
   module_storage --> module_plan
   module_storage --> module_result

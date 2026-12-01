@@ -16,7 +16,6 @@ import { rebuild as rebuildImport, type ImportProblem } from "./import.ts";
 import { runMigrations } from "./migration.ts";
 import { createRandomNodeId } from "./node.ts";
 import { loadNode, type StoredNode } from "./plan-repository.ts";
-import * as key from "../device/key.ts";
 import type { Result } from "../result.ts";
 
 const DATABASE_FILE = "week-budget-planner.db";
@@ -349,11 +348,14 @@ function broadcastReload(): void {
   location.reload();
 }
 
-/** Deletes the device's keys for syncing, kept apart from the plan (src/device/key.ts). */
+/**
+ * Deletes the device's keys for syncing, kept apart from the plan (src/device/key.ts), loaded only
+ * now: nothing else in the database's code needs it.
+ */
 async function removeKeys(): Promise<"removed" | "failed"> {
   try {
     // "unavailable": without IndexedDB nothing could have been kept there.
-    void (await key.remove());
+    void (await (await import("../device/key.ts")).remove());
   } catch (error) {
     console.error("[database] the plan is deleted, and the device's keys couldn't be", error);
     return "failed";

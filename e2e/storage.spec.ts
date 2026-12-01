@@ -6,11 +6,13 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   ISOLATED_URL,
+  countKeys,
   delaySaves,
   expectSaved,
   expectStatus,
   exportDatabase,
   importFile,
+  keepKey,
   readDescription,
   removeFirstBlock,
   encodeText,
@@ -346,6 +348,7 @@ test("reports a database that won't open, and deleting it starts over", async ({
   await writeDatabaseFile(page, encodeText("garbage that is not a database"));
   await page.goto(ISOLATED_URL);
   await expectStatus(page, "limited");
+  await keepKey(page);
   expect(await page.evaluate(() => window.weekBudgetPlanner?.store.fallbackReason)).toBe(
     "database-broken",
   );
@@ -361,6 +364,8 @@ test("reports a database that won't open, and deleting it starts over", async ({
     .click();
   await expectStatus(page, "full");
   expect(await page.evaluate(() => window.weekBudgetPlanner?.store.fallbackReason)).toBeUndefined();
+  // The device's keys went with it, before the reload.
+  expect(await countKeys(page)).toBe(0);
 });
 
 test("gives up on a leader tab that stops answering", async ({ page, context }) => {
