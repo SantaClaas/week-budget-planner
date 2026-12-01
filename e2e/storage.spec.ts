@@ -76,6 +76,35 @@ test("keeps the plan across a reload and shares changes between tabs", async ({
   await expectStatus(page, "full", "5 activities · 7 blocks");
 });
 
+/** Closes the tab, expects the browser to ask first, and stays, so the save can finish. */
+async function expectAskedBeforeClosing(page: Page): Promise<void> {
+  const asked = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  const dialog = await asked;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+}
+
+/** Closes the tab and expects it to go without asking. */
+async function expectClosedWithoutAsking(page: Page): Promise<void> {
+  page.on("dialog", () => {
+    throw new Error("The tab asked before closing with nothing left to save.");
+  });
+  const closed = page.waitForEvent("close");
+  await page.close({ runBeforeUnload: true });
+  await closed;
+}
+
+/** Removes Gym's Monday block with the keys, which starts a save. */
+async function removeGymWithKeys(page: Page): Promise<void> {
+  await page
+    .getByRole("region", { name: "Week" })
+    .getByRole("button", { name: /^Gym, Monday/u })
+    .focus();
+  await page.keyboard.press("Delete");
+  await expect(page.getByRole("link", { name: "Saving…" })).toBeVisible();
+}
+
 test("asks before the tab closes while a change is still saving, and not once it's saved", async ({
   page,
 }) => {
@@ -83,28 +112,33 @@ test("asks before the tab closes while a change is still saving, and not once it
   await expectStatus(page, "full");
   // So the tab can close while a save runs.
   await delaySaves(page, 2000);
-  await page
-    .getByRole("region", { name: "Week" })
-    .getByRole("button", { name: /^Gym, Monday/u })
-    .focus();
-  await page.keyboard.press("Delete");
-  await expect(page.getByRole("link", { name: "Saving…" })).toBeVisible();
+  await removeGymWithKeys(page);
 
-  const asked = page.waitForEvent("dialog");
-  await page.close({ runBeforeUnload: true });
-  const dialog = await asked;
-  expect(dialog.type()).toBe("beforeunload");
-  // Stays, so the save finishes.
-  await dialog.dismiss();
+  await expectAskedBeforeClosing(page);
   await expectSaved(page);
+  await expectClosedWithoutAsking(page);
+});
 
-  // Nothing is saving now, so the tab closes without asking.
-  page.on("dialog", () => {
-    throw new Error("The tab asked before closing with nothing left to save.");
-  });
-  const closed = page.waitForEvent("close");
-  await page.close({ runBeforeUnload: true });
-  await closed;
+test("asks before a tab that isn't the leader closes while its change is saving", async ({
+  page,
+  context,
+}) => {
+  // The first tab takes the lock and holds the database, so the second one saves through it.
+  await page.goto(ISOLATED_URL);
+  await expectStatus(page, "full");
+  const other = await context.newPage();
+  await other.goto(ISOLATED_URL);
+  await expectStatus(other, "full");
+  await delaySaves(other, 2000);
+  await removeGymWithKeys(other);
+  // Nothing has reached the database yet.
+  await expectStatus(page, "full", "5 activities · 8 blocks");
+
+  await expectAskedBeforeClosing(other);
+  await expectSaved(other);
+  // The change went through the leader, which shows it.
+  await expectStatus(page, "full", "5 activities · 7 blocks");
+  await expectClosedWithoutAsking(other);
 });
 
 test("undoes its own change after another tab's, and keeps the other tab's", async ({
