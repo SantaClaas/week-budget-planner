@@ -520,3 +520,22 @@ export async function saveProgress(
     .onConflictDoUpdate({ target: progress.deviceId, set: values });
   return "saved";
 }
+
+/**
+ * Drops every row of the plan and the device list, and what this device knew of the others'
+ * progress, without deletion markers, when this device joins a group with the group's plan
+ * instead of its own (see Joining in docs/spec/sync.md). Markers would delete those rows on every
+ * device of the group; dropped like this, they're simply gone here, and the group's arrive. The
+ * node, its clock and its counter stay, so nothing this device stamps later goes back in time.
+ */
+export async function dropRows(database: Database): Promise<"dropped"> {
+  // Blocks first: each refers to its activity.
+  await runBatch(database, [
+    database.delete(blocks),
+    database.delete(activities),
+    database.delete(settings),
+    database.delete(devices),
+    database.delete(progress),
+  ]);
+  return "dropped";
+}

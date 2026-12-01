@@ -4,11 +4,12 @@ export { hasDatabaseFile, removeBrokenDatabase } from "../database/client.ts";
 import { runOnDatabase } from "../database/drizzle.ts";
 import { createRandomNodeId } from "../database/node.ts";
 import {
-  addDevice,
+  dropRows,
   loadPlan,
   loadProgress,
   loadRows,
   saveAction,
+  saveDevice,
   saveMerge,
   saveProgress,
 } from "../database/plan-repository.ts";
@@ -174,21 +175,37 @@ export const loadSyncProgress = (): Promise<
 > => runOnDatabase(() => loadProgress(getDatabase()));
 
 /**
- * Adds a device to the device list, such as this device joining it, unless it's listed already,
- * checked and written under one hold of the save lock like any action, and tells the tabs and the
- * sync engine, which sends it to the other devices.
+ * Saves an action on the device list, such as this device joining it, under the save lock like
+ * any action, and tells the tabs and the sync engine, which sends it to the other devices.
  */
-export async function addDeviceRow(
+export async function saveDeviceRow(
   device: DeviceValues,
   now: Temporal.Instant,
-): Promise<Result<"listed" | "added", "newer-version">> {
+): Promise<Result<"saved", "newer-version">> {
   const database = getDatabase();
-  const added = await navigator.locks.request(SAVE_LOCK, () =>
-    runOnDatabase(() => addDevice(database, device, now, createRandomNodeId)),
+  const saved = await navigator.locks.request(SAVE_LOCK, () =>
+    runOnDatabase(() => saveDevice(database, device, now, createRandomNodeId)),
   );
-  if (added !== "added") return added;
+  if (saved === "newer-version") return saved;
 
   broadcastMessage({ type: "plan-changed" });
   changes.dispatchEvent(new Event("saved"));
-  return added;
+  return "saved";
+}
+
+/**
+ * Drops this device's plan, without deletion markers, as it joins a group with the group's plan
+ * (see `dropRows` in src/database/plan-repository.ts), and tells the tabs, which show the empty
+ * plan until the group's arrives.
+ */
+export async function dropPlan(): Promise<Result<"dropped", "newer-version">> {
+  const database = getDatabase();
+  const dropped = await navigator.locks.request(SAVE_LOCK, () =>
+    runOnDatabase(() => dropRows(database)),
+  );
+  if (dropped === "newer-version") return dropped;
+
+  broadcastMessage({ type: "plan-changed" });
+  changes.dispatchEvent(new Event("merged"));
+  return "dropped";
 }
