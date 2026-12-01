@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 import { createEmptyPlan, type Plan } from "../plan/index.ts";
 import * as activityList from "../plan/activity/list.ts";
 import { createActivity, createBlock } from "../plan/test-data.ts";
-import { make } from "./change.ts";
+import { make, setDevice } from "./change.ts";
 import { convertPlan, merge, readPlan, takeSnapshot, type Rows } from "./index.ts";
 import { LOWEST } from "./stamp/index.ts";
-import { createStamp, requireValue } from "./test-data.ts";
+import { createDevice, createStamp, requireValue } from "./test-data.ts";
+import { parseDeviceName } from "../device/index.ts";
 import { sanitizeStart as sanitizeDayStart } from "../plan/day-hours.ts";
 
 const work = createActivity({ id: "work", name: "Work" });
@@ -253,5 +254,54 @@ describe("making a change", () => {
     );
     expect(readPlan(resized.rows).activities[0]?.name).toBe("Renamed");
     expect(resized.change.activities.every((row) => row.name.stamp !== later)).toBe(true);
+  });
+});
+
+describe("an action on the device list", () => {
+  const laptop = createDevice("b", createStamp(1_763_100_000_000, 0, "phone"));
+  const later = createStamp(1_763_300_000_000, 0, "me");
+  const values = {
+    id: laptop.id,
+    identity: laptop.identity.value,
+    name: laptop.name.value,
+    membership: laptop.membership.value,
+  };
+
+  it("adds a device with every register stamped", () => {
+    const { rows: written, change } = setDevice(rows, values, later);
+    const row = written.devices.get(laptop.id);
+    expect(change.devices).toEqual([row]);
+    expect(listStamps(row)).toEqual({ identity: later, name: later, membership: later });
+    expect(change.activities).toEqual([]);
+    expect(change.settings).toBeNull();
+  });
+
+  it("stamps only what changed, and keeps the identity it was added with", () => {
+    const held: Rows = { ...rows, devices: new Map([[laptop.id, laptop]]) };
+    const removed = { status: "removed" as const, proof: null };
+    const { rows: written, change } = setDevice(
+      held,
+      { ...values, identity: { ...values.identity }, membership: removed },
+      later,
+    );
+    const row = written.devices.get(laptop.id);
+    expect(row?.membership).toEqual({ value: removed, stamp: later });
+    expect(row?.name).toBe(laptop.name);
+    expect(row?.identity).toBe(laptop.identity);
+    expect(change.devices).toEqual([row]);
+  });
+
+  it("changes nothing when every value is the same", () => {
+    const held: Rows = { ...rows, devices: new Map([[laptop.id, laptop]]) };
+    const { rows: written, change } = setDevice(held, values, later);
+    expect(change.devices).toEqual([]);
+    expect(written.devices.get(laptop.id)).toBe(laptop);
+  });
+
+  it("renames a device", () => {
+    const held: Rows = { ...rows, devices: new Map([[laptop.id, laptop]]) };
+    const name = requireValue(parseDeviceName("Work laptop"), "name");
+    const { rows: written } = setDevice(held, { ...values, name }, later);
+    expect(written.devices.get(laptop.id)?.name).toEqual({ value: name, stamp: later });
   });
 });

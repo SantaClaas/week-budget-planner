@@ -13,7 +13,7 @@ import { createDatabase, type Database } from "./drizzle.ts";
 import { MIGRATION_NAMES, runMigrations } from "./migration.ts";
 import { LOWEST, parse as parseStamp, parseNodeId, type NodeId } from "../merge/stamp/index.ts";
 import { parseDeviceKey, parseDeviceName } from "../device/index.ts";
-import { convertPlan, findLatestStamp, merge, takeSnapshot } from "../merge/index.ts";
+import { convertPlan, findLatestStamp, merge, readPlan, takeSnapshot } from "../merge/index.ts";
 import type { DeviceRow } from "../merge/row.ts";
 import { createDevice, createStamp } from "../merge/test-data.ts";
 import {
@@ -32,6 +32,7 @@ import {
   loadRows,
   renewNode,
   saveAction,
+  saveDevice,
   saveMerge,
   saveProgress,
 } from "./plan-repository.ts";
@@ -742,5 +743,38 @@ describe("a merge of another device's rows", () => {
     expect(await saveProgress(database, PEER, second)).toBe("saved");
 
     expect(await loadProgress(database)).toEqual(new Map([[PEER, second]]));
+  });
+});
+
+describe("an action on the device list", () => {
+  it("saves the device's row as this device's change, numbered by the counter", async () => {
+    const { database } = await openTestDatabase();
+    await save(database, createExample);
+    const before = await loadRows(database);
+    const device = createDevice("c");
+    const later = Temporal.Instant.from("2026-10-15T09:00:00Z");
+
+    expect(
+      await saveDevice(
+        database,
+        {
+          id: device.id,
+          identity: device.identity.value,
+          name: device.name.value,
+          membership: device.membership.value,
+        },
+        later,
+        createNodeId,
+      ),
+    ).toBe("saved");
+
+    const after = await loadRows(database);
+    const row = after.rows.devices.get(device.id);
+    expect(row?.name.value).toBe(device.name.value);
+    expect(row?.name.stamp).toBe(after.node?.clock);
+    expect(after.counter).toBe(before.counter + 1);
+    expect(after.origins.devices.get(device.id)).toEqual({ counter: after.counter, sender: null });
+    // The plan itself is as it was.
+    expect(readPlan(after.rows)).toEqual(readPlan(before.rows));
   });
 });
