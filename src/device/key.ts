@@ -8,6 +8,7 @@
  * The wrapping is the Web Crypto API's, not the Rust module's like the rest of the cryptography:
  * only the browser can hold a key that can't be read, and the Rust module would need its bytes.
  */
+import * as indexedDatabase from "../indexed-database.ts";
 import type { Result } from "../result.ts";
 
 /** The device's secret key: 32 bytes, which any value of makes a valid Ed25519 key for iroh. */
@@ -49,58 +50,17 @@ const isWrapped = (value: unknown): value is Wrapped =>
   "ciphertext" in value &&
   value.ciphertext instanceof ArrayBuffer;
 
-/** A request's result, or its error as a rejection. */
-function waitFor<Value>(request: IDBRequest<Value>): Promise<Value> {
-  return new Promise((resolve, reject) => {
-    request.addEventListener("success", () => {
-      resolve(request.result);
-    });
-    request.addEventListener("error", () => {
-      reject(request.error ?? new Error("An IndexedDB request failed."));
-    });
+/** Opens the keys' database, making its store the first time. */
+const openDatabase = (): ReturnType<typeof indexedDatabase.open> =>
+  indexedDatabase.open(DATABASE_NAME, DATABASE_VERSION, (database) => {
+    database.createObjectStore(STORE_NAME);
   });
-}
-
-/** A transaction's end: resolved once it committed, rejected if it aborted. */
-function waitForCommit(transaction: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.addEventListener("complete", () => {
-      resolve();
-    });
-    transaction.addEventListener("abort", () => {
-      reject(transaction.error ?? new Error("An IndexedDB transaction was aborted."));
-    });
-  });
-}
-
-/** Opens the keys' database, making its store the first time, or "unavailable" without one. */
-async function openDatabase(): Promise<Result<IDBDatabase, "unavailable">> {
-  if (typeof indexedDB === "undefined") return "unavailable";
-
-  const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-  request.addEventListener("upgradeneeded", () => {
-    request.result.createObjectStore(STORE_NAME);
-  });
-  let database: IDBDatabase;
-  try {
-    database = await waitFor(request);
-  } catch (error) {
-    console.warn("[key] IndexedDB couldn't be opened", error);
-    return "unavailable";
-  }
-
-  return database;
-}
 
 /** The storage key and the wrapped node key as stored, either of them undefined when it isn't. */
 async function readRecords(
-  database: IDBDatabase,
+  store: indexedDatabase.Transaction["store"],
 ): Promise<{ storageKey: unknown; wrapped: unknown }> {
-  const store = database.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME);
-  const [storageKey, wrapped] = await Promise.all([
-    waitFor<unknown>(store.get(STORAGE_KEY)),
-    waitFor<unknown>(store.get(NODE_KEY)),
-  ]);
+  const [storageKey, wrapped] = await Promise.all([store.get(STORAGE_KEY), store.get(NODE_KEY)]);
   return { storageKey, wrapped };
 }
 
@@ -149,24 +109,17 @@ async function makeKeys(): Promise<{ storageKey: CryptoKey; wrapped: Wrapped }> 
  * @returns The records that are kept now: the new ones, or the ones that were there.
  */
 async function keepFirst(
-  database: IDBDatabase,
+  database: indexedDatabase.Database,
   made: { storageKey: CryptoKey; wrapped: Wrapped },
 ): Promise<{ storageKey: unknown; wrapped: unknown }> {
-  const transaction = database.transaction(STORE_NAME, "readwrite");
-  const store = transaction.objectStore(STORE_NAME);
-  const committed = waitForCommit(transaction);
-  const [storageKey, wrapped] = await Promise.all([
-    waitFor<unknown>(store.get(STORAGE_KEY)),
-    waitFor<unknown>(store.get(NODE_KEY)),
-  ]);
-  const isKept = storageKey !== undefined && wrapped !== undefined;
-  if (!isKept) {
-    store.put(made.storageKey, STORAGE_KEY);
-    store.put(made.wrapped, NODE_KEY);
-  }
+  using transaction = database.startTransaction(STORE_NAME, "readwrite");
+  const kept = await readRecords(transaction.store);
+  if (kept.storageKey !== undefined && kept.wrapped !== undefined) return kept;
 
-  await committed;
-  return isKept ? { storageKey, wrapped } : made;
+  await transaction.store.put(STORAGE_KEY, made.storageKey);
+  await transaction.store.put(NODE_KEY, made.wrapped);
+  await transaction.commit();
+  return made;
 }
 
 /**
@@ -174,14 +127,15 @@ async function keepFirst(
  * doesn't sync reads nothing more than this.
  */
 export async function load(): Promise<Result<NodeSecret | undefined, KeyProblem>> {
-  const database = await openDatabase();
-  if (database === "unavailable") return database;
+  const opened = await openDatabase();
+  if (opened === "unavailable") return opened;
 
-  const { storageKey, wrapped } = await readRecords(database);
-  database.close();
+  using database = opened;
+  using transaction = database.startTransaction(STORE_NAME, "readonly");
+  const { storageKey, wrapped } = await readRecords(transaction.store);
   if (storageKey === undefined && wrapped === undefined) return undefined;
 
-  return unwrap(storageKey, wrapped);
+  return await unwrap(storageKey, wrapped);
 }
 
 /**
@@ -190,26 +144,25 @@ export async function load(): Promise<Result<NodeSecret | undefined, KeyProblem>
  * and join again as a new device.
  */
 export async function create(): Promise<Result<NodeSecret, KeyProblem>> {
-  const database = await openDatabase();
-  if (database === "unavailable") return database;
+  const opened = await openDatabase();
+  if (opened === "unavailable") return opened;
 
+  using database = opened;
   // The keys are made before the transaction: one that waits for anything but its own requests
   // commits by itself.
   const made = await makeKeys();
   const kept = await keepFirst(database, made);
-  database.close();
-  return unwrap(kept.storageKey, kept.wrapped);
+  return await unwrap(kept.storageKey, kept.wrapped);
 }
 
 /** Deletes the device's keys, as clearing the browser's data does: the device is new afterwards. */
 export async function remove(): Promise<Result<"removed", "unavailable">> {
-  const database = await openDatabase();
-  if (database === "unavailable") return database;
+  const opened = await openDatabase();
+  if (opened === "unavailable") return opened;
 
-  const transaction = database.transaction(STORE_NAME, "readwrite");
-  const committed = waitForCommit(transaction);
-  transaction.objectStore(STORE_NAME).clear();
-  await committed;
-  database.close();
+  using database = opened;
+  using transaction = database.startTransaction(STORE_NAME, "readwrite");
+  await transaction.store.clear();
+  await transaction.commit();
   return "removed";
 }
