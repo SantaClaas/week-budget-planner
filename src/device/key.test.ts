@@ -81,7 +81,7 @@ describe("the device's key", () => {
   });
 
   it("says a key it can't unwrap is unreadable, and keeps it", async () => {
-    await create();
+    expect(await create()).toHaveLength(32);
     const store = await openStore("readwrite");
     const wrapped = await waitFor<unknown>(store.get("node"));
     const ciphertext = readCiphertext(wrapped);
