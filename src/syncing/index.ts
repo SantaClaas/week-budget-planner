@@ -51,34 +51,34 @@ type Options = {
 
 /** Waits `milliseconds`, or less once `signal` aborts. */
 function wait(milliseconds: number, signal: AbortSignal): Promise<"waited"> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
+  const { promise, resolve } = Promise.withResolvers<"waited">();
+  const timer = setTimeout(() => {
+    resolve("waited");
+  }, milliseconds);
+  signal.addEventListener(
+    "abort",
+    () => {
+      clearTimeout(timer);
       resolve("waited");
-    }, milliseconds);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve("waited");
-      },
-      { once: true },
-    );
-  });
+    },
+    { once: true },
+  );
+  return promise;
 }
 
 /** Waits until `signal` aborts. */
 function waitForAbort(signal: AbortSignal): Promise<"aborted"> {
   if (signal.aborted) return Promise.resolve("aborted");
 
-  return new Promise((resolve) => {
-    signal.addEventListener(
-      "abort",
-      () => {
-        resolve("aborted");
-      },
-      { once: true },
-    );
-  });
+  const { promise, resolve } = Promise.withResolvers<"aborted">();
+  signal.addEventListener(
+    "abort",
+    () => {
+      resolve("aborted");
+    },
+    { once: true },
+  );
+  return promise;
 }
 
 /**
