@@ -32,6 +32,7 @@ import {
   loadProgress,
   loadRows,
   renewNode,
+  dropRows,
   saveAction,
   saveMerge,
   saveProgress,
@@ -795,5 +796,23 @@ describe("an action on the device list", () => {
     const later = Temporal.Instant.from("2026-10-15T10:00:00Z");
     expect(await addDevice(database, renamed, later, createNodeId)).toBe("listed");
     expect(await loadRows(database)).toEqual(before);
+  });
+});
+
+describe("dropping the rows to take a group's plan", () => {
+  it("leaves no row and no marker, and keeps the node with its clock and counter", async () => {
+    const { database } = await openTestDatabase();
+    await save(database, createExample);
+    await save(database, (plan) => ({ ...plan, activities: plan.activities.slice(1) }));
+    const before = await loadRows(database);
+
+    expect(await dropRows(database)).toBe("dropped");
+
+    const after = await loadRows(database);
+    expect(after.rows.activities.size).toBe(0);
+    expect(after.rows.blocks.size).toBe(0);
+    expect(after.isStored).toBe(false);
+    expect(after.node).toEqual(before.node);
+    expect(after.counter).toBe(before.counter);
   });
 });
