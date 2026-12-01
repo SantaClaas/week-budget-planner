@@ -14,6 +14,7 @@ import type {
   BlockRow,
   BlockTime,
   Budget,
+  DeviceRow,
   SettingsRow,
 } from "./row.ts";
 import type { Stamp } from "./stamp/index.ts";
@@ -285,4 +286,48 @@ export function make(
       devices: [],
     },
   };
+}
+
+/** What an action on the device list sets for one device: its row's values, without stamps. */
+export type DeviceValues = {
+  readonly id: DeviceRow["id"];
+  readonly identity: DeviceRow["identity"]["value"];
+  readonly name: DeviceRow["name"]["value"];
+  readonly membership: DeviceRow["membership"]["value"];
+};
+
+/**
+ * Makes the change for an action on the device list: a device added, renamed, or its membership
+ * changed (see The device list in docs/spec/self-service.md). Like `make`, only the registers whose
+ * values change get the stamp. A device's identity is set when it's added and never changed, so a
+ * row that's there keeps its own.
+ *
+ * @param rows - The rows the node holds.
+ * @param device - The device's values after the action.
+ * @param stamp - The action's one stamp, from the node's clock.
+ * @returns The rows with the device written, and the change to send: the row, whole, or nothing
+ *   when no value changed.
+ */
+export function setDevice(
+  rows: Rows,
+  device: DeviceValues,
+  stamp: Stamp,
+): { rows: Rows; change: Change } {
+  const held = rows.devices.get(device.id);
+  const row: DeviceRow = {
+    id: device.id,
+    identity: held?.identity ?? { value: device.identity, stamp },
+    name: write(held?.name, held?.name.value, device.name, stamp),
+    membership: write(held?.membership, held?.membership.value, device.membership, stamp),
+  };
+  const isChanged =
+    held === undefined || row.name !== held.name || row.membership !== held.membership;
+  const change: Change = {
+    version: FORMAT_VERSION,
+    activities: [],
+    blocks: [],
+    settings: null,
+    devices: isChanged ? [row] : [],
+  };
+  return { rows: merge(rows, change), change };
 }

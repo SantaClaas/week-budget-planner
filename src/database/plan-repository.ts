@@ -1,7 +1,7 @@
 import type { BatchItem } from "drizzle-orm/batch";
 import { eq } from "drizzle-orm";
 
-import { make } from "../merge/change.ts";
+import { make, setDevice, type DeviceValues } from "../merge/change.ts";
 import { advance, issueNext } from "../merge/clock.ts";
 import { convertPlan, readPlan, type Change, type Rows } from "../merge/index.ts";
 import type { DeviceKey } from "../device/index.ts";
@@ -303,28 +303,28 @@ export function buildChangeStatements(
 }
 
 /**
- * Saves one user action through the rows (see Storage in docs/spec/merge.md): reads the rows and
- * the node, stamps what the action changed with the node's next stamp, numbers the write with the
+ * Writes one action through the rows (see Storage in docs/spec/merge.md): reads the rows and the
+ * node, stamps what the action changed with the node's next stamp, numbers the write with the
  * counter's next value, and writes the touched rows, their origins, the clock and the counter in
- * one batch. The read and the write are two calls, so the caller makes sure no
- * other save runs in between, as the database store does with a lock.
+ * one batch. The read and the write are two calls, so the caller makes sure no other save runs in
+ * between, as the database store does with a lock.
  *
- * @param database - The database, through the leader tab or directly.
- * @param update - The action: it gets the plan the rows show and gives back the plan after.
+ * @param makeChange - The action, made on the rows with its stamp (`make` or `setDevice` in
+ *   src/merge/change.ts).
  * @param now - When the action happened (see "One action, one `now`" in
  *   docs/guidelines/principles.md).
  * @param createNodeId - Makes this browser's node id, on the first save.
- * @returns The plan the rows show after the action.
+ * @returns The rows after the action.
  * @throws {Error} When the node's clock is at the latest stamp there is, or its counter at the
  *   highest number, which only a broken device brings it to: the action can't be stamped, and the
  *   caller reports the failed save.
  */
-export async function saveAction(
+async function writeAction(
   database: Database,
-  update: (before: Plan) => Plan,
+  makeChange: (rows: Rows, stamp: Stamp) => { rows: Rows; change: Change },
   now: Temporal.Instant,
   createNodeId: () => NodeId,
-): Promise<Plan> {
+): Promise<Rows> {
   const loaded = await loadRows(database);
   const nodeId = loaded.node?.nodeId ?? createNodeId();
   const stamp = issueNext(loaded.node?.clock ?? LOWEST, sanitizeTime(now), nodeId);
@@ -333,14 +333,51 @@ export async function saveAction(
   const counter = incrementChangeNumber(loaded.counter);
   if (counter === "out-of-range") throw new Error("This device's counter is at its highest.");
 
-  const made = make(loaded.rows, update, stamp);
+  const made = makeChange(loaded.rows, stamp);
   const origins = noteAction(loaded.rows, made.rows, loaded.origins, counter);
   await runBatch(
     database,
     buildChangeStatements(database, made.change, origins, { nodeId, clock: stamp, counter }, now),
   );
+  return made.rows;
+}
 
-  return readPlan(made.rows);
+/**
+ * Saves one user action through the rows (see `writeAction`).
+ *
+ * @param database - The database, through the leader tab or directly.
+ * @param update - The action: it gets the plan the rows show and gives back the plan after.
+ * @returns The plan the rows show after the action.
+ */
+export async function saveAction(
+  database: Database,
+  update: (before: Plan) => Plan,
+  now: Temporal.Instant,
+  createNodeId: () => NodeId,
+): Promise<Plan> {
+  const rows = await writeAction(
+    database,
+    (held, stamp) => make(held, update, stamp),
+    now,
+    createNodeId,
+  );
+  return readPlan(rows);
+}
+
+/**
+ * Saves an action on the device list, such as this device joining it, through the rows like any
+ * other action (see `writeAction`): the device's row goes to every other device as a change.
+ *
+ * @param device - The device's values after the action.
+ */
+export async function saveDevice(
+  database: Database,
+  device: DeviceValues,
+  now: Temporal.Instant,
+  createNodeId: () => NodeId,
+): Promise<"saved"> {
+  await writeAction(database, (held, stamp) => setDevice(held, device, stamp), now, createNodeId);
+  return "saved";
 }
 
 /**
