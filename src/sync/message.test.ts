@@ -149,6 +149,39 @@ describe("parsing protocol messages", () => {
   });
 });
 
+describe("parsing the join messages", () => {
+  const join = {
+    type: "join",
+    version: PROTOCOL_VERSION,
+    name: "Firefox on Linux",
+    relay: "https://relay.example/",
+    proof: "ab".repeat(32),
+  };
+
+  it("reports newer-version for a Join from a newer protocol, whatever its shape", () => {
+    expect(parseMessage({ type: "join", version: PROTOCOL_VERSION + 1, extra: true })).toBe(
+      "newer-version",
+    );
+  });
+
+  it("refuses a Join with a field missing or extra, a bad device or a bad proof", () => {
+    expect(parseMessage({ ...join, extra: 1 })).toBe("not-a-message");
+    expect(parseMessage({ ...join, version: 0 })).toBe("not-a-message");
+    expect(parseMessage({ ...join, name: " Firefox" })).toBe("invalid-device");
+    expect(parseMessage({ ...join, relay: "relay.example" })).toBe("invalid-device");
+    expect(parseMessage({ ...join, proof: "ab".repeat(31) })).toBe("not-a-message");
+    expect(parseMessage({ ...join, proof: "AB".repeat(32) })).toBe("not-a-message");
+    expect(parseMessage({ ...join, proof: `${"ab".repeat(32)}0` })).toBe("not-a-message");
+  });
+
+  it("refuses an Admitted without a group's id, and a Declined with an unknown reason", () => {
+    expect(parseMessage({ type: "admitted", groupId: "group" })).toBe("invalid-group");
+    expect(parseMessage({ type: "admitted", groupId, extra: 1 })).toBe("not-a-message");
+    expect(parseMessage({ type: "declined", reason: "busy" })).toBe("invalid-reason");
+    expect(parseMessage({ type: "declined" })).toBe("not-a-message");
+  });
+});
+
 describe("the protocol's test vectors", () => {
   // The messages crates/protocol encodes to exact bytes and decodes back (see The envelope in
   // docs/spec/sync.md). Each is one the app accepts as it is, so the codec and the app's strict

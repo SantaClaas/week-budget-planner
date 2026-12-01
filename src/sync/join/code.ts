@@ -70,11 +70,19 @@ function decodeBase32(text: string): Uint8Array<ArrayBuffer> | undefined {
     buffer &= (1 << bits) - 1;
   }
 
+  // Canonical only: no whole character left over, and the bits that fill up the last one are zero,
+  // so one code is written only one way.
+  if (bits >= 5 || buffer !== 0) return undefined;
+
   return Uint8Array.from(bytes);
 }
 
 /** The code for an invitation, as the text a QR code and the copy button carry. */
 export function write(invitation: Invitation): string {
+  if (invitation.secret.length !== SECRET_LENGTH) {
+    throw new RangeError(`A code's secret is ${String(SECRET_LENGTH)} bytes.`);
+  }
+
   const relay = new TextEncoder().encode(invitation.relay ?? "");
   const bytes = new Uint8Array(1 + KEY_LENGTH + SECRET_LENGTH + relay.length);
   bytes.set([VERSION], 0);

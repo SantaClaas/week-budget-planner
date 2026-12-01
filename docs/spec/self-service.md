@@ -148,6 +148,7 @@ sequenceDiagram
   Person->>Old: "Add a device" (passkey check, if the group has one)
   Old->>Person: shows the code, as a QR code and as text to copy
   Person->>New: scans or pastes the code
+  New->>Person: what to do with a plan already here?
   New->>Old: connects to the key from the code, through the relay
   Note over New,Old: the transport proves to the new device<br/>that this is the device whose code it read
   New->>Old: Join: its name, its relay, and a proof that it knows the secret
@@ -155,14 +156,14 @@ sequenceDiagram
   Old->>Person: "Let this device in?", with its name and the same digits
   Person-->>Old: confirms, having seen both devices show the same digits
   Old->>New: Admitted: the group's id
+  Note over New: drops the plan here, if that was the choice
   Old->>New: Rows: everything, the device list with the new device in it
-  New->>Person: what to do with a plan already here?
 ```
 
 - **No server takes part,** beyond the relay passing bytes. The new device finds the old one by the key in the code, so nothing has to look anything up, and it works with any relay.
 - **Nobody in between can step in.** The new device connects to the very key it read from the screen, and the transport proves the other end holds it. The secret proves to the old device that whoever connects read its screen.
 - **The code is 79 characters of base32** (RFC 4648: capital letters and the digits 2 to 7, no padding), which a QR code holds in its compact alphanumeric mode: the code's version (1), the device's key (32 bytes) and the secret (16 bytes), and the relay's URL after them only when it isn't the app's own, which the new device already loaded the app from. A pasted code may bring spaces, line breaks and small letters, which are read as if they weren't there and as capitals. In code: [`src/sync/join/code.ts`](../../src/sync/join/code.ts).
-- **The code is long:** about 80 letters and digits as text. It's scanned with the camera, after the app has asked (see [Browser permissions](security.md#browser-permissions) in [Security](security.md)), or copied and pasted, for example through the person's own notes. It is not for typing. A short code would need a service that turns it into a key, and self-service has none.
+- **It's long on purpose.** It's scanned with the camera, after the app has asked (see [Browser permissions](security.md#browser-permissions) in [Security](security.md)), or copied and pasted, for example through the person's own notes. It is not for typing. A short code would need a service that turns it into a key, and self-service has none.
 - **The old device shows the code and the new one reads it,** and not the other way round, for the reason given under [Adding a device](identity.md#adding-a-device) in [Identity, sign-in and groups](identity.md).
 - **Someone who sees the code** and uses it within its ten minutes, before the person does, would be asking to join, under any name it likes. So both devices show the same six **comparison digits**, and the old device asks only once the person has seen that they match: whoever connected with a copied code has another key, so other digits, and can't know which the person's device shows. The code works once, whether the person lets the device in or not.
 - **What's proven, exactly** (to be reviewed, like the rest, see [What the cryptography is for](identity.md#what-the-cryptography-is-for) in [Identity, sign-in and groups](identity.md)):

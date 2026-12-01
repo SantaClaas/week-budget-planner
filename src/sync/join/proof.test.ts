@@ -20,6 +20,11 @@ describe("joining's proof", () => {
     expect(await verify(secret, { inviting, joining }, PROOF)).toBe(true);
   });
 
+  it("refuses a proof that isn't 64 lowercase hexadecimal digits, a valid one with more included", async () => {
+    expect(await verify(secret, { inviting, joining }, `${PROOF}0`)).toBe(false);
+    expect(await verify(secret, { inviting, joining }, PROOF.toUpperCase())).toBe(false);
+  });
+
   it("refuses a proof made with another secret, for other keys, or with the roles swapped", async () => {
     const other = Uint8Array.from({ length: 16 }, () => 7);
     expect(await verify(other, { inviting, joining }, PROOF)).toBe(false);
@@ -29,7 +34,7 @@ describe("joining's proof", () => {
   });
 });
 
-describe("the comparison code", () => {
+describe("the comparison digits", () => {
   it("is six digits from SHA-256 over the label and both keys", async () => {
     // int.from_bytes(hashlib.sha256(b"week-budget-planner compare 1" + inviting + joining)
     //   .digest()[:4], "big") % 1_000_000

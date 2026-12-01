@@ -522,20 +522,21 @@ export async function saveProgress(
 }
 
 /**
- * Drops every row of the plan and the device list, and what this device knew of the others'
- * progress, without deletion markers, when this device joins a group with the group's plan
- * instead of its own (see Joining in docs/spec/sync.md). Markers would delete those rows on every
- * device of the group; dropped like this, they're simply gone here, and the group's arrive. The
- * node, its clock and its counter stay, so nothing this device stamps later goes back in time.
+ * Drops, without deletion markers, what doesn't carry over into a group this device joins (see
+ * Joining in docs/spec/sync.md): always the device list and what this device knew of the others'
+ * progress, which belong to a group it was in before, if any; and the plan's rows too, when it
+ * takes the group's plan instead of its own. Markers would delete those rows on every device of
+ * the group; dropped like this, they're simply gone here, and the group's arrive. The node, its
+ * clock and its counter stay, so nothing this device stamps later goes back in time.
+ *
+ * @param isPlanDropped - Whether the plan's rows go too.
  */
-export async function dropRows(database: Database): Promise<"dropped"> {
+export async function dropRows(database: Database, isPlanDropped: boolean): Promise<"dropped"> {
+  const always = [database.delete(devices), database.delete(progress)];
   // Blocks first: each refers to its activity.
-  await runBatch(database, [
-    database.delete(blocks),
-    database.delete(activities),
-    database.delete(settings),
-    database.delete(devices),
-    database.delete(progress),
-  ]);
+  const plan = isPlanDropped
+    ? [database.delete(blocks), database.delete(activities), database.delete(settings)]
+    : [];
+  await runBatch(database, [...plan, ...always]);
   return "dropped";
 }

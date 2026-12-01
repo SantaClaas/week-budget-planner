@@ -15,17 +15,26 @@ import { compare, verify } from "./proof.ts";
 /** What a device asking to join shows the person, who decides whether to let it in. */
 export type JoinRequest = { readonly name: DeviceValues["name"]; readonly comparison: string };
 
+/** An open code of this device's: its secret, and who decides on the device that comes with it. */
+export type OpenCode = {
+  readonly secret: Uint8Array<ArrayBuffer>;
+  /** Asks the person whether to let the device in. */
+  confirm(request: JoinRequest): Promise<boolean>;
+};
+
 export type AdmitOptions = {
   readonly self: DeviceKey;
   readonly groupId: GroupId;
-  /** How long to wait for the `Join`, in milliseconds. */
+  /** How long to wait for the `Join` and for each message sent, in milliseconds. */
   readonly timeout: number;
-  /** The secret of this device's open code, or undefined when none is open or it expired. */
-  readSecret(): Uint8Array<ArrayBuffer> | undefined;
-  /** Uses the open code up: it works once, whether the person lets the device in or not. */
-  useSecret(): void;
-  /** Asks the person whether to let the device in. */
-  confirm(request: JoinRequest): Promise<boolean>;
+  /** This device's open code, or undefined when none is open or it expired. */
+  readCode(): OpenCode | undefined;
+  /**
+   * Uses this exact code up, if it's still the open one, and says whether it was: it works once,
+   * whether the person lets the device in or not, and one that another connection used meanwhile,
+   * or that a newer code replaced, doesn't let a second device try.
+   */
+  useCode(code: OpenCode): boolean;
   /** Puts the device on the list, as an action this device saves and sends on. */
   addDevice(device: DeviceValues): Promise<"added">;
 };
@@ -42,28 +51,35 @@ async function decline(
 }
 
 /**
- * Decides on a connection from a device that isn't on the list (the engine's `admit`).
+ * Decides on a connection from a device the list doesn't hold (the engine's `admit`).
  *
- * @returns "admitted" once the device is on the list and knows it, or "declined".
+ * @returns "admitted" once the device is on the list and knows it, "newer-version" when it runs a
+ *   newer app, which this one has to reload to talk to, or "declined".
  */
 export async function admit(
   options: AdmitOptions,
   peer: DeviceKey,
   channel: Channel,
-): Promise<"admitted" | "declined"> {
+): Promise<"admitted" | "declined" | "newer-version"> {
   const received = await channel.receive(options.timeout);
+  if (received === "newer-version") return received;
+
   if (typeof received === "string") return "declined";
 
   const message = parseMessage(received.message);
+  if (message === "newer-version") return message;
+
   if (typeof message === "string" || message.type !== "join") return "declined";
 
-  const secret = options.readSecret();
+  const code = options.readCode();
   const keys = { inviting: options.self, joining: peer };
-  const isProven = secret !== undefined && (await verify(secret, keys, message.proof));
-  if (!isProven) return decline(channel, "invalid-code", options.timeout);
+  const isProven = code !== undefined && (await verify(code.secret, keys, message.proof));
+  // Claimed after the check, which waits: only if it's still the open code.
+  if (!isProven || !options.useCode(code)) {
+    return decline(channel, "invalid-code", options.timeout);
+  }
 
-  options.useSecret();
-  const isConfirmed = await options.confirm({
+  const isConfirmed = await code.confirm({
     name: message.name,
     comparison: await compare(keys),
   });
