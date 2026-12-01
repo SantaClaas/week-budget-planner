@@ -19,14 +19,14 @@ import type { Result } from "./result.ts";
 
 /** A request's result, or its error as a rejection. */
 function waitFor<Value>(request: IDBRequest<Value>): Promise<Value> {
-  return new Promise((resolve, reject) => {
-    request.addEventListener("success", () => {
-      resolve(request.result);
-    });
-    request.addEventListener("error", () => {
-      reject(request.error ?? new Error("An IndexedDB request failed."));
-    });
+  const { promise, resolve, reject } = Promise.withResolvers<Value>();
+  request.addEventListener("success", () => {
+    resolve(request.result);
   });
+  request.addEventListener("error", () => {
+    reject(request.error ?? new Error("An IndexedDB request failed."));
+  });
+  return promise;
 }
 
 /** One object store in a transaction, its requests as promises. */
@@ -57,15 +57,14 @@ function createTransaction(transaction: IDBTransaction, name: string): Transacti
   const objectStore = transaction.objectStore(name);
   let isFinished = false;
   let isCommitting = false;
-  const finished = new Promise<"committed">((resolve, reject) => {
-    transaction.addEventListener("complete", () => {
-      isFinished = true;
-      resolve("committed");
-    });
-    transaction.addEventListener("abort", () => {
-      isFinished = true;
-      reject(transaction.error ?? new Error("An IndexedDB transaction was aborted."));
-    });
+  const { promise: finished, resolve: finish, reject: fail } = Promise.withResolvers<"committed">();
+  transaction.addEventListener("complete", () => {
+    isFinished = true;
+    finish("committed");
+  });
+  transaction.addEventListener("abort", () => {
+    isFinished = true;
+    fail(transaction.error ?? new Error("An IndexedDB transaction was aborted."));
   });
   // A transaction that's disposed without committing rejects `finished` on purpose; nothing waits
   // for it then, so the rejection is handled here.

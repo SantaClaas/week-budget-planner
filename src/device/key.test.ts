@@ -3,29 +3,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { create, load, remove } from "./key.ts";
 
-/** The keys' database as the module keeps it, for reading and changing what's stored. */
-function openStore(mode: IDBTransactionMode): Promise<IDBObjectStore> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open("week-budget-planner-keys");
-    request.addEventListener("success", () => {
-      resolve(request.result.transaction("keys", mode).objectStore("keys"));
-    });
-    request.addEventListener("error", () => {
-      reject(request.error ?? new Error("The test couldn't open the keys."));
-    });
-  });
-}
-
 /** A request's result. */
 function waitFor<Value>(request: IDBRequest<Value>): Promise<Value> {
-  return new Promise((resolve, reject) => {
-    request.addEventListener("success", () => {
-      resolve(request.result);
-    });
-    request.addEventListener("error", () => {
-      reject(request.error ?? new Error("A request in the test failed."));
-    });
+  const { promise, resolve, reject } = Promise.withResolvers<Value>();
+  request.addEventListener("success", () => {
+    resolve(request.result);
   });
+  request.addEventListener("error", () => {
+    reject(request.error ?? new Error("A request in the test failed."));
+  });
+  return promise;
+}
+
+/** The keys' database as the module keeps it, for reading and changing what's stored. */
+async function openStore(mode: IDBTransactionMode): Promise<IDBObjectStore> {
+  const database = await waitFor(indexedDB.open("week-budget-planner-keys"));
+  return database.transaction("keys", mode).objectStore("keys");
 }
 
 /** The ciphertext of a stored node key, or a throw when the record isn't one. */
