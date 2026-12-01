@@ -19,6 +19,8 @@ declare global {
           dayHours: { start: number; end: number };
         };
       };
+      /** Syncing in this tab, until a screen turns it on (SantaClaas/week-budget-planner#99). */
+      syncing: { status(): string | undefined; turnOn(): Promise<string> };
     };
   }
 }

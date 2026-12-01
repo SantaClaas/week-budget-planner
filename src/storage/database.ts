@@ -3,7 +3,15 @@ import { databaseService, getDatabase, onNewerVersion } from "../database/client
 export { hasDatabaseFile, removeBrokenDatabase } from "../database/client.ts";
 import { runOnDatabase } from "../database/drizzle.ts";
 import { createRandomNodeId } from "../database/node.ts";
-import { loadPlan, saveAction } from "../database/plan-repository.ts";
+import {
+  loadPlan,
+  loadProgress,
+  loadRows,
+  saveAction,
+  saveDevice,
+  saveMerge,
+  saveProgress,
+} from "../database/plan-repository.ts";
 import { replay } from "../merge/replay.ts";
 import * as size from "../database/size.ts";
 import type { Plan } from "../plan/index.ts";
@@ -12,6 +20,8 @@ import type { Result } from "../result.ts";
 import * as jsonFile from "./json-file.ts";
 import { createExportName, type PlanStore } from "./plan-store.ts";
 import { randomIds } from "../plan/index.ts";
+import type { DeviceValues } from "../merge/change.ts";
+import type { Keeper } from "../sync/engine.ts";
 
 /**
  * The lock every tab's save holds while it reads the rows and writes the change, so no other save
@@ -19,6 +29,13 @@ import { randomIds } from "../plan/index.ts";
  * undo the earlier one.
  */
 const SAVE_LOCK = "week-budget-planner.save";
+
+/**
+ * What this tab tells itself, since a BroadcastChannel never delivers a message back to the tab
+ * that posted it: "saved" after each of its own saves, which the sync engine sends on, and
+ * "merged" after the engine saved what another device sent, which this tab's planner shows.
+ */
+const changes = new EventTarget();
 
 /**
  * Saves one action through the rows, under the save lock.
@@ -43,6 +60,7 @@ async function replacePlan(
   if (replaced === "newer-version") return replaced;
 
   broadcastMessage({ type: "plan-changed" });
+  changes.dispatchEvent(new Event("saved"));
   return "imported";
 }
 
@@ -61,6 +79,7 @@ export function create(): PlanStore {
       if (saved === "newer-version") return saved;
 
       broadcastMessage({ type: "plan-changed" });
+      changes.dispatchEvent(new Event("saved"));
       return "saved";
     },
     async exportFile(at) {
@@ -92,10 +111,83 @@ export function create(): PlanStore {
       });
       // Stepping down for a newer version changes what this tab can load, so it counts too.
       const stopWatchingVersions = onNewerVersion(callback);
+      // Another device's rows, merged in this tab by the sync engine.
+      changes.addEventListener("merged", callback);
       return () => {
         stopListening();
         stopWatchingVersions();
+        changes.removeEventListener("merged", callback);
       };
     },
   };
+}
+
+/**
+ * A database call's value for the sync engine, or a throw for "newer-version": the engine can't go
+ * on, and the step that ran into it ends.
+ */
+async function runForEngine<Value>(operation: () => Promise<Value>): Promise<Value> {
+  const value = await runOnDatabase(operation);
+  if (value === "newer-version") throw new Error("A newer version of the app runs in another tab.");
+
+  return value;
+}
+
+/**
+ * The sync engine's storage (see `Keeper` in src/sync/engine.ts): the rows through the same
+ * database and save lock as every tab's saves, so a merge is made on the rows as they are and no
+ * save lands between it and its write.
+ */
+export function createKeeper(): Keeper {
+  const database = getDatabase();
+
+  return {
+    hold: (work) =>
+      navigator.locks.request(SAVE_LOCK, async () => {
+        const { rows, origins, counter } = await runForEngine(() => loadRows(database));
+        return work({ rows, origins, counter });
+      }),
+    saveMerge: (merged, now) =>
+      runForEngine(() => saveMerge(database, merged, now, createRandomNodeId)),
+    saveProgress: (peer, progress) => runForEngine(() => saveProgress(database, peer, progress)),
+    announce() {
+      broadcastMessage({ type: "plan-changed" });
+      changes.dispatchEvent(new Event("merged"));
+    },
+    onLocalChange(callback) {
+      // Another tab's save arrives as a broadcast, and this tab's own as "saved".
+      const stopListening = listenForBroadcasts(() => {
+        callback();
+      });
+      changes.addEventListener("saved", callback);
+      return () => {
+        stopListening();
+        changes.removeEventListener("saved", callback);
+      };
+    },
+  };
+}
+
+/** How far this device and each other one have each other's changes, as stored. */
+export const loadSyncProgress = (): Promise<
+  Result<Awaited<ReturnType<typeof loadProgress>>, "newer-version">
+> => runOnDatabase(() => loadProgress(getDatabase()));
+
+/**
+ * Saves an action on the device list, such as this device joining it, under the save lock like
+ * any action, and tells the tabs and the sync engine, which sends it to the other devices.
+ */
+export async function saveDeviceRow(
+  device: DeviceValues,
+  now: Temporal.Instant,
+): Promise<Result<"saved", "newer-version">> {
+  const database = getDatabase();
+  const saved = await navigator.locks.request(SAVE_LOCK, () =>
+    runOnDatabase(() => saveDevice(database, device, now, createRandomNodeId)),
+  );
+  if (saved === "newer-version") return saved;
+
+  broadcastMessage({ type: "plan-changed" });
+  changes.dispatchEvent(new Event("saved"));
+  return "saved";
 }

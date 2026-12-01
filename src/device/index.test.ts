@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { parseDeviceKey, parseDeviceName, parseMembership, parseRelay } from "./index.ts";
+import {
+  nameBrowser,
+  parseDeviceKey,
+  parseDeviceName,
+  parseMembership,
+  parseRelay,
+} from "./index.ts";
 
 describe("a device's key", () => {
   it("is 64 lowercase hexadecimal digits, as iroh writes a node id", () => {
@@ -60,5 +66,31 @@ describe("a membership", () => {
     expect(parseMembership("admin", null)).toBeUndefined();
     expect(parseMembership("member", "signature")).toBeUndefined();
     expect(parseMembership("member", "")).toBeUndefined();
+  });
+});
+
+describe("a device's first name", () => {
+  it.each([
+    ["Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0", "Firefox on Linux"],
+    [
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0",
+      "Edge on Windows",
+    ],
+    [
+      "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36",
+      "Chrome on Android",
+    ],
+    [
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
+      "Safari on iPhone",
+    ],
+    [
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15",
+      "Safari on macOS",
+    ],
+    ["something else", "Browser"],
+  ])("names %s %s", (userAgent, name) => {
+    expect(nameBrowser(userAgent)).toBe(name);
+    expect(parseDeviceName(nameBrowser(userAgent))).toBe(name);
   });
 });

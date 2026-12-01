@@ -37,6 +37,7 @@ flowchart LR
   module_snackbar["snackbar"]
   module_storage["storage"]
   module_sync["sync"]
+  module_syncing["syncing"]
   module_top_app_bar["top-app-bar"]
   module_transport["transport"]
   module_trusted_html["trusted-html"]
@@ -63,6 +64,8 @@ flowchart LR
   module_App --> module_settings
   module_App --> module_snackbar
   module_App --> module_storage
+  module_App -.-> module_sync
+  module_App --> module_syncing
   module_App --> module_top_app_bar
   module_App --> module_week
   module_database --> module_broadcast
@@ -131,12 +134,18 @@ flowchart LR
   module_storage --> module_merge
   module_storage --> module_plan
   module_storage --> module_result
+  module_storage --> module_sync
   module_sync --> module_brand
   module_sync --> module_device
   module_sync --> module_merge
   module_sync --> module_plan
   module_sync --> module_result
   module_sync --> module_transport
+  module_syncing --> module_device
+  module_syncing --> module_result
+  module_syncing --> module_storage
+  module_syncing --> module_sync
+  module_syncing --> module_transport
   module_top_app_bar --> module_icons
   module_top_app_bar --> module_page
   module_top_app_bar --> module_planner
