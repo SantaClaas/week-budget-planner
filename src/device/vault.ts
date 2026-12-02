@@ -5,6 +5,7 @@
  * and Delete all data empties it, as clearing the browser's data would.
  */
 import * as indexedDatabase from "../indexed-database.ts";
+import type { Result } from "../result.ts";
 
 const DATABASE_NAME = "week-budget-planner-keys";
 const DATABASE_VERSION = 1;
@@ -18,7 +19,7 @@ export const open = (): ReturnType<typeof indexedDatabase.open> =>
   });
 
 /** Empties the vault: the device is new afterwards. */
-export async function empty(): Promise<"emptied" | "unavailable"> {
+export async function empty(): Promise<Result<"emptied", "unavailable">> {
   const opened = await open();
   if (opened === "unavailable") return opened;
 

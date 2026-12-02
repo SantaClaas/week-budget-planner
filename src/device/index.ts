@@ -42,8 +42,9 @@ export const MEMBERSHIP_STATUSES: readonly MembershipStatus[] = ["member", "remo
 const DEVICE_KEY = /^[0-9a-f]{64}$/u;
 
 /**
- * Gives a checked key, relay or name its brand. Only the parsers below call it, with text they've
- * just checked, so this is the one type assertion in the module.
+ * Gives a checked key, relay or name its brand. Only the parsers below and `nameBrowser` call it,
+ * with text they've just checked or made within a name's limits, so this is the one type assertion
+ * in the module.
  */
 // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- Value is the brand to give: a return-only type parameter is what makes this the cast.
 function brand<Value extends Brand<string, string>>(value: string): Value {
