@@ -25,6 +25,7 @@ import {
   type Origin,
 } from "../sync/origin.ts";
 import {
+  addDevice,
   buildChangeStatements,
   loadNode,
   loadPlan,
@@ -32,7 +33,6 @@ import {
   loadRows,
   renewNode,
   saveAction,
-  saveDevice,
   saveMerge,
   saveProgress,
 } from "./plan-repository.ts";
@@ -747,7 +747,7 @@ describe("a merge of another device's rows", () => {
 });
 
 describe("an action on the device list", () => {
-  it("saves the device's row as this device's change, numbered by the counter", async () => {
+  it("adds the device's row as this device's change, numbered by the counter", async () => {
     const { database } = await openTestDatabase();
     await save(database, createExample);
     const before = await loadRows(database);
@@ -755,7 +755,7 @@ describe("an action on the device list", () => {
     const later = Temporal.Instant.from("2026-10-15T09:00:00Z");
 
     expect(
-      await saveDevice(
+      await addDevice(
         database,
         {
           id: device.id,
@@ -766,7 +766,7 @@ describe("an action on the device list", () => {
         later,
         createNodeId,
       ),
-    ).toBe("saved");
+    ).toBe("added");
 
     const after = await loadRows(database);
     const row = after.rows.devices.get(device.id);
@@ -776,5 +776,24 @@ describe("an action on the device list", () => {
     expect(after.origins.devices.get(device.id)).toEqual({ counter: after.counter, sender: null });
     // The plan itself is as it was.
     expect(readPlan(after.rows)).toEqual(readPlan(before.rows));
+  });
+
+  it("leaves a device that's listed already as it is, writing nothing", async () => {
+    const { database } = await openTestDatabase();
+    const device = createDevice("c");
+    const values = {
+      id: device.id,
+      identity: device.identity.value,
+      name: device.name.value,
+      membership: device.membership.value,
+    };
+    const first = Temporal.Instant.from("2026-10-15T09:00:00Z");
+    expect(await addDevice(database, values, first, createNodeId)).toBe("added");
+    const before = await loadRows(database);
+
+    const renamed = { ...values, name: requireValue(parseDeviceName("Another name"), "name") };
+    const later = Temporal.Instant.from("2026-10-15T10:00:00Z");
+    expect(await addDevice(database, renamed, later, createNodeId)).toBe("listed");
+    expect(await loadRows(database)).toEqual(before);
   });
 });

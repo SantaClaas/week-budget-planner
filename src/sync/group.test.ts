@@ -2,7 +2,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { empty } from "../device/vault.ts";
-import { create, keep, load, parseGroupId } from "./group.ts";
+import { create, load, parseGroupId } from "./group.ts";
 
 beforeEach(() => {
   // A new, empty vault for each test.
@@ -28,19 +28,24 @@ describe("group id", () => {
 });
 
 describe("the group this device syncs in", () => {
-  it("makes a new id of 32 lowercase hexadecimal digits, a different one each time", () => {
-    const first = create();
-    expect(parseGroupId(first)).toBe(first);
-    expect(create()).not.toBe(first);
-  });
-
-  it("is none until it's kept, then the one kept, and none again once the vault is emptied", async () => {
+  it("is none until it's made, then the one made, and none again once the vault is emptied", async () => {
     expect(await load()).toBeUndefined();
-    const groupId = create();
-    expect(await keep(groupId)).toBe("kept");
+    const groupId = await create();
+    expect(parseGroupId(groupId)).toBe(groupId);
     expect(await load()).toBe(groupId);
+    // Made once: the next turn on finds it.
+    expect(await create()).toBe(groupId);
 
     expect(await empty()).toBe("emptied");
     expect(await load()).toBeUndefined();
+    const next = await create();
+    expect(parseGroupId(next)).toBe(next);
+    expect(next).not.toBe(groupId);
+  });
+
+  it("is the same group for two tabs that turn syncing on at once", async () => {
+    const [first, second] = await Promise.all([create(), create()]);
+    expect(second).toBe(first);
+    expect(await load()).toBe(first);
   });
 });

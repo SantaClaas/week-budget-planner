@@ -303,6 +303,33 @@ export function buildChangeStatements(
 }
 
 /**
+ * Writes one action on rows the caller just read, under the same lock (see `writeAction` below),
+ * for an action that first decides from the rows whether to write at all.
+ */
+async function writeOnRows(
+  database: Database,
+  loaded: Awaited<ReturnType<typeof loadRows>>,
+  makeChange: (rows: Rows, stamp: Stamp) => { rows: Rows; change: Change },
+  now: Temporal.Instant,
+  createNodeId: () => NodeId,
+): Promise<Rows> {
+  const nodeId = loaded.node?.nodeId ?? createNodeId();
+  const stamp = issueNext(loaded.node?.clock ?? LOWEST, sanitizeTime(now), nodeId);
+  if (stamp === undefined) throw new Error("This device's clock is at the latest stamp there is.");
+
+  const counter = incrementChangeNumber(loaded.counter);
+  if (counter === "out-of-range") throw new Error("This device's counter is at its highest.");
+
+  const made = makeChange(loaded.rows, stamp);
+  const origins = noteAction(loaded.rows, made.rows, loaded.origins, counter);
+  await runBatch(
+    database,
+    buildChangeStatements(database, made.change, origins, { nodeId, clock: stamp, counter }, now),
+  );
+  return made.rows;
+}
+
+/**
  * Writes one action through the rows (see Storage in docs/spec/merge.md): reads the rows and the
  * node, stamps what the action changed with the node's next stamp, numbers the write with the
  * counter's next value, and writes the touched rows, their origins, the clock and the counter in
@@ -325,21 +352,7 @@ async function writeAction(
   now: Temporal.Instant,
   createNodeId: () => NodeId,
 ): Promise<Rows> {
-  const loaded = await loadRows(database);
-  const nodeId = loaded.node?.nodeId ?? createNodeId();
-  const stamp = issueNext(loaded.node?.clock ?? LOWEST, sanitizeTime(now), nodeId);
-  if (stamp === undefined) throw new Error("This device's clock is at the latest stamp there is.");
-
-  const counter = incrementChangeNumber(loaded.counter);
-  if (counter === "out-of-range") throw new Error("This device's counter is at its highest.");
-
-  const made = makeChange(loaded.rows, stamp);
-  const origins = noteAction(loaded.rows, made.rows, loaded.origins, counter);
-  await runBatch(
-    database,
-    buildChangeStatements(database, made.change, origins, { nodeId, clock: stamp, counter }, now),
-  );
-  return made.rows;
+  return writeOnRows(database, await loadRows(database), makeChange, now, createNodeId);
 }
 
 /**
@@ -365,19 +378,30 @@ export async function saveAction(
 }
 
 /**
- * Saves an action on the device list, such as this device joining it, through the rows like any
- * other action (see `writeAction`): the device's row goes to every other device as a change.
+ * Adds a device to the device list, such as this device joining it, through the rows like any
+ * other action (see `writeOnRows`): the device's row goes to every other device as a change.
+ * Deciding and writing read the rows once, so the caller's lock covers both.
  *
- * @param device - The device's values after the action.
+ * @param device - The device's values.
+ * @returns "listed" when the list has the device already, which leaves its row as it is.
  */
-export async function saveDevice(
+export async function addDevice(
   database: Database,
   device: DeviceValues,
   now: Temporal.Instant,
   createNodeId: () => NodeId,
-): Promise<"saved"> {
-  await writeAction(database, (held, stamp) => setDevice(held, device, stamp), now, createNodeId);
-  return "saved";
+): Promise<"listed" | "added"> {
+  const loaded = await loadRows(database);
+  if (loaded.rows.devices.has(device.id)) return "listed";
+
+  await writeOnRows(
+    database,
+    loaded,
+    (held, stamp) => setDevice(held, device, stamp),
+    now,
+    createNodeId,
+  );
+  return "added";
 }
 
 /**

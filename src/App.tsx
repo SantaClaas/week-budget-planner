@@ -272,11 +272,23 @@ export function App(): JSX.Element {
     // Aborts when the app goes away, and with it everything the open planner started.
     const lifetime = new AbortController();
     const { signal } = lifetime;
+    // Syncing ends with the app, and also when a tab on a newer version takes over: this tab stays
+    // open read-only then, and syncing's lock passes to the newer tab, which can save what it gets.
+    const syncingLifetime = new AbortController();
+    const syncingSignal = syncingLifetime.signal;
+    signal.addEventListener(
+      "abort",
+      () => {
+        syncingLifetime.abort();
+      },
+      { once: true },
+    );
 
     async function start(): Promise<void> {
       const result = await planner.open({
         showSnackbar: snackbar.show,
         onNewerVersion: () => {
+          syncingLifetime.abort();
           leaveForNewerVersion(signal);
         },
         // Listening only while a save runs keeps the page in the back/forward cache otherwise.
@@ -319,13 +331,13 @@ export function App(): JSX.Element {
             status: syncingStatus,
             turnOn: async () => {
               const syncing = await import("./syncing/index.ts");
-              return syncing.turnOn({ signal, onStatus: showSyncingStatus });
+              return syncing.turnOn({ signal: syncingSignal, onStatus: showSyncingStatus });
             },
           },
         },
       });
       if (result.store.level === "full") {
-        startSyncingIfOn(signal, showSyncingStatus).catch((error: unknown) => {
+        startSyncingIfOn(syncingSignal, showSyncingStatus).catch((error: unknown) => {
           console.error("[app] syncing couldn't start", error);
         });
       }

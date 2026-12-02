@@ -7,7 +7,7 @@ import { make, setDevice } from "./change.ts";
 import { convertPlan, merge, readPlan, takeSnapshot, type Rows } from "./index.ts";
 import { LOWEST } from "./stamp/index.ts";
 import { createDevice, createStamp, requireValue } from "./test-data.ts";
-import { parseDeviceName } from "../device/index.ts";
+import { parseDeviceName, parseRelay } from "../device/index.ts";
 import { sanitizeStart as sanitizeDayStart } from "../plan/day-hours.ts";
 
 const work = createActivity({ id: "work", name: "Work" });
@@ -279,9 +279,12 @@ describe("an action on the device list", () => {
   it("stamps only what changed, and keeps the identity it was added with", () => {
     const held: Rows = { ...rows, devices: new Map([[laptop.id, laptop]]) };
     const removed = { status: "removed" as const, proof: null };
+    // Another relay than the one it was added with, which the row doesn't take.
+    const otherRelay = requireValue(parseRelay("https://other.example/"), "relay");
+    expect(otherRelay).not.toBe(values.identity.relay);
     const { rows: written, change } = setDevice(
       held,
-      { ...values, identity: { ...values.identity }, membership: removed },
+      { ...values, identity: { relay: otherRelay }, membership: removed },
       later,
     );
     const row = written.devices.get(laptop.id);
