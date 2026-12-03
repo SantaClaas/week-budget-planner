@@ -32,9 +32,9 @@ impl Running {
     }
 }
 
-/// Starts the accept loop with the relay on `address` (port 0 for any free port).
-async fn start(address: SocketAddr) -> Running {
-    let listener = TcpListener::bind(address).await.unwrap();
+/// Starts the accept loop with the relay on `requested_address` (port 0 for any free port).
+async fn start(requested_address: SocketAddr) -> Running {
+    let listener = TcpListener::bind(requested_address).await.unwrap();
     let address = listener.local_addr().unwrap();
     let (relay, _admission) = relay::create();
     let (stop, stopped) = oneshot::channel::<()>();
@@ -95,7 +95,7 @@ async fn echo(
         .read_to_end(1024)
         .await
         .map_err(|error| error.to_string())?;
-    connection.close(0u32.into(), b"done");
+    connection.close(0_u32.into(), b"done");
     Ok(answer)
 }
 
@@ -154,7 +154,7 @@ async fn reaches_the_server_s_node_again_after_the_relay_drops_and_comes_back() 
     assert_eq!(before.unwrap(), b"before");
 
     running.stop().await;
-    let running = start(address).await;
+    let restarted = start(address).await;
 
     // Both nodes reconnect to the relay on their own, after a backoff, so try until they have.
     let again = tokio::time::timeout(Duration::from_secs(60), async {
@@ -177,7 +177,7 @@ async fn reaches_the_server_s_node_again_after_the_relay_drops_and_comes_back() 
 
     client.close().await;
     server.shutdown().await.unwrap();
-    running.stop().await;
+    restarted.stop().await;
 }
 
 #[tokio::test]
@@ -206,28 +206,37 @@ async fn two_browser_nodes_connect_through_the_relay_and_exchange_frames() {
     let dialer = spawn(Vec::new()).await;
 
     let accepting = async {
-        let connection = listener.accept(DEADLINE).await.map_err(|f| f.message())?;
-        let stream = connection.accept(DEADLINE).await.map_err(|f| f.message())?;
+        let connection = listener
+            .accept(DEADLINE)
+            .await
+            .map_err(|failure| failure.message())?;
+        let stream = connection
+            .accept(DEADLINE)
+            .await
+            .map_err(|failure| failure.message())?;
         let first = stream
             .receive_frame(1024, DEADLINE)
             .await
-            .map_err(|f| f.message())?;
+            .map_err(|failure| failure.message())?;
         let second = stream
             .receive_frame(1024, DEADLINE)
             .await
-            .map_err(|f| f.message())?;
+            .map_err(|failure| failure.message())?;
         stream
             .send_frame(b"back", DEADLINE)
             .await
-            .map_err(|f| f.message())?;
+            .map_err(|failure| failure.message())?;
         Ok::<_, String>((connection.remote_id(), first, second, connection, stream))
     };
     let dialing = async {
         let connection = dialer
             .connect(&listener.id(), PROTOCOL, DEADLINE)
             .await
-            .map_err(|f| f.message())?;
-        let stream = connection.open(DEADLINE).await.map_err(|f| f.message())?;
+            .map_err(|failure| failure.message())?;
+        let stream = connection
+            .open(DEADLINE)
+            .await
+            .map_err(|failure| failure.message())?;
         // The answer is waited for while the frames go out on the same stream, as the sync engine
         // does. Two frames sent one after the other still arrive as two.
         let sending = async {
@@ -235,8 +244,8 @@ async fn two_browser_nodes_connect_through_the_relay_and_exchange_frames() {
             stream.send_frame(b"", DEADLINE).await
         };
         let (sent, answer) = tokio::join!(sending, stream.receive_frame(1024, DEADLINE));
-        sent.map_err(|f| f.message())?;
-        let answer = answer.map_err(|f| f.message())?;
+        sent.map_err(|failure| failure.message())?;
+        let answer = answer.map_err(|failure| failure.message())?;
         Ok::<_, String>((connection.remote_id(), answer, connection, stream))
     };
     let (incoming, outgoing) = tokio::join!(accepting, dialing);

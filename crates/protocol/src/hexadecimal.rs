@@ -46,7 +46,7 @@ mod test {
         let bytes: [u8; 16] = decode(&text).unwrap();
         assert_eq!(encode(&bytes), text);
         assert_eq!(decode::<16>(&text.to_uppercase()), None);
-        assert_eq!(decode::<16>(&text[1..]), None);
+        assert_eq!(decode::<16>(text.get(1..).unwrap()), None);
         assert_eq!(decode::<15>(&text), None);
         assert_eq!(decode::<16>(&"g".repeat(32)), None);
     }
