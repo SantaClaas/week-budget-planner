@@ -43,7 +43,7 @@ enum Error {
 
 /// The address the server's own node reaches the relay at: the server's port on this machine,
 /// through the loopback address when the server listens on every address.
-fn find_local_address(listening: SocketAddr) -> SocketAddr {
+const fn find_local_address(listening: SocketAddr) -> SocketAddr {
     let ip = match listening.ip() {
         IpAddr::V4(ip) if ip.is_unspecified() => IpAddr::V4(Ipv4Addr::LOCALHOST),
         IpAddr::V6(ip) if ip.is_unspecified() => IpAddr::V6(Ipv6Addr::LOCALHOST),

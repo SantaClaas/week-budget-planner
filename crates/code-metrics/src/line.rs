@@ -12,7 +12,7 @@ pub(crate) struct LineRange {
 }
 
 impl LineRange {
-    pub(crate) fn contains(self, line: usize) -> bool {
+    pub(crate) const fn contains(self, line: usize) -> bool {
         self.start <= line && line <= self.end
     }
 }
@@ -27,7 +27,7 @@ pub(crate) struct LineMask {
 }
 
 /// Whether a syntax token is any kind of Rust comment (regular or inner/outer doc comment).
-pub(crate) fn is_comment_token(token: SyntaxKind) -> bool {
+pub(crate) const fn is_comment_token(token: SyntaxKind) -> bool {
     matches!(
         token,
         SyntaxKind::COMMENT | SyntaxKind::INNER_DOC_COMMENT | SyntaxKind::OUTER_DOC_COMMENT
@@ -74,7 +74,7 @@ impl LineMask {
     }
 
     /// How many lines the file has.
-    pub(crate) fn len(&self) -> usize {
+    pub(crate) const fn len(&self) -> usize {
         self.starts.len()
     }
 
