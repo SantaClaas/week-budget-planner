@@ -40,6 +40,10 @@ pub struct Failure {
 impl Failure {
     #[wasm_bindgen(getter)]
     #[must_use]
+    #[expect(
+        clippy::missing_const_for_fn,
+        reason = "wasm-bindgen can't export a const fn"
+    )]
     pub fn r#type(&self) -> Type {
         self.r#type
     }

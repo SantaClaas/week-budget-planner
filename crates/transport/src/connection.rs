@@ -17,7 +17,7 @@ const CHUNK_LENGTH: usize = 64 * 1024;
 pub struct Connection(iroh::endpoint::Connection);
 
 impl Connection {
-    pub(crate) fn new(connection: iroh::endpoint::Connection) -> Self {
+    pub(crate) const fn new(connection: iroh::endpoint::Connection) -> Self {
         Self(connection)
     }
 }
@@ -76,7 +76,7 @@ impl Connection {
 struct Direction<Half>(RefCell<Option<Half>>);
 
 impl<Half> Direction<Half> {
-    fn new(half: Half) -> Self {
+    const fn new(half: Half) -> Self {
         Self(RefCell::new(Some(half)))
     }
 
@@ -152,7 +152,7 @@ pub struct Stream {
 }
 
 impl Stream {
-    fn new(send: SendStream, receive: RecvStream) -> Self {
+    const fn new(send: SendStream, receive: RecvStream) -> Self {
         Self {
             send: Direction::new(send),
             receive: Direction::new(Receiving {

@@ -88,6 +88,17 @@ unused_dependencies = "warn"
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
+# nursery's lints are still being worked on, but the pinned toolchain keeps them from changing under
+# us, and cargo checks the manifests (see Lints and formatting in docs/guidelines/rust.md).
+nursery = { level = "warn", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+# Wants `pub` in place of `pub(crate)` inside a private module, so an item's reach would depend on
+# its parent modules; `pub(crate)` says it on the item (see Modules and visibility in
+# docs/guidelines/rust.md).
+redundant_pub_crate = "allow"
+# The duplicates are our dependencies' dependencies (iroh's, axum's, the Windows crates), which we
+# can't unify.
+multiple_crate_versions = "allow"
 # Picked from restriction (see Lints and formatting in docs/guidelines/rust.md).
 allow_attributes = "warn"
 allow_attributes_without_reason = "warn"

@@ -244,11 +244,8 @@ impl Walker<'_> {
             return;
         }
 
-        let is_item_test = if let Some(item) = ast::Item::cast(node.clone()) {
-            is_in_test || attribute::is_test_only(&item)
-        } else {
-            is_in_test
-        };
+        let is_item_test = is_in_test
+            || ast::Item::cast(node.clone()).is_some_and(|item| attribute::is_test_only(&item));
         if is_item_test && !is_in_test {
             self.record_test_range(node);
         }
