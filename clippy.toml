@@ -15,3 +15,7 @@ matches-for-let-else = "Never"
 # own list (foo, baz, quux). It checks bindings, not fields; a field is left to review. Checked with
 # Rust 1.100 on 2026-11-28.
 disallowed-names = ["..", "kind"]
+
+# No one-letter names, as no abbreviations asks (see Names in docs/guidelines/rust.md): Clippy's own
+# list allows i, j, n, w, x, y and z, and this empties it. Checked with Rust 1.100 on 2026-12-03.
+allowed-idents-below-min-chars = []

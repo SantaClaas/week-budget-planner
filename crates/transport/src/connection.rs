@@ -65,7 +65,7 @@ impl Connection {
 
     /// Closes the connection and every stream on it, without waiting for the other side.
     pub fn close(&self) {
-        self.0.close(0u32.into(), b"closed");
+        self.0.close(0_u32.into(), b"closed");
     }
 }
 
