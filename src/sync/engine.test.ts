@@ -633,6 +633,35 @@ describe("joining with a code", () => {
     });
   });
 
+  it("stops reaching the device it joined through once the list says it was removed", async () => {
+    const network = new Network();
+    const removedPhone: DeviceRow = {
+      ...phoneRow,
+      membership: {
+        value: { status: "removed", proof: null },
+        stamp: createStamp(1_764_000_000_400, 0, "laptop"),
+      },
+    };
+    // The phone is online, but nothing answers for it: any attempt shows as an open connection.
+    network.setOnline(phoneRow.id, true);
+    const laptop = startDevice(
+      network,
+      laptopRow,
+      createStored(workPlan, [removedPhone, laptopRow]),
+      { sponsor: phoneRow.id },
+    );
+    await vi.waitFor(() => {
+      expect(laptop.statuses).toEqual(["alone"]);
+    });
+
+    laptop.tick();
+    laptop.engine.reach();
+    await vi.waitFor(() => {
+      expect(laptop.statuses).toEqual(["alone"]);
+    });
+    expect(network.ends).toEqual([]);
+  });
+
   it("declines a proof made with another secret", async () => {
     const network = new Network();
     const phone = startPhone(network, () => true);
