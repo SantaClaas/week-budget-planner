@@ -380,7 +380,8 @@ export function start(options: EngineOptions): Engine {
     if (admitted !== "admitted" || isStopped) {
       await channel.close();
       // The device asking runs a newer app, which this one has to reload to sync with.
-      if (admitted === "newer-version") runInOrder(() => applyEffects([{ type: "reload-needed" }]));
+      if (admitted === "newer-version" && !isStopped)
+        runInOrder(() => applyEffects([{ type: "reload-needed" }]));
 
       return;
     }
@@ -440,14 +441,17 @@ export function start(options: EngineOptions): Engine {
     runInOrder(() => {
       if (state === undefined || isStopped || state.status === "removed") return;
 
+      // The sponsor counts only until its row arrives: from then on the list says what it is.
       const { sponsor } = state;
+      const unlistedSponsor =
+        sponsor !== undefined && !state.rows.devices.has(sponsor) ? sponsor : undefined;
       const peers = new Set(state.rows.devices.keys());
-      if (sponsor !== undefined && !state.rows.devices.has(sponsor)) peers.add(sponsor);
+      if (unlistedSponsor !== undefined) peers.add(unlistedSponsor);
 
       for (const peer of peers) {
         const isWanted =
           peer !== self &&
-          (isMember(state.rows, peer) || peer === sponsor) &&
+          (isMember(state.rows, peer) || peer === unlistedSponsor) &&
           !connections.has(peer) &&
           !attempts.has(peer);
         if (isWanted) void attempt(peer);

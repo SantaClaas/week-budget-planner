@@ -4,12 +4,12 @@ export { hasDatabaseFile, removeBrokenDatabase } from "../database/client.ts";
 import { runOnDatabase } from "../database/drizzle.ts";
 import { createRandomNodeId } from "../database/node.ts";
 import {
+  addDevice,
   dropRows,
   loadPlan,
   loadProgress,
   loadRows,
   saveAction,
-  saveDevice,
   saveMerge,
   saveProgress,
 } from "../database/plan-repository.ts";
@@ -175,22 +175,23 @@ export const loadSyncProgress = (): Promise<
 > => runOnDatabase(() => loadProgress(getDatabase()));
 
 /**
- * Saves an action on the device list, such as this device joining it, under the save lock like
- * any action, and tells the tabs and the sync engine, which sends it to the other devices.
+ * Adds a device to the device list, such as this device joining it, unless it's listed already,
+ * checked and written under one hold of the save lock like any action, and tells the tabs and the
+ * sync engine, which sends it to the other devices.
  */
-export async function saveDeviceRow(
+export async function addDeviceRow(
   device: DeviceValues,
   now: Temporal.Instant,
-): Promise<Result<"saved", "newer-version">> {
+): Promise<Result<"listed" | "added", "newer-version">> {
   const database = getDatabase();
-  const saved = await navigator.locks.request(SAVE_LOCK, () =>
-    runOnDatabase(() => saveDevice(database, device, now, createRandomNodeId)),
+  const added = await navigator.locks.request(SAVE_LOCK, () =>
+    runOnDatabase(() => addDevice(database, device, now, createRandomNodeId)),
   );
-  if (saved === "newer-version") return saved;
+  if (added !== "added") return added;
 
   broadcastMessage({ type: "plan-changed" });
   changes.dispatchEvent(new Event("saved"));
-  return "saved";
+  return added;
 }
 
 /**

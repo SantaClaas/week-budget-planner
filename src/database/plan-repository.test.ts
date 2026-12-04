@@ -822,7 +822,7 @@ describe("dropping what doesn't carry over to add this plan to a group's", () =>
     const { database } = await openTestDatabase();
     await save(database, createExample);
     const device = createDevice("d");
-    await saveDevice(
+    await addDevice(
       database,
       {
         id: device.id,
