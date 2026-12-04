@@ -15,10 +15,29 @@
  * for anything else made from the same secret or keys. The test vectors were computed with
  * Python's `hmac` and `hashlib`, apart from this code.
  */
+import type { Brand } from "../../brand.ts";
 import type { DeviceKey } from "../../device/index.ts";
 
 const PROOF_LABEL = new TextEncoder().encode("week-budget-planner join 1");
 const COMPARISON_LABEL = new TextEncoder().encode("week-budget-planner compare 1");
+
+/** A proof that a new device read the code: an HMAC-SHA256 as 64 lowercase hexadecimal digits. */
+export type Proof = Brand<string, "Proof">;
+
+const PROOF = /^[0-9a-f]{64}$/u;
+
+/**
+ * Gives a checked proof its brand. Only {@link parseProof} and {@link sign} call it, with text that
+ * is 64 lowercase hexadecimal digits, so this is the one type assertion in the module.
+ */
+function brand(value: string): Proof {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- the one place a checked proof becomes a brand (see Branded types in docs/guidelines/typescript.md).
+  return value as Proof;
+}
+
+/** Parses a received proof strictly: 64 lowercase hexadecimal digits, nothing else. */
+export const parseProof = (value: unknown): Proof | undefined =>
+  typeof value === "string" && PROOF.test(value) ? brand(value) : undefined;
 
 /** The two devices joining: the one that's in, and the new one. */
 type Keys = { readonly inviting: DeviceKey; readonly joining: DeviceKey };
@@ -46,30 +65,22 @@ const importSecret = (secret: Uint8Array<ArrayBuffer>): Promise<CryptoKey> =>
     "verify",
   ]);
 
-/** The proof a new device sends, as 64 lowercase hexadecimal digits. */
-export async function sign(secret: Uint8Array<ArrayBuffer>, keys: Keys): Promise<string> {
+/** The proof a new device sends. */
+export async function sign(secret: Uint8Array<ArrayBuffer>, keys: Keys): Promise<Proof> {
   const signature = await crypto.subtle.sign(
     "HMAC",
     await importSecret(secret),
     writeInput(PROOF_LABEL, keys),
   );
-  return encodeHexadecimal(new Uint8Array(signature));
+  return brand(encodeHexadecimal(new Uint8Array(signature)));
 }
 
-/** A proof as `sign` writes it: 64 lowercase hexadecimal digits, 32 bytes. */
-const PROOF = /^[0-9a-f]{64}$/u;
-
-/**
- * Whether a received proof is the one the code's secret makes for these two keys. Anything but 64
- * lowercase hexadecimal digits isn't, here as where the message is read.
- */
+/** Whether a received proof is the one the code's secret makes for these two keys. */
 export async function verify(
   secret: Uint8Array<ArrayBuffer>,
   keys: Keys,
-  proof: string,
+  proof: Proof,
 ): Promise<boolean> {
-  if (!PROOF.test(proof)) return false;
-
   return crypto.subtle.verify(
     "HMAC",
     await importSecret(secret),
