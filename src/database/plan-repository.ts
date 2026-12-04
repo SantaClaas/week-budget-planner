@@ -405,6 +405,44 @@ export async function addDevice(
 }
 
 /**
+ * Removes a device from the device list, through the rows like any other action (see
+ * `writeOnRows`): its row stays, saying it's removed, so every device that merges it stops letting
+ * the device connect (see Removing a device in docs/spec/self-service.md). Deciding and writing read
+ * the rows once, so the caller's lock covers both.
+ *
+ * @param device - The key of the device to remove.
+ * @returns "removed", also for a device that was removed already, which writes nothing, or
+ *   "unlisted" for a device the list doesn't hold.
+ */
+export async function removeDevice(
+  database: Database,
+  device: DeviceKey,
+  now: Temporal.Instant,
+  createNodeId: () => NodeId,
+): Promise<"removed" | "unlisted"> {
+  const loaded = await loadRows(database);
+  const held = loaded.rows.devices.get(device);
+  if (held === undefined) return "unlisted";
+
+  if (held.membership.value.status === "removed") return "removed";
+
+  const removed: DeviceValues = {
+    id: held.id,
+    identity: held.identity.value,
+    name: held.name.value,
+    membership: { status: "removed", proof: null },
+  };
+  await writeOnRows(
+    database,
+    loaded,
+    (rows, stamp) => setDevice(rows, removed, stamp),
+    now,
+    createNodeId,
+  );
+  return "removed";
+}
+
+/**
  * Gives an imported database's node a new id, the later of two clocks and a counter above both
  * (see Export and import in docs/spec/merge.md). With the file's id, two browsers that imported
  * the same file would issue stamps under one id, and two different values could get the same
@@ -523,7 +561,8 @@ export async function saveProgress(
 
 /**
  * Drops, without deletion markers, what doesn't carry over into a group this device joins (see
- * Joining in docs/spec/sync.md): always the device list and what this device knew of the others'
+ * Joining in docs/spec/sync.md), or past the group it was removed from (see Removing a device in
+ * docs/spec/self-service.md): always the device list and what this device knew of the others'
  * progress, which belong to a group it was in before, if any; and the plan's rows too, when it
  * takes the group's plan instead of its own. Markers would delete those rows on every device of
  * the group; dropped like this, they're simply gone here, and the group's arrive. The node, its
