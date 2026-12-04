@@ -277,3 +277,45 @@ test("a code works once: a second device with the same code is declined", async 
   expect(await join(first.page, code)).toBe("joined");
   expect(await join(second.page, code)).toBe("invalid-code");
 });
+
+/** This device's key, in the tab that runs syncing. */
+async function readSelf(page: Page): Promise<string> {
+  const self = await page.evaluate(() => window.weekBudgetPlanner?.syncing.readSelf());
+  if (self === undefined) throw new TypeError("Syncing doesn't run in this tab.");
+
+  return self;
+}
+
+test("a removed device is refused: it turns syncing off and keeps its plan, and can turn it on again", async ({
+  browser,
+}) => {
+  await using phone = await openDevice(browser);
+  await using laptop = await openDevice(browser);
+  await turnSyncingOn(phone.page);
+  expect(await join(laptop.page, await invite(phone.page))).toBe("joined");
+  // The phone's plan arrived: "in-step" alone only says the phone has everything the laptop sent.
+  const kept = await readActivities(phone.page);
+  await expect.poll(() => readActivities(laptop.page), { timeout: 20_000 }).toEqual(kept);
+  const laptopKey = await readSelf(laptop.page);
+
+  expect(
+    await phone.page.evaluate(
+      (device) => window.weekBudgetPlanner?.syncing.remove(device),
+      laptopKey,
+    ),
+  ).toBe("removed");
+  // The phone refuses the laptop on the open connection, and the laptop turns syncing off.
+  await expect.poll(() => readSyncingStatus(laptop.page), { timeout: 20_000 }).toBe("removed");
+
+  // A change on the phone no longer reaches it, and it keeps the plan it had.
+  await renameActivity(phone.page, 0, "Office");
+  await laptop.page.reload();
+  await expectStatus(laptop.page, "full");
+  expect(await readActivities(laptop.page)).toEqual(kept);
+  // After the reload, syncing stays off: the laptop's vault forgot its key and the group.
+  expect(await readSyncingStatus(laptop.page)).toBeUndefined();
+
+  // Turned on again, it's a new device in a group of one, with a new key.
+  await turnSyncingOn(laptop.page);
+  expect(await readSelf(laptop.page)).not.toBe(laptopKey);
+});

@@ -9,6 +9,7 @@ import {
   loadPlan,
   loadProgress,
   loadRows,
+  removeDevice,
   saveAction,
   saveMerge,
   saveProgress,
@@ -21,6 +22,7 @@ import type { Result } from "../result.ts";
 import * as jsonFile from "./json-file.ts";
 import { createExportName, type PlanStore } from "./plan-store.ts";
 import { randomIds } from "../plan/index.ts";
+import type { DeviceKey } from "../device/index.ts";
 import type { DeviceValues } from "../merge/change.ts";
 import type { Keeper } from "../sync/engine.ts";
 
@@ -195,10 +197,30 @@ export async function addDeviceRow(
 }
 
 /**
- * Drops what doesn't carry over into a group this device joins, without deletion markers: the
- * device list and progress of a group it was in, and its plan, when it takes the group's (see
- * `dropRows` in src/database/plan-repository.ts). Tells the tabs, which show the empty plan until
- * the group's arrives.
+ * Removes a device from the device list, checked and written under one hold of the save lock like
+ * any action (see `removeDevice` in src/database/plan-repository.ts), and tells the tabs and the
+ * sync engine, which stops letting the device connect and sends the removal to the other devices.
+ */
+export async function removeDeviceRow(
+  device: DeviceKey,
+  now: Temporal.Instant,
+): Promise<Result<"removed" | "unlisted", "newer-version">> {
+  const database = getDatabase();
+  const removed = await navigator.locks.request(SAVE_LOCK, () =>
+    runOnDatabase(() => removeDevice(database, device, now, createRandomNodeId)),
+  );
+  if (removed !== "removed") return removed;
+
+  broadcastMessage({ type: "plan-changed" });
+  changes.dispatchEvent(new Event("saved"));
+  return removed;
+}
+
+/**
+ * Drops, without deletion markers, what doesn't carry over into a group this device joins or past
+ * one it was removed from: the device list and progress of a group it was in, and its plan, when it
+ * takes the group's (see `dropRows` in src/database/plan-repository.ts). Tells the tabs, which show
+ * the empty plan until the group's arrives.
  */
 export async function dropPlan(choice: {
   readonly isPlanDropped: boolean;

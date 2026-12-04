@@ -31,6 +31,7 @@ import {
   loadPlan,
   loadProgress,
   loadRows,
+  removeDevice,
   renewNode,
   dropRows,
   saveAction,
@@ -795,6 +796,61 @@ describe("an action on the device list", () => {
     const renamed = { ...values, name: requireValue(parseDeviceName("Another name"), "name") };
     const later = Temporal.Instant.from("2026-10-15T10:00:00Z");
     expect(await addDevice(database, renamed, later, createNodeId)).toBe("listed");
+    expect(await loadRows(database)).toEqual(before);
+  });
+});
+
+/** A database whose list holds device "c", added at nine. */
+async function openWithDevice(): Promise<{ database: Database; device: DeviceRow }> {
+  const { database } = await openTestDatabase();
+  await save(database, createExample);
+  const device = createDevice("c");
+  const values = {
+    id: device.id,
+    identity: device.identity.value,
+    name: device.name.value,
+    membership: device.membership.value,
+  };
+  const added = Temporal.Instant.from("2026-10-15T09:00:00Z");
+  expect(await addDevice(database, values, added, createNodeId)).toBe("added");
+  return { database, device };
+}
+
+describe("removing a device", () => {
+  it("marks the device's row removed as this device's change, keeping its name and relay", async () => {
+    const { database, device } = await openWithDevice();
+    const before = await loadRows(database);
+    const later = Temporal.Instant.from("2026-10-15T10:00:00Z");
+
+    expect(await removeDevice(database, device.id, later, createNodeId)).toBe("removed");
+
+    const after = await loadRows(database);
+    const row = after.rows.devices.get(device.id);
+    expect(row?.membership.value).toEqual({ status: "removed", proof: null });
+    expect(row?.membership.stamp).toBe(after.node?.clock);
+    expect(row?.name).toEqual(before.rows.devices.get(device.id)?.name);
+    expect(row?.identity).toEqual(before.rows.devices.get(device.id)?.identity);
+    expect(after.counter).toBe(before.counter + 1);
+    expect(after.origins.devices.get(device.id)).toEqual({ counter: after.counter, sender: null });
+    expect(readPlan(after.rows)).toEqual(readPlan(before.rows));
+  });
+
+  it("writes nothing for a device removed already", async () => {
+    const { database, device } = await openWithDevice();
+    const first = Temporal.Instant.from("2026-10-15T10:00:00Z");
+    expect(await removeDevice(database, device.id, first, createNodeId)).toBe("removed");
+    const before = await loadRows(database);
+
+    const later = Temporal.Instant.from("2026-10-15T11:00:00Z");
+    expect(await removeDevice(database, device.id, later, createNodeId)).toBe("removed");
+    expect(await loadRows(database)).toEqual(before);
+  });
+
+  it("refuses a device the list doesn't hold, writing nothing", async () => {
+    const { database } = await openWithDevice();
+    const before = await loadRows(database);
+
+    expect(await removeDevice(database, createDevice("d").id, NOW, createNodeId)).toBe("unlisted");
     expect(await loadRows(database)).toEqual(before);
   });
 });

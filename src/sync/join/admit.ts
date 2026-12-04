@@ -46,7 +46,11 @@ async function decline(
   timeout: number,
 ): Promise<"declined"> {
   // Declined either way: whether the message arrives changes nothing on this side.
-  void (await channel.send({ type: "declined", reason }, timeout));
+  const sent = await channel.send({ type: "declined", reason }, timeout);
+  // The device asking closes once it read why, and only then is the connection closed here: a
+  // device may drop what it received but hadn't read yet when the other side closes.
+  if (sent === "sent") void (await channel.receive(timeout));
+
   return "declined";
 }
 
