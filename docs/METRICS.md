@@ -6,7 +6,7 @@ A timeline of lines of code, comment lines, bundle size, function length, comple
 
 **These numbers are observations, not targets.** As [`docs/guidelines/tests.md`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [`docs/guidelines/principles.md`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
-Latest recorded commit: `7a1db99` (2026-12-04) — Empty the vault where Delete all data removed the device's keys (504 commits tracked).
+Latest recorded commit: `110ee80` (2026-12-04) — Brand joining's proof, checked in one place (514 commits tracked).
 
 ## Current snapshot
 
@@ -16,32 +16,32 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Rollup | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All code** | All TypeScript + Rust segments | 363 | 35889 (+5) | 5874 (+8) | 3087 | 7 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 62.3% (-0.9%) (5430/8709) | 55.4% (-0.8%) (1520/2742) |
-| **Shipped** | App (`src/`, service worker) + Rust crates | 168 | 15150 (+5) | 3965 (+8) | 1378 | 6 / 21.3 / 266 | 1 / 3 / 44 | 2 / 5 / 30 | 57.7% (-1%) (3739/6480) | 48.6% (-0.8%) (1057/2174) |
-| **TypeScript** | App + Tooling + TS tests | 302 | 30895 (+5) | 5235 (+8) | 2763 | 6 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 59.0% (-1%) (3963/6722) | 57.7% (-1.1%) (1184/2053) |
-| **Rust** | Rust crates + Rust tests | 61 | 4994 | 639 | 324 | 8 / 24.7 / 100 | 0 / 2.7 / 44 | 1 / 5 / 30 | 73.8% (1467/1987) | 48.8% (336/689) |
+| **All code** | All TypeScript + Rust segments | 369 | 37069 (+16) | 6151 (+2) | 3197 (+3) | 7 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 62.3% (5610/9003) | 55.4% (1551/2802) |
+| **Shipped** | App (`src/`, service worker) + Rust crates | 172 | 15816 (+6) | 4211 (+2) | 1428 (+2) | 6 / 22 / 266 | 1 / 4 / 44 | 2 / 5 / 30 | 57.9% (+0.2%) (3919/6774) | 48.7% (+0.1%) (1088/2234) |
+| **TypeScript** | App + Tooling + TS tests | 308 | 31989 (+16) | 5503 (+2) | 2873 (+3) | 6 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 59.0% (4127/7000) | 57.5% (-0.2%) (1215/2113) |
+| **Rust** | Rust crates + Rust tests | 61 | 5080 | 648 | 324 | 8 / 26 / 100 | 0 / 2.7 / 44 | 1 / 5 / 30 | 74.0% (+0.2%) (1483/2003) | 48.8% (336/689) |
 
 ### By segment
 
 | Segment | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 134 | 11806 (+5) | 3358 (+8) | 1164 | 5 / 21 / 266 | 1 / 3 / 15 | 2 / 4 / 13 | 50.6% (-1.1%) (2272/4493) | 48.6% (-1.1%) (721/1485) |
-| **Rust crates (shipped)** | `crates/` non-test functions | 34 | 3344 | 607 | 214 | 8 / 22.7 / 100 | 0 / 3 / 44 | 2 / 6 / 30 | 73.8% (1467/1987) | 48.8% (336/689) |
+| **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 138 | 12413 (+6) | 3595 (+2) | 1214 (+2) | 5 / 22 / 266 | 1 / 4 / 15 | 2 / 5 / 13 | 51.1% (+0.5%) (2436/4771) | 48.7% (+0.1%) (752/1545) |
+| **Rust crates (shipped)** | `crates/` non-test functions | 34 | 3403 | 616 | 214 | 8 / 24.7 / 100 | 0 / 3 / 44 | 2 / 6 / 30 | 74.0% (+0.2%) (1483/2003) | 48.8% (336/689) |
 | **Tooling** | `scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs | 50 | 5417 | 962 | 398 | 8 / 27.3 / 155 | 1 / 6.3 / 56 | 2 / 7 / 37 | 75.9% (1691/2229) | 81.5% (463/568) |
-| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 118 | 13672 | 915 | 1201 | 7 / 20 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
-| **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 27 | 1650 | 32 | 110 | 9 / 27.4 / 91 | 0 / 1 / 3 | 1 / 2 / 11 | — | — |
+| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 120 | 14159 (+10) | 946 | 1261 (+1) | 7 / 21 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
+| **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 27 | 1677 | 32 | 110 | 9 / 27.4 / 96 | 0 / 1 / 3 | 1 / 2 / 11 | — | — |
 
 ### Bundle size
 
 | Bucket | Scope | Uncompressed | Gzip |
 | --- | --- | ---: | ---: |
-| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 393.0 KB (+878 B) | 128.7 KB (+289 B) |
-| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.25 MB (+25.7 KB) | 420.6 KB (+8.8 KB) |
-| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 983.6 KB (+25.7 KB) | 267.1 KB (+8.8 KB) |
+| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 393.3 KB (+343 B) | 128.8 KB (+87 B) |
+| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.26 MB (+9.1 KB) | 423.6 KB (+3.0 KB) |
+| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 992.7 KB (+9.1 KB) | 270.0 KB (+3.0 KB) |
 | **CSS** | Stylesheets (`assets/*.css`) | 137.9 KB | 30.7 KB |
 | **Fonts** | Web fonts (`assets/*.woff2`) | 120.9 KB | 120.9 KB |
 | **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB | 3.96 MB |
-| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.86 MB (+25.7 KB) | 4.38 MB (+8.8 KB) |
+| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.87 MB (+9.1 KB) | 4.38 MB (+3.0 KB) |
 
 ## Timelines
 
@@ -63,21 +63,21 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Commit | Date | Lines (shipped) | Comments | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Initial bundle (raw / gzip) | Subject |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `110ee80` | 2026-12-04 | 37069 (15816) | 6151 | 3197 (1428) | 6 / 22 | 1 / 4 | 2 / 5 | 57.9% | 393.3 KB / 128.8 KB | Brand joining's proof, checked in one place |
+| `27bde4c` | 2026-12-04 | 37053 (15810) | 6149 | 3194 (1426) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Join on top of turning syncing on's review fixes, and answer the second… |
+| `0acebae` | 2026-12-04 | 36989 (15772) | 6122 | 3186 (1421) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Answer the review of adding a device |
+| `bed1d8c` | 2026-12-04 | 36775 (15703) | 6069 | 3168 (1418) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Add a device with its code, in the app |
+| `a6292b2` | 2026-12-04 | 36525 (15546) | 6023 | 3139 (1403) | 6 / 22 | 1 / 3.8 | 2 / 5 | — | — | Drop this device's rows when it takes a group's plan |
+| `adbcdb0` | 2026-12-04 | 36488 (15525) | 6011 | 3136 (1401) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Take the device keys as an array without a spread |
+| `7fe99d2` | 2026-12-04 | 36488 (15525) | 6011 | 3136 (1401) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Join a group with a code: the request and the admission |
+| `04a3868` | 2026-12-04 | 36245 (15392) | 5953 | 3115 (1395) | 6 / 21 | 1 / 3 | 2 / 5 | — | — | Take the device that let this one join as in the group until its row ar… |
+| `81df209` | 2026-12-04 | 36217 (15388) | 5946 | 3113 (1395) | 6 / 21 | 1 / 3 | 2 / 5 | — | — | The code, the proof and the comparison code for joining |
+| `a834e18` | 2026-12-04 | 36030 (15264) | 5897 | 3090 (1381) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | The join messages: Join, Admitted and Declined |
 | `7a1db99` | 2026-12-04 | 35889 (15150) | 5874 | 3087 (1378) | 6 / 21.3 | 1 / 3 | 2 / 5 | 57.7% | 393.0 KB / 128.7 KB | Empty the vault where Delete all data removed the device's keys |
 | `e4292ee` | 2026-12-04 | 35884 (15145) | 5866 | 3087 (1378) | 6 / 21.3 | 1 / 3 | 2 / 5 | — | — | Say the group check is above the vault's row |
 | `33601a7` | 2026-12-04 | 35884 (15145) | 5866 | 3087 (1378) | 6 / 21.3 | 1 / 3 | 2 / 5 | — | — | Answer the review of turning syncing on |
 | `531ea32` | 2026-12-04 | 35813 (15097) | 5836 | 3082 (1374) | 6 / 21.7 | 1 / 3 | 2 / 5 | — | — | Use Promise.withResolvers for syncing's waits |
 | `1ef19dc` | 2026-12-04 | 35813 (15097) | 5836 | 3084 (1376) | 6 / 21.5 | 1 / 3 | 2 / 5 | — | — | Start syncing in the app, and turn it on |
-| `cf2a742` | 2026-12-04 | 35480 (14812) | 5739 | 3043 (1338) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | Format the device's vault |
-| `5ce3acd` | 2026-12-04 | 35480 (14812) | 5739 | 3043 (1338) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | Keep the group this device syncs in, in the device's vault |
-| `d5fc332` | 2026-12-04 | 35440 (14793) | 5731 | 3037 (1335) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | An action on the device list, saved like any other |
-| `96cfbac` | 2026-12-04 | 35312 (14740) | 5704 | 3029 (1332) | 6 / 22 | 1 / 3 | 2 / 5 | 58.7% | 392.1 KB / 128.4 KB | Take pin-project-lite 0.2.19, with a release-age exception |
-| `01c4385` | 2026-12-02 | 35312 (14740) | 5704 | 3029 (1332) | 6 / 22 | 1 / 3 | 2 / 5 | 58.7% | 392.1 KB / 128.4 KB | Load the key module on demand and remove keys before a broken database'… |
-| `c7cd296` | 2026-12-02 | 35285 (14729) | 5689 | 3026 (1331) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | Answer the review of the device's key |
-| `c3b3e93` | 2026-12-02 | 35193 (14670) | 5661 | 3013 (1323) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | Use Promise.withResolvers for IndexedDB's requests and transactions |
-| `e8c22fd` | 2026-12-02 | 35201 (14671) | 5661 | 3019 (1325) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | IndexedDB with promises and using |
-| `5022956` | 2026-12-02 | 35084 (14627) | 5622 | 2997 (1316) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | Check the key a test makes before it breaks it |
-| `53a703e` | 2026-12-02 | 35084 (14627) | 5622 | 2997 (1316) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | The device's key: made once, wrapped, kept apart from the plan |
 
 ## How each metric is counted
 
