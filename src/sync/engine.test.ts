@@ -56,7 +56,11 @@ const createEnd = (): End => ({
   close: () => Promise.resolve(),
 });
 
-/** A pair of connected ends, which pass messages as JSON, as the codec does. */
+/**
+ * A pair of connected ends, which pass messages as JSON, as the codec does. Closing one drops what
+ * the other hadn't read yet, as a QUIC connection may, so only the end that receives last can know
+ * everything arrived.
+ */
 function createPair(): [End, End] {
   const first = createEnd();
   const second = createEnd();
@@ -81,6 +85,8 @@ function createPair(): [End, End] {
     };
     self.close = () => {
       self.isClosed = true;
+      // As QUIC may: the other end drops what it received but hadn't read yet.
+      other.inbox.length = 0;
       self.wake();
       other.wake();
       return Promise.resolve();

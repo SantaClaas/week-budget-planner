@@ -143,7 +143,28 @@ type Connection = {
   readonly opener: DeviceKey;
   /** Each message waits for the one before it, so they leave in order. */
   outbox: Promise<unknown>;
+  /** Whether this device told the other one it's not in the group, which then closes. */
+  isRefused: boolean;
+  /** Settles once nothing reads from the connection any more: the other device closed it, or listening ended. */
+  readonly ended: Promise<"ended">;
+  /** Settles `ended`. */
+  end(): void;
 };
+
+/** A new connection, with nothing sent or refused yet. */
+function createConnection(channel: Channel, opener: DeviceKey): Connection {
+  const { promise, resolve } = Promise.withResolvers<"ended">();
+  return {
+    channel,
+    opener,
+    outbox: Promise.resolve(),
+    isRefused: false,
+    ended: promise,
+    end: () => {
+      resolve("ended");
+    },
+  };
+}
 
 /**
  * Which of two connections between the same two devices both keep, when each opened one at once:
@@ -213,11 +234,27 @@ export function start(options: EngineOptions): Engine {
     options.onStatus(next);
   }
 
-  /** Lets go of a connection that is no longer the one kept for its device. */
+  /**
+   * Lets go of a connection that is no longer the one kept for its device. One whose device was
+   * told it's not in the group closes once that device closed it on its end, or listening on it
+   * ended: of two devices, only the one that receives last can know everything arrived, since a
+   * device may drop what it received but hadn't read yet when the other side closes.
+   */
   function releaseConnection(peer: DeviceKey, connection: Connection): void {
     if (connections.get(peer) === connection) connections.delete(peer);
 
-    void connection.channel.close();
+    if (!connection.isRefused) {
+      void connection.channel.close();
+      return;
+    }
+
+    const closeAfterRefusal = async (): Promise<"closed"> => {
+      await connection.outbox;
+      await connection.ended;
+      await connection.channel.close();
+      return "closed";
+    };
+    void closeAfterRefusal();
   }
 
   /** Feeds the state machine one input and carries out what it gives back, except the storage. */
@@ -236,6 +273,8 @@ export function start(options: EngineOptions): Engine {
   function send(peer: DeviceKey, message: Message): void {
     const connection = connections.get(peer);
     if (connection === undefined) return;
+
+    if (message.type === "refused") connection.isRefused = true;
 
     const deliver = async (): Promise<"sent" | "closed"> => {
       const sent = await connection.channel.send(message, options.attemptTimeout);
@@ -341,7 +380,7 @@ export function start(options: EngineOptions): Engine {
   }
 
   /** Reads messages until the connection ends, handing each to the queue. */
-  async function listen(peer: DeviceKey, connection: Connection): Promise<void> {
+  async function readMessages(peer: DeviceKey, connection: Connection): Promise<void> {
     for (;;) {
       if (isStopped || connections.get(peer) !== connection) return;
 
@@ -354,6 +393,12 @@ export function start(options: EngineOptions): Engine {
 
       if (received !== "timeout") runInOrder(() => receive(peer, received.message));
     }
+  }
+
+  /** Listens on a connection until it ends, then says so through `ended`. */
+  async function listen(peer: DeviceKey, connection: Connection): Promise<void> {
+    await readMessages(peer, connection);
+    connection.end();
   }
 
   /**
@@ -419,11 +464,16 @@ export function start(options: EngineOptions): Engine {
 
     if (existing !== undefined) disconnect(peer);
 
-    const connection: Connection = { channel, opener, outbox: Promise.resolve() };
+    const connection = createConnection(channel, opener);
     connections.set(peer, connection);
     const effects = step({ type: "connected", peer });
     void applyEffects(effects);
-    if (connections.get(peer) === connection) void listen(peer, connection);
+    if (connections.get(peer) === connection) {
+      void listen(peer, connection);
+      return;
+    }
+
+    connection.end();
   }
 
   async function attempt(peer: DeviceKey): Promise<void> {
