@@ -349,19 +349,19 @@ function broadcastReload(): void {
 }
 
 /**
- * Deletes the device's keys for syncing, kept apart from the plan (src/device/key.ts), loaded only
- * now: nothing else in the database's code needs it.
+ * Empties the vault: the device's keys for syncing and its group, kept apart from the plan
+ * (src/device/vault.ts), loaded only now: nothing else in the database's code needs it.
  */
-async function removeKeys(): Promise<"removed" | "failed"> {
+async function emptyVault(): Promise<"emptied" | "failed"> {
   try {
     // "unavailable": without IndexedDB nothing could have been kept there.
-    void (await (await import("../device/key.ts")).remove());
+    void (await (await import("../device/vault.ts")).empty());
   } catch (error) {
-    console.error("[database] the plan is deleted, and the device's keys couldn't be", error);
+    console.error("[database] the plan is deleted, and the vault couldn't be emptied", error);
     return "failed";
   }
 
-  return "removed";
+  return "emptied";
 }
 
 async function replaceDatabaseFile(bytes: Uint8Array<ArrayBuffer>): Promise<void> {
@@ -422,9 +422,9 @@ const localService: DatabaseService = {
       throw error;
     }
 
-    // The device's keys go with the plan, as clearing the browser's data would take both, and only
-    // once the plan is gone. Every tab reloads either way: the plan is gone already.
-    await removeKeys();
+    // The device's keys and group go with the plan, as clearing the browser's data would take
+    // them all, and only once the plan is gone. Every tab reloads either way: the plan is gone.
+    void (await emptyVault());
     broadcastReload();
     return "wiped";
   },

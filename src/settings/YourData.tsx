@@ -76,39 +76,37 @@ async function importPlan(store: PlanStore, file: File): Promise<void> {
 }
 
 /**
- * Deletes the device's keys, as clearing the browser's data would, so the device is new afterwards.
- * Its own chunk: nothing else on the page needs it.
+ * Empties the vault, the device's keys and its group, as clearing the browser's data would, so the
+ * device is new afterwards, where no database did it already: at the full level, and for a broken database, the wipe removes
+ * them itself, once the plan is gone and before it reloads every tab. Its own chunk: nothing else
+ * on the page needs it.
  */
-async function removeKeys(): Promise<"removed" | "failed"> {
+async function emptyVault(): Promise<"emptied" | "failed"> {
   let vault: typeof import("../device/vault.ts");
   try {
     vault = await import("../device/vault.ts");
   } catch (error) {
-    console.error("[settings] couldn't load the code that deletes the device's keys", error);
+    console.error("[settings] couldn't load the code that empties the vault", error);
     return "failed";
   }
 
   try {
     // "unavailable": without IndexedDB nothing could have been kept there.
-    await vault.empty();
+    void (await vault.empty());
   } catch (error) {
-    console.error("[settings] couldn't delete the device's keys", error);
+    console.error("[settings] couldn't empty the vault", error);
     return "failed";
   }
 
-  return "removed";
+  return "emptied";
 }
 
 /**
- * Deletes everything this browser stored, the device's keys first, and reloads (the database
- * reloads every tab itself).
+ * Deletes everything this browser stored and reloads: the plan, then the vault with the device's
+ * keys and group (the database reloads every tab itself, having removed both). A wipe that refuses
+ * or fails leaves the vault as it is.
  */
 async function deleteAllData(store: PlanStore): Promise<void> {
-  if ((await removeKeys()) === "failed") {
-    snackbar.show({ message: "Couldn't delete your data. Try again." });
-    return;
-  }
-
   let wiped: Awaited<ReturnType<PlanStore["wipe"]>>;
   try {
     wiped = await store.wipe();
@@ -119,6 +117,12 @@ async function deleteAllData(store: PlanStore): Promise<void> {
   }
 
   if (wiped === "newer-version") return;
+
+  const isVaultEmptiedByWipe = store.level === "full" || store.fallbackReason === "database-broken";
+  if (!isVaultEmptiedByWipe && (await emptyVault()) === "failed") {
+    snackbar.show({ message: "Couldn't delete your data. Try again." });
+    return;
+  }
 
   location.reload();
 }
@@ -487,6 +491,9 @@ export function YourData(properties: {
         describedBy="delete-dialog-text"
         action="Delete all data"
         onConfirm={() => {
+          // A newer version may have taken over while the dialog was open.
+          if (isReadOnly()) return;
+
           void deleteAllData(properties.store);
         }}
       >
