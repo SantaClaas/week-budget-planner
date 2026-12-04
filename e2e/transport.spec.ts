@@ -293,10 +293,11 @@ test("a removed device is refused: it turns syncing off and keeps its plan, and 
   await using laptop = await openDevice(browser);
   await turnSyncingOn(phone.page);
   expect(await join(laptop.page, await invite(phone.page))).toBe("joined");
-  await expect.poll(() => readSyncingStatus(laptop.page), { timeout: 20_000 }).toBe("in-step");
+  // The phone's plan arrived: "in-step" alone only says the phone has everything the laptop sent.
+  const kept = await readActivities(phone.page);
+  await expect.poll(() => readActivities(laptop.page), { timeout: 20_000 }).toEqual(kept);
   const laptopKey = await readSelf(laptop.page);
 
-  const kept = await readActivities(laptop.page);
   expect(
     await phone.page.evaluate(
       (device) => window.weekBudgetPlanner?.syncing.remove(device),
