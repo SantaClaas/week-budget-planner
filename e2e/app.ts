@@ -31,6 +31,8 @@ declare global {
           confirm: (request: { name: string; comparison: string }) => Promise<boolean>,
         ): Promise<{ code: string } | string>;
         join(code: string, showComparison: (comparison: string) => void): Promise<string>;
+        readSelf(): Promise<string | undefined>;
+        remove(device: string): Promise<string>;
       };
     };
   }

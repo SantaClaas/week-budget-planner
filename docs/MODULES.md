@@ -56,6 +56,7 @@ flowchart LR
   module_add_block --> module_plan
   module_App --> module_activity
   module_App --> module_announcement
+  module_App -.-> module_device
   module_App --> module_navigation
   module_App --> module_page
   module_App --> module_placing
@@ -130,7 +131,7 @@ flowchart LR
   module_snackbar --> module_announcement
   module_storage --> module_broadcast
   module_storage --> module_database
-  module_storage -.-> module_device
+  module_storage --> module_device
   module_storage --> module_merge
   module_storage --> module_plan
   module_storage --> module_result

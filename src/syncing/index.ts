@@ -20,6 +20,7 @@ import {
   type Relay,
 } from "../device/index.ts";
 import * as key from "../device/key.ts";
+import * as vault from "../device/vault.ts";
 import type { Result } from "../result.ts";
 import {
   addDeviceRow,
@@ -27,6 +28,7 @@ import {
   createKeeper,
   dropPlan,
   loadSyncProgress,
+  removeDeviceRow,
 } from "../storage/database.ts";
 import { start as startEngine, type Channel, type EngineStatus } from "../sync/engine.ts";
 import * as group from "../sync/group.ts";
@@ -204,13 +206,14 @@ const addToDeviceList = (self: DeviceKey, relay: Relay): ReturnType<typeof addDe
   );
 
 /**
- * Runs the engine in this tab until `options.signal` aborts, admitting a device that comes with
- * this tab's open code.
+ * Runs the engine in this tab until `options.signal` aborts, or this device is removed from the
+ * group, admitting a device that comes with this tab's open code.
  *
  * @param cleanup - What ends with syncing here: the engine joins it.
  * @param wake - Has the engine try the devices again (see `listenForWake`).
  * @param joining - The connection this device just joined on, which the engine syncs first, or the
  *   device it joined through, until that device's list arrives.
+ * @returns "stopped", or "removed" once the engine said this device was removed.
  */
 async function runEngine(
   cleanup: AsyncDisposableStack,
@@ -220,11 +223,12 @@ async function runEngine(
   options: Options,
   wake: Wake,
   joining: { joinedThrough?: { peer: DeviceKey; channel: Channel }; sponsor?: DeviceKey } = {},
-): Promise<"stopped"> {
+): Promise<"stopped" | "removed"> {
   const progress = await loadSyncProgress();
   if (progress === "newer-version") return "stopped";
 
   const keeper = createKeeper();
+  const removal = Promise.withResolvers<"removed">();
 
   const engine = startEngine({
     self,
@@ -244,6 +248,7 @@ async function runEngine(
     readNow: () => Temporal.Now.instant(),
     onStatus: (status) => {
       options.onStatus(status);
+      if (status === "removed") removal.resolve(status);
     },
     admit: (peer, channel) =>
       admit(
@@ -293,8 +298,8 @@ async function runEngine(
     { signal: options.signal },
   );
 
-  await waitForAbort(options.signal);
-  return "stopped";
+  const ended = await Promise.race([waitForAbort(options.signal), removal.promise]);
+  return ended === "removed" ? ended : "stopped";
 }
 
 /** The app's own relay: the origin it's served from, where the server runs the relay. */
@@ -305,13 +310,20 @@ function readOwnRelay(): Relay {
   return relay;
 }
 
-/** Runs syncing in this tab until `options.signal` aborts. */
-async function run(
-  secret: key.NodeSecret,
-  groupId: group.GroupId,
-  sponsor: DeviceKey | undefined,
-  options: Options,
-): Promise<"stopped"> {
+/**
+ * Runs syncing in this tab until `options.signal` aborts or this device is removed. The group and
+ * the key are read here, under the lock: a tab that held it before may have turned syncing off.
+ *
+ * @returns "stopped", "off" when this device syncs in no group (any longer), or "removed".
+ */
+async function run(options: Options): Promise<"stopped" | "off" | "removed"> {
+  const groupId = await group.load();
+  if (groupId === undefined || groupId === "unavailable") return "off";
+
+  const secret = await key.load();
+  if (secret === undefined || typeof secret === "string") return "off";
+
+  const sponsor = await group.loadSponsor();
   const relay = readOwnRelay();
   await using cleanup = new AsyncDisposableStack();
   const wake = listenForWake(cleanup);
@@ -320,10 +332,10 @@ async function run(
 
   const { transport, self } = spawned;
   cleanup.defer(async () => void (await transport.stop()));
-  // A device that joined is put on the list by the device it joined through.
-  if (sponsor === undefined && (await addToDeviceList(self, relay)) === "newer-version") {
-    return "stopped";
-  }
+  // A device that joined is put on the list by the device it joined through. One that was
+  // removed is listed already, as removed, which stays.
+  const isJoined = sponsor !== undefined && sponsor !== "unavailable";
+  if (!isJoined && (await addToDeviceList(self, relay)) === "newer-version") return "stopped";
 
   return await runEngine(
     cleanup,
@@ -332,12 +344,45 @@ async function run(
     groupId,
     options,
     wake,
-    sponsor === undefined ? {} : { sponsor },
+    isJoined ? { sponsor } : {},
   );
 }
 
 /** What ends syncing in this tab, once it was started or joined here. */
 let started: AbortSignal | undefined;
+
+/**
+ * Turns syncing off on this device once it was removed from the group, keeping its plan (see
+ * Removing a device in docs/spec/self-service.md): the vault forgets the key and the group, so it
+ * would join again as a new device, and the device list and progress of the group go. The vault
+ * goes first: a device whose vault is empty doesn't sync, and the next group it joins or makes
+ * drops what's left of the list.
+ */
+async function turnOff(): Promise<Result<"turned-off", "unavailable" | "newer-version">> {
+  const emptied = await vault.empty();
+  if (emptied === "unavailable") return emptied;
+
+  const dropped = await dropPlan({ isPlanDropped: false });
+  if (dropped === "newer-version") return dropped;
+
+  return "turned-off";
+}
+
+/**
+ * What the tab holding the lock does once syncing ends there, before the lock passes on: turns
+ * syncing off when this device was removed, and lets this tab start syncing again later.
+ */
+async function endRun(ran: "stopped" | "off" | "removed", signal: AbortSignal): Promise<"ended"> {
+  if (started === signal) started = undefined;
+
+  if (ran !== "removed") return "ended";
+
+  const turnedOff = await turnOff();
+  // The vault still holding the group, the next start is refused again and turns off again.
+  if (turnedOff !== "turned-off") console.error("[syncing] couldn't turn syncing off", turnedOff);
+
+  return "ended";
+}
 
 /**
  * Starts syncing, when this device syncs in a group, in whichever tab holds the lock: this one now,
@@ -358,10 +403,9 @@ export async function start(options: Options): Promise<Result<"started", "off" |
   if (started !== undefined && !started.aborted) return "started";
 
   started = options.signal;
-  const sponsor = await group.loadSponsor();
   navigator.locks
-    .request(LOCK_NAME, { signal: options.signal }, () =>
-      run(secret, groupId, sponsor === "unavailable" ? undefined : sponsor, options),
+    .request(LOCK_NAME, { signal: options.signal }, async () =>
+      endRun(await run(options), options.signal),
     )
     .catch((error: unknown) => {
       // Stopping while still waiting for the lock leaves the queue, which rejects the request.
@@ -374,9 +418,19 @@ export async function start(options: Options): Promise<Result<"started", "off" |
 
 /**
  * Turns syncing on: makes the device's key, and a group of one, this device, unless it's in one
- * already, and starts syncing. Adding another device then brings it into the group.
+ * already, and starts syncing. Adding another device then brings it into the group. A device in no
+ * group first drops the list of one it was removed from, if any, as joining does.
  */
-export async function turnOn(options: Options): ReturnType<typeof start> {
+export async function turnOn(
+  options: Options,
+): Promise<Result<"started", "off" | key.KeyProblem | "newer-version">> {
+  const existing = await group.load();
+  if (existing === "unavailable") return "unavailable";
+
+  if (existing === undefined && (await dropPlan({ isPlanDropped: false })) === "newer-version") {
+    return "newer-version";
+  }
+
   const secret = await key.create();
   if (typeof secret === "string") return secret;
 
@@ -403,6 +457,29 @@ export function invite(
   const expiresAt = Temporal.Now.instant().add(CODE_LIFETIME);
   invitation = { secret, expiresAt, confirm };
   return { code: joinCode.write({ key: self, secret, relay: undefined }), expiresAt };
+}
+
+/** This device's key, while syncing runs in this tab: the list's row that is this device. */
+export const readSelf = (): DeviceKey | undefined => runningAs;
+
+/**
+ * Removes a device from the group, while syncing runs in this tab: its row on the list says it's
+ * removed, every device that merges that stops letting it connect, and it's told so the next time
+ * it reaches one of them (see Removing a device in docs/spec/self-service.md).
+ *
+ * @returns "removed", also for a device removed already, or "not-here" when syncing doesn't run in
+ *   this tab, "self" for this device, which would stop syncing before any other device heard of
+ *   it, or "unlisted" for a device that isn't on the list.
+ */
+export function remove(
+  device: DeviceKey,
+): Promise<Result<"removed", "not-here" | "self" | "unlisted" | "newer-version">> {
+  const self = runningAs;
+  if (self === undefined) return Promise.resolve("not-here");
+
+  if (device === self) return Promise.resolve("self");
+
+  return removeDeviceRow(device, Temporal.Now.instant());
 }
 
 /** What a new device needs from the screens while it joins. */
@@ -464,7 +541,7 @@ async function runJoin(
   plan: "group" | "both",
   options: JoinOptions,
   settle: (outcome: Result<"joined", JoinProblem>) => void,
-): Promise<"stopped"> {
+): Promise<"stopped" | "removed"> {
   await using cleanup = new AsyncDisposableStack();
   const wake = listenForWake(cleanup);
   // Joining, which a person waits for, tries the relay once.
@@ -557,8 +634,8 @@ export async function join(
     return settled;
   });
   navigator.locks
-    .request(LOCK_NAME, { signal: options.signal }, () =>
-      runJoin(read, secret, plan, options, resolve),
+    .request(LOCK_NAME, { signal: options.signal }, async () =>
+      endRun(await runJoin(read, secret, plan, options, resolve), options.signal),
     )
     .catch((error: unknown) => {
       if (!(error instanceof DOMException && error.name === "AbortError")) {

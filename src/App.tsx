@@ -338,6 +338,20 @@ export function App(): JSX.Element {
               const syncing = await import("./syncing/index.ts");
               return syncing.invite(confirm);
             },
+            /** This device's key, while syncing runs in this tab. */
+            readSelf: async () => {
+              const syncing = await import("./syncing/index.ts");
+              return syncing.readSelf();
+            },
+            /** Removes the device with this key from the group. */
+            remove: async (device: string) => {
+              const [syncing, { parseDeviceKey }] = await Promise.all([
+                import("./syncing/index.ts"),
+                import("./device/index.ts"),
+              ]);
+              const parsed = parseDeviceKey(device);
+              return parsed === undefined ? "invalid-key" : syncing.remove(parsed);
+            },
             /** Joins with a code, taking the group's plan when the plan here is the person's. */
             join: async (code: string, showComparison: (comparison: string) => void) => {
               const syncing = await import("./syncing/index.ts");

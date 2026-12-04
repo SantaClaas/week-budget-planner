@@ -109,7 +109,7 @@ Two devices speak over one connection of the transport, which has already proven
 
 | Why | The device |
 | --- | --- |
-| not in the group | It was removed. It turns syncing off, says so, and keeps its plan. |
+| not in the group | It was removed. It turns syncing off, says so, and keeps its plan (see [Removing a device](#removing-a-device)). |
 | a newer version is needed | It stops syncing with that device and offers to reload, as when another tab runs a newer version. |
 
 ## What is encrypted, and by what
@@ -187,6 +187,9 @@ sequenceDiagram
 - **What the removed device already has, it keeps.**
 - **Until a device has heard of the removal, it still syncs with the removed one.** With a passkey on the group, that can change the plan but not the group. Without one, the removed device could, in that time, remove the others on a device that hasn't heard. That is the case the passkey closes.
 - **A device that reappears after it was removed** joins again like a new one.
+- **Turning syncing off** on the removed device forgets its key and its group, and drops the group's device list and what it knew of the others' progress, without deletion markers. Its key is on the list as removed, so a new one is made when it joins again. The vault is emptied first, so a device stopped in between doesn't sync, and the group it next joins or makes drops what's left of the list.
+- **A device doesn't remove itself.** It would stop syncing before any other device heard of it, so the removal would never arrive.
+- **In code:** `remove` in [`src/syncing/index.ts`](../../src/syncing/index.ts) writes the removal through `removeDevice` in [`src/database/plan-repository.ts`](../../src/database/plan-repository.ts), an action like any other. The engine ([`src/sync/engine.ts`](../../src/sync/engine.ts)) says "removed" when this device is refused as not in the group, or merges its own removal, and syncing then stops in the tab that runs it and turns itself off before the lock passes on. Another tab that takes the lock then reads the empty vault and doesn't start.
 
 ## Losing a device, or all of them
 
