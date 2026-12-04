@@ -7,6 +7,7 @@ import { isRecord, readExact } from "../merge/record.ts";
 import { parseDeviceName, parseRelay, type DeviceName, type Relay } from "../device/index.ts";
 import type { Result } from "../result.ts";
 import { parseGroupId, type GroupId } from "./group.ts";
+import { parseProof, type Proof } from "./join/proof.ts";
 import { parseChangeNumber, type ChangeNumber } from "./origin.ts";
 
 /** The self-service protocol version this app speaks. A higher version asks the user to reload. */
@@ -53,8 +54,8 @@ type JoinMessage = {
   readonly version: typeof PROTOCOL_VERSION;
   readonly name: DeviceName;
   readonly relay: Relay;
-  /** HMAC-SHA256 over both devices' keys with the code's secret, 64 lowercase hexadecimal digits. */
-  readonly proof: string;
+  /** HMAC-SHA256 over both devices' keys with the code's secret. */
+  readonly proof: Proof;
 };
 
 /** The device the new one joins through let it in, to this group. */
@@ -149,9 +150,6 @@ function parseRefused(value: Record<string, unknown>): Result<RefusedMessage, Me
   return { type: "refused", reason };
 }
 
-/** An HMAC-SHA256: 64 lowercase hexadecimal digits. */
-const PROOF = /^[0-9a-f]{64}$/u;
-
 function parseJoin(value: Record<string, unknown>): Result<JoinMessage, MessageProblem> {
   if (isFromNewerProtocol(value)) return "newer-version";
 
@@ -160,10 +158,10 @@ function parseJoin(value: Record<string, unknown>): Result<JoinMessage, MessageP
 
   const name = parseDeviceName(fields["name"]);
   const relay = parseRelay(fields["relay"]);
-  const proof = fields["proof"];
+  const proof = parseProof(fields["proof"]);
   if (name === undefined || relay === undefined) return "invalid-device";
 
-  if (typeof proof !== "string" || !PROOF.test(proof)) return "not-a-message";
+  if (proof === undefined) return "not-a-message";
 
   return { type: "join", version: PROTOCOL_VERSION, name, relay, proof };
 }
