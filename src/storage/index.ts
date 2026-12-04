@@ -23,19 +23,20 @@ function openFallback(): PlanStore {
 type DatabaseModule = typeof import("./database.ts");
 
 /**
- * Deletes the device's keys for syncing once a broken database's plan is gone, before every tab
- * reloads, loaded only now. A failure is logged: the plan is gone already, and the tabs reload.
+ * Empties the vault, the device's keys for syncing and its group, once a broken database's plan is
+ * gone, before every tab reloads, loaded only now. A failure is logged: the plan is gone already,
+ * and the tabs reload.
  */
-async function removeKeys(): Promise<"removed" | "failed"> {
+async function emptyVault(): Promise<"emptied" | "failed"> {
   try {
     // "unavailable": without IndexedDB nothing could have been kept there.
-    void (await (await import("../device/key.ts")).remove());
+    void (await (await import("../device/vault.ts")).empty());
   } catch (error) {
-    console.error("[storage] the plan is deleted, and the device's keys couldn't be", error);
+    console.error("[storage] the plan is deleted, and the vault couldn't be emptied", error);
     return "failed";
   }
 
-  return "removed";
+  return "emptied";
 }
 
 /** The next level down after the database failed to open, saying so when its file exists. */
@@ -54,7 +55,7 @@ async function openFallbackAfter(error: unknown, database: DatabaseModule): Prom
       if (wiped === "newer-version") return wiped;
 
       // Before the reload that removing the database starts, which would cut the deletion short.
-      void (await removeKeys());
+      void (await emptyVault());
       removeBrokenDatabase();
       return "wiped";
     },

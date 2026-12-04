@@ -24,8 +24,8 @@ export async function empty(): Promise<Result<"emptied", "unavailable">> {
   if (opened === "unavailable") return opened;
 
   using database = opened;
-  using transaction = database.startTransaction(STORE_NAME, "readwrite");
-  await transaction.store.clear();
-  await transaction.commit();
+  using writing = database.startWriting(STORE_NAME);
+  await writing.store.clear();
+  await writing.commit();
   return "emptied";
 }

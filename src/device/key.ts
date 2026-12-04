@@ -5,8 +5,8 @@
  * brings one. Where it's kept it's wrapped: encrypted with a storage key that the browser keeps as
  * one the page can use and not read, so a copy of the stored bytes alone is useless.
  *
- * The wrapping is the Web Crypto API's, not the Rust module's like the rest of the cryptography:
- * only the browser can hold a key that can't be read, and the Rust module would need its bytes.
+ * The wrapping is the Web Crypto API's, as the browser's cryptography is (see Keys in
+ * docs/spec/identity.md), and could only be: only the browser can hold a key that can't be read.
  */
 import type * as indexedDatabase from "../indexed-database.ts";
 import * as vault from "./vault.ts";
@@ -49,9 +49,9 @@ const isWrapped = (value: unknown): value is Wrapped =>
 
 /** The storage key and the wrapped node key as stored, either of them undefined when it isn't. */
 async function readRecords(
-  store: indexedDatabase.Transaction["store"],
+  read: (keys: readonly string[]) => Promise<unknown[]>,
 ): Promise<{ storageKey: unknown; wrapped: unknown }> {
-  const [storageKey, wrapped] = await Promise.all([store.get(STORAGE_KEY), store.get(NODE_KEY)]);
+  const [storageKey, wrapped] = await read([STORAGE_KEY, NODE_KEY]);
   return { storageKey, wrapped };
 }
 
@@ -103,13 +103,15 @@ async function keepFirst(
   database: indexedDatabase.Database,
   made: { storageKey: CryptoKey; wrapped: Wrapped },
 ): Promise<{ storageKey: unknown; wrapped: unknown }> {
-  using transaction = database.startTransaction(vault.STORE_NAME, "readwrite");
-  const kept = await readRecords(transaction.store);
-  if (kept.storageKey !== undefined && kept.wrapped !== undefined) return kept;
+  using writing = database.startWriting(vault.STORE_NAME);
+  const kept = await readRecords((keys) => Promise.all(keys.map((key) => writing.store.get(key))));
+  // Either record kept means a key was made here: one that's partly gone stays "unreadable", and
+  // never quietly becomes a new device.
+  if (kept.storageKey !== undefined || kept.wrapped !== undefined) return kept;
 
-  await transaction.store.put(STORAGE_KEY, made.storageKey);
-  await transaction.store.put(NODE_KEY, made.wrapped);
-  await transaction.commit();
+  await writing.store.put(STORAGE_KEY, made.storageKey);
+  await writing.store.put(NODE_KEY, made.wrapped);
+  await writing.commit();
   return made;
 }
 
@@ -121,12 +123,17 @@ export async function load(): Promise<Result<NodeSecret | undefined, KeyProblem>
   const opened = await vault.open();
   if (opened === "unavailable") return opened;
 
-  using database = opened;
-  using transaction = database.startTransaction(vault.STORE_NAME, "readonly");
-  const { storageKey, wrapped } = await readRecords(transaction.store);
+  let records: Awaited<ReturnType<typeof readRecords>>;
+  {
+    // Closed before the Web Crypto call below, which no transaction may wait for.
+    using database = opened;
+    records = await readRecords((keys) => database.read(vault.STORE_NAME, keys));
+  }
+
+  const { storageKey, wrapped } = records;
   if (storageKey === undefined && wrapped === undefined) return undefined;
 
-  return await unwrap(storageKey, wrapped);
+  return unwrap(storageKey, wrapped);
 }
 
 /**
