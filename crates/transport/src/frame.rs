@@ -101,7 +101,7 @@ mod test {
         let mut received = encode(&[0; 11]).unwrap();
         received.truncate(4);
         assert!(take(&mut received, 10).is_err());
-        let mut received = encode(&[0; 10]).unwrap();
-        assert_eq!(take(&mut received, 10).unwrap(), Some(vec![0; 10]));
+        let mut at_the_limit = encode(&[0; 10]).unwrap();
+        assert_eq!(take(&mut at_the_limit, 10).unwrap(), Some(vec![0; 10]));
     }
 }

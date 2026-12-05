@@ -9,6 +9,13 @@
 //! node, it carries the sync protocol's codec ([`encode_message`], [`decode_message`]), which turns
 //! a message into the bytes a stream carries and back.
 
+// wasm-bindgen runs the exported futures on the browser's one thread, which is why they hold a
+// `RefCell` across an `.await` and needn't be `Send`.
+#![expect(
+    clippy::future_not_send,
+    reason = "the futures run on the browser's one thread, through wasm-bindgen"
+)]
+
 mod codec;
 mod connection;
 mod failure;
@@ -60,7 +67,7 @@ impl Node {
         relay_url: &str,
         protocols: Vec<String>,
         timeout: u32,
-    ) -> Result<Node, Failure> {
+    ) -> Result<Self, Failure> {
         let secret_key = <&[u8; SECRET_KEY_LENGTH]>::try_from(secret_key)
             .map(SecretKey::from_bytes)
             .map_err(|_| {
@@ -96,7 +103,7 @@ impl Node {
             return Err(failure);
         }
 
-        Ok(Node {
+        Ok(Self {
             endpoint,
             relay_url,
         })

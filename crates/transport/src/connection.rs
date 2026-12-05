@@ -17,7 +17,7 @@ const CHUNK_LENGTH: usize = 64 * 1024;
 pub struct Connection(iroh::endpoint::Connection);
 
 impl Connection {
-    pub(crate) fn new(connection: iroh::endpoint::Connection) -> Self {
+    pub(crate) const fn new(connection: iroh::endpoint::Connection) -> Self {
         Self(connection)
     }
 }
@@ -65,7 +65,7 @@ impl Connection {
 
     /// Closes the connection and every stream on it, without waiting for the other side.
     pub fn close(&self) {
-        self.0.close(0u32.into(), b"closed");
+        self.0.close(0_u32.into(), b"closed");
     }
 }
 
@@ -76,7 +76,7 @@ impl Connection {
 struct Direction<Half>(RefCell<Option<Half>>);
 
 impl<Half> Direction<Half> {
-    fn new(half: Half) -> Self {
+    const fn new(half: Half) -> Self {
         Self(RefCell::new(Some(half)))
     }
 
@@ -152,7 +152,7 @@ pub struct Stream {
 }
 
 impl Stream {
-    fn new(send: SendStream, receive: RecvStream) -> Self {
+    const fn new(send: SendStream, receive: RecvStream) -> Self {
         Self {
             send: Direction::new(send),
             receive: Direction::new(Receiving {

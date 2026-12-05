@@ -81,6 +81,8 @@ panic = "abort"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+# `pub` only on a crate's interface (see Modules and visibility in docs/guidelines/rust.md).
+unreachable_pub = "warn"
 
 # Cargo's own lints (Rust 1.100): a dependency no code uses fails, as knip does for npm.
 [workspace.lints.cargo]
@@ -88,18 +90,81 @@ unused_dependencies = "warn"
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
-# Picked from restriction (see Lints and formatting in docs/guidelines/rust.md).
-allow_attributes = "warn"
-allow_attributes_without_reason = "warn"
-dbg_macro = "warn"
+# nursery's lints are still being worked on, but the pinned toolchain keeps them from changing under
+# us, and cargo checks the manifests (see Lints and formatting in docs/guidelines/rust.md).
+nursery = { level = "warn", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+# Wants `pub` in place of `pub(crate)` inside a private module, so an item's reach would depend on
+# its parent modules; `pub(crate)` says it on the item (see Modules and visibility in
+# docs/guidelines/rust.md).
+redundant_pub_crate = "allow"
+# The duplicates are our dependencies' dependencies (iroh's, axum's, the Windows crates), which we
+# can't unify.
+multiple_crate_versions = "allow"
+# Picked from restriction, each for a rule of ours (see Lints and formatting in
+# docs/guidelines/rust.md). The group stays off as a whole: some of its lints contradict others.
+#
+# A panic is for a bug, and an error that's thrown away is a bug waiting.
 expect_used = "warn"
+get_unwrap = "warn"
 panic = "warn"
+panic_in_result_fn = "warn"
+string_slice = "warn"
+todo = "warn"
+unimplemented = "warn"
+unused_result_ok = "warn"
+unwrap_in_result = "warn"
+unwrap_used = "warn"
+# A conversion that can lose part of a value says so with From or TryFrom, not `as`.
+as_conversions = "warn"
+# Names: no abbreviations, a module's items don't repeat its noun, one name means one thing, and a
+# test isn't named test_.
+min_ident_chars = "warn"
+module_name_repetitions = "warn"
+redundant_test_prefix = "warn"
+shadow_unrelated = "warn"
+# Modules and visibility: no mod.rs, unit tests in their module's `mod test`, and a type whose
+# fields are private keeps all of them private.
+mod_module_files = "warn"
+partial_pub_fields = "warn"
+tests_outside_test_module = "warn"
+# Values with rules: a number that can't be zero says so, and long literals are grouped with `_`,
+# their suffix too.
+non_zero_suggestions = "warn"
+unseparated_literal_suffix = "warn"
+# State that tasks share belongs to an actor, not a lock; an Arc's clone is written as one.
+clone_on_ref_ptr = "warn"
+mutex_atomic = "warn"
+mutex_integer = "warn"
+rc_mutex = "warn"
+# The same input gives the same output: no order from a hash, no byte order from the machine, and
+# no code the tests leave out (`cfg(not(test))`).
+cfg_not_test = "warn"
+host_endian_bytes = "warn"
+iter_over_hash_type = "warn"
+# Code that reads like it does one thing and does another.
+create_dir = "warn"
+filetype_is_file = "warn"
+float_cmp_const = "warn"
+infinite_loop = "warn"
+lossy_float_literal = "warn"
+mem_forget = "warn"
+mixed_read_write_in_expression = "warn"
+suspicious_xor_used_as_pow = "warn"
+# Output goes through tracing; exit skips the destructors that main's return runs.
+dbg_macro = "warn"
+exit = "warn"
 print_stderr = "warn"
 print_stdout = "warn"
-todo = "warn"
+# Exceptions are #[expect] with a reason.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+# unsafe, where a crate needs it: one operation per block, each with a SAFETY comment that's
+# needed.
+multiple_unsafe_ops_per_block = "warn"
 undocumented_unsafe_blocks = "warn"
-unimplemented = "warn"
-unwrap_used = "warn"
+unnecessary_safety_comment = "warn"
+unnecessary_safety_doc = "warn"
 
 # Crate versions younger than registry.global-min-publish-age in .cargo/config.toml that may be in
 # Cargo.lock anyway: one table per exact version, with why it's taken early, who agreed and when,

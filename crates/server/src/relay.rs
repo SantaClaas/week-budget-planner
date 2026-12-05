@@ -122,9 +122,10 @@ async fn accept(
         }
     };
     let stream = RelayedStream::new(io, relay.key_cache.clone());
-    relay
-        .clients
-        .register(Config::new(guard, stream, protocol), relay.metrics.clone());
+    relay.clients.register(
+        Config::new(guard, stream, protocol),
+        Arc::clone(&relay.metrics),
+    );
 }
 
 /// Upgrades a request for `/relay` to a WebSocket in the newest protocol version both sides speak.
