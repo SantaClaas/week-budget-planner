@@ -38,16 +38,16 @@
     "database:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@formatjs/intl-durationformat": "0.11.1",
-    "@oddbird/popover-polyfill": "0.7.2",
-    "@solidjs/web": "2.0.0-rc.14",
-    "@tursodatabase/database-wasm": "0.8.3",
-    "core-js": "3.50.0",
-    "drizzle-orm": "1.0.0-rc.4",
-    "invokers-polyfill": "1.0.4",
+    "@formatjs/intl-durationformat": "0.13.2",
+    "@oddbird/popover-polyfill": "0.7.3",
+    "@solidjs/web": "2.0.4",
+    "@tursodatabase/database-wasm": "0.8.4",
+    "core-js": "3.51.0",
+    "drizzle-orm": "1.0.0-rc.6",
+    "invokers-polyfill": "1.0.5",
     "nanoid": "6.0.2",
     "solid-js": "2.0.0-rc.14",
-    "temporal-polyfill": "1.0.6"
+    "temporal-polyfill": "1.0.8"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
