@@ -107,14 +107,6 @@ unwrap_used = "warn"
 # them, and fails on an exception past its until or no longer needed (see The supply chain in
 # docs/guidelines/rust.md). Cargo ignores [workspace.metadata]; the script is what reads it.
 [[workspace.metadata.release-age.exclude]]
-name = "curve25519-dalek"
-version = "5.1.0"
-reason = "The fix for RUSTSEC-2026-0620, wrong results from the AVX-512 backend in 5.0.0 on an attacker-chosen point, published on 2026-11-29. No build here turns that backend on, so the advisory is taken for its fix rather than ignored."
-approved-by = "SantaClaas"
-approved-on = "2026-11-29"
-until = "2026-12-06"
-
-[[workspace.metadata.release-age.exclude]]
 name = "pin-project-lite"
 version = "0.2.19"
 reason = "0.2.7 to 0.2.18 were yanked, 0.2.17 in Cargo.lock among them, which cargo-deny's yanked check refuses. 0.2.19, published on 2026-12-02, is the only release since 0.2.6 that isn't."
