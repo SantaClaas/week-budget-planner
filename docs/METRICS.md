@@ -6,7 +6,7 @@ A timeline of lines of code, comment lines, bundle size, function length, comple
 
 **These numbers are observations, not targets.** As [`docs/guidelines/tests.md`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [`docs/guidelines/principles.md`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
-Latest recorded commit: `2edce90` (2026-12-11) — Bump: Bump the cargo group with 3 updates (519 commits tracked).
+Latest recorded commit: `64dc6fa` (2026-12-12) — Drop pin-project-lite's release-age exception, a week old now (521 commits tracked).
 
 ## Current snapshot
 
@@ -35,13 +35,13 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Bucket | Scope | Uncompressed | Gzip |
 | --- | --- | ---: | ---: |
-| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 393.7 KB | 128.9 KB (-4 B) |
-| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.26 MB | 424.3 KB (-4 B) |
-| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 995.0 KB | 270.7 KB (-5 B) |
+| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 393.7 KB | 128.9 KB (-1 B) |
+| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.26 MB | 424.3 KB (-1 B) |
+| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 995.0 KB | 270.7 KB (-2 B) |
 | **CSS** | Stylesheets (`assets/*.css`) | 137.9 KB | 30.7 KB |
 | **Fonts** | Web fonts (`assets/*.woff2`) | 120.9 KB | 120.9 KB |
 | **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB | 3.96 MB |
-| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.87 MB | 4.38 MB (-4 B) |
+| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.87 MB | 4.38 MB (-1 B) |
 
 ## Timelines
 
@@ -63,6 +63,8 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Commit | Date | Lines (shipped) | Comments | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Initial bundle (raw / gzip) | Subject |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `64dc6fa` | 2026-12-12 | 37269 (15936) | 6223 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | 57.6% | 393.7 KB / 128.9 KB | Drop pin-project-lite's release-age exception, a week old now |
+| `4278907` | 2026-12-12 | 37269 (15936) | 6223 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Drop curve25519-dalek's release-age exception, a week old now |
 | `2edce90` | 2026-12-11 | 37269 (15936) | 6223 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | 57.6% | 393.7 KB / 128.9 KB | Bump: Bump the cargo group with 3 updates |
 | `0e7ba0a` | 2026-12-11 | 37269 (15936) | 6223 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Bump: Bump zizmorcore/zizmor-action |
 | `c717b96` | 2026-12-11 | 37269 (15936) | 6223 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | 57.6% | 393.7 KB / 128.9 KB | Wait for the group's plan before the removed device's test reads it |
@@ -76,8 +78,6 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 | `adbcdb0` | 2026-12-04 | 36488 (15525) | 6011 | 3136 (1401) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Take the device keys as an array without a spread |
 | `7fe99d2` | 2026-12-04 | 36488 (15525) | 6011 | 3136 (1401) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Join a group with a code: the request and the admission |
 | `04a3868` | 2026-12-04 | 36245 (15392) | 5953 | 3115 (1395) | 6 / 21 | 1 / 3 | 2 / 5 | — | — | Take the device that let this one join as in the group until its row ar… |
-| `81df209` | 2026-12-04 | 36217 (15388) | 5946 | 3113 (1395) | 6 / 21 | 1 / 3 | 2 / 5 | — | — | The code, the proof and the comparison code for joining |
-| `a834e18` | 2026-12-04 | 36030 (15264) | 5897 | 3090 (1381) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | The join messages: Join, Admitted and Declined |
 
 ## How each metric is counted
 
