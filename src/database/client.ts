@@ -534,8 +534,8 @@ async function callService<T>(
 
 /** Role-independent `DatabaseService`: local on the leader, proxied elsewhere. */
 export const databaseService: DatabaseService = {
-  query: (sql, parameters, method) =>
-    callService((service) => service.query(sql, parameters, method)),
+  query: (sql, parameters, method, rowMode) =>
+    callService((service) => service.query(sql, parameters, method, rowMode)),
   runBatch: (statements) => callService((service) => service.runBatch(statements)),
   exportFile: () => callService((service) => service.exportFile()),
   importFile: (bytes) => callService((service) => service.importFile(bytes)),

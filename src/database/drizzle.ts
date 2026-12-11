@@ -1,7 +1,12 @@
-import { drizzle, type SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
+import {
+  drizzle,
+  type SqliteProxyExecutors,
+  type SqliteRemoteDatabase,
+} from "drizzle-orm/sqlite-proxy";
+import { tursoDatabaseCodecs } from "drizzle-orm/tursodatabase/codecs";
 
 import type { Result } from "../result.ts";
-import { isSqlValue, type QueryService, type SqlValue } from "./connection.ts";
+import { isSqlValue, type QueryService, type RowMode, type SqlValue } from "./connection.ts";
 
 export type Database = SqliteRemoteDatabase;
 
@@ -64,10 +69,36 @@ export async function runOnDatabase<Value>(
  * {@link runOnDatabase}, which turns a newer version back into a value.
  */
 export function createDatabase(service: QueryService): Database {
+  // The parameters are checked before the query reaches the service, which only takes SQL values.
+  const queryRows = async (
+    sql: string,
+    parameters: unknown[],
+    method: "get" | "all",
+    rowMode: RowMode = "array",
+  ): Promise<unknown> =>
+    readRows(await service.query(sql, checkParameters(parameters), method, rowMode)).rows;
   return drizzle(
-    // The parameters are checked before the query starts, so a bad one throws as it is, unwrapped.
-    (sql, parameters: unknown[], method) =>
-      service.query(sql, checkParameters(parameters), method).then(readRows),
-    (statements) => service.runBatch(statements).then(readRows),
+    {
+      // Drizzle types each executor's rows by the row mode it asks for, and the service gives them
+      // back in that mode, from the leader tab, which no type can follow (see connection.test.ts).
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- Drizzle types the rows by the row mode, which the service follows at runtime.
+      get: ((sql, parameters, rowMode) =>
+        queryRows(sql, parameters, "get", rowMode)) as SqliteProxyExecutors["get"],
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- Drizzle types the rows by the row mode, which the service follows at runtime.
+      all: ((sql, parameters, rowMode) =>
+        queryRows(sql, parameters, "all", rowMode)) as SqliteProxyExecutors["all"],
+      run: async (sql, parameters) =>
+        readRows(await service.query(sql, checkParameters(parameters), "run", "array")).rows,
+      batch: async (statements) => {
+        const checked = statements.map((statement) => ({
+          ...statement,
+          params: checkParameters(statement.params),
+        }));
+        return readRows(await service.runBatch(checked)).map(({ rows }) => rows);
+      },
+    },
+    // The service runs every query on Turso, so its values are decoded as Turso's own driver does:
+    // without these, an integer column in boolean mode would stay 0 or 1.
+    { codecs: tursoDatabaseCodecs },
   );
 }
