@@ -105,11 +105,5 @@ unwrap_used = "warn"
 # Cargo.lock anyway: one table per exact version, with why it's taken early, who agreed and when,
 # and optionally the last day it holds, as "YYYY-MM-DD" strings. scripts/check-crate-age.ts requires
 # them, and fails on an exception past its until or no longer needed (see The supply chain in
-# docs/guidelines/rust.md). Cargo ignores [workspace.metadata]; the script is what reads it.
-[[workspace.metadata.release-age.exclude]]
-name = "pin-project-lite"
-version = "0.2.19"
-reason = "0.2.7 to 0.2.18 were yanked, 0.2.17 in Cargo.lock among them, which cargo-deny's yanked check refuses. 0.2.19, published on 2026-12-02, is the only release since 0.2.6 that isn't."
-approved-by = "SantaClaas"
-approved-on = "2026-12-04"
-until = "2026-12-09"
+# docs/guidelines/rust.md). Cargo ignores [workspace.metadata]; the script is what reads it. There
+# are none today.
