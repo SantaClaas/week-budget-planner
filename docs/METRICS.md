@@ -6,7 +6,7 @@ A timeline of lines of code, comment lines, bundle size, function length, comple
 
 **These numbers are observations, not targets.** As [`docs/guidelines/tests.md`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [`docs/guidelines/principles.md`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
-Latest recorded commit: `8d6ea6d` (2026-12-12) — Turn on the restriction lints that check a rule of ours (523 commits tracked).
+Latest recorded commit: `69e3778` (2026-12-12) — Bump: Bump solid-js from 2.0.0-rc.14 to 2.0.4 in the solid group (524 commits tracked).
 
 ## Current snapshot
 
@@ -16,32 +16,32 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Rollup | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All code** | All TypeScript + Rust segments | 369 | 37284 (+10) | 6225 | 3215 | 7 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 62.1% (5631/9066) | 55.3% (1557/2818) |
-| **Shipped** | App (`src/`, service worker) + Rust crates | 172 | 15942 (+1) | 4273 | 1440 | 6 / 22 / 272 | 1 / 4 / 44 | 2 / 5 / 30 | 57.6% (3940/6837) | 48.6% (1094/2250) |
+| **All code** | All TypeScript + Rust segments | 369 | 37284 | 6225 | 3215 | 7 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 62.1% (5631/9066) | 55.3% (1557/2818) |
+| **Shipped** | App (`src/`, service worker) + Rust crates | 172 | 15942 | 4273 | 1440 | 6 / 22 / 272 | 1 / 4 / 44 | 2 / 5 / 30 | 57.6% (3940/6837) | 48.6% (1094/2250) |
 | **TypeScript** | App + Tooling + TS tests | 308 | 32189 | 5575 | 2891 | 6 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 58.7% (4148/7063) | 57.4% (1221/2128) |
-| **Rust** | Rust crates + Rust tests | 61 | 5095 (+10) | 650 | 324 | 8 / 25.7 / 100 | 0 / 2.7 / 44 | 1 / 5 / 30 | 74.0% (1483/2003) | 48.7% (-0.1%) (336/690) |
+| **Rust** | Rust crates + Rust tests | 61 | 5095 | 650 | 324 | 8 / 25.7 / 100 | 0 / 2.7 / 44 | 1 / 5 / 30 | 74.0% (1483/2003) | 48.7% (-0.1%) (336/690) |
 
 ### By segment
 
 | Segment | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 138 | 12533 | 3655 | 1226 | 5 / 22 / 272 | 1 / 4 / 15 | 2 / 5 / 13 | 50.8% (2457/4834) | 48.6% (758/1560) |
-| **Rust crates (shipped)** | `crates/` non-test functions | 34 | 3409 (+1) | 618 | 214 | 8 / 24.7 / 100 | 0 / 3 / 44 | 2 / 6 / 30 | 74.0% (1483/2003) | 48.7% (-0.1%) (336/690) |
+| **Rust crates (shipped)** | `crates/` non-test functions | 34 | 3409 | 618 | 214 | 8 / 24.7 / 100 | 0 / 3 / 44 | 2 / 6 / 30 | 74.0% (1483/2003) | 48.7% (-0.1%) (336/690) |
 | **Tooling** | `scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs | 50 | 5417 | 962 | 398 | 8 / 27.3 / 155 | 1 / 6.3 / 56 | 2 / 7 / 37 | 75.9% (1691/2229) | 81.5% (463/568) |
 | **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 120 | 14239 | 958 | 1267 | 7 / 21 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
-| **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 27 | 1686 (+9) | 32 | 110 | 9 / 27.4 / 96 | 0 / 1 / 3 | 1 / 2 / 11 | — | — |
+| **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 27 | 1686 | 32 | 110 | 9 / 27.4 / 96 | 0 / 1 / 3 | 1 / 2 / 11 | — | — |
 
 ### Bundle size
 
 | Bucket | Scope | Uncompressed | Gzip |
 | --- | --- | ---: | ---: |
-| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 393.7 KB | 128.9 KB (+4 B) |
-| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.26 MB | 424.3 KB (+4 B) |
-| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 995.0 KB | 270.8 KB (+3 B) |
+| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 394.8 KB (+1.1 KB) | 129.7 KB (+859 B) |
+| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.26 MB (+1.1 KB) | 425.2 KB (+859 B) |
+| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 996.1 KB (+1.1 KB) | 271.6 KB (+861 B) |
 | **CSS** | Stylesheets (`assets/*.css`) | 137.9 KB | 30.7 KB |
 | **Fonts** | Web fonts (`assets/*.woff2`) | 120.9 KB | 120.9 KB |
 | **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB | 3.96 MB |
-| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.87 MB | 4.38 MB (+4 B) |
+| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.87 MB (+1.1 KB) | 4.38 MB (+859 B) |
 
 ## Timelines
 
@@ -63,7 +63,8 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Commit | Date | Lines (shipped) | Comments | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Initial bundle (raw / gzip) | Subject |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `8d6ea6d` | 2026-12-12 | 37284 (15942) | 6225 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | 57.6% | 393.7 KB / 128.9 KB | Turn on the restriction lints that check a rule of ours |
+| `69e3778` | 2026-12-12 | 37284 (15942) | 6225 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | 57.6% | 394.8 KB / 129.7 KB | Bump: Bump solid-js from 2.0.0-rc.14 to 2.0.4 in the solid group |
+| `8d6ea6d` | 2026-12-12 | 37284 (15942) | 6225 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Turn on the restriction lints that check a rule of ours |
 | `59271b5` | 2026-12-12 | 37274 (15941) | 6225 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Turn on Clippy's nursery and cargo groups |
 | `64dc6fa` | 2026-12-12 | 37269 (15936) | 6223 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Drop pin-project-lite's release-age exception, a week old now |
 | `4278907` | 2026-12-12 | 37269 (15936) | 6223 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Drop curve25519-dalek's release-age exception, a week old now |
@@ -77,7 +78,6 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 | `0acebae` | 2026-12-04 | 36989 (15772) | 6122 | 3186 (1421) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Answer the review of adding a device |
 | `bed1d8c` | 2026-12-04 | 36775 (15703) | 6069 | 3168 (1418) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Add a device with its code, in the app |
 | `a6292b2` | 2026-12-04 | 36525 (15546) | 6023 | 3139 (1403) | 6 / 22 | 1 / 3.8 | 2 / 5 | — | — | Drop this device's rows when it takes a group's plan |
-| `adbcdb0` | 2026-12-04 | 36488 (15525) | 6011 | 3136 (1401) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Take the device keys as an array without a spread |
 
 ## How each metric is counted
 
