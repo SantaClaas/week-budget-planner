@@ -6,7 +6,7 @@ A timeline of lines of code, comment lines, bundle size, function length, comple
 
 **These numbers are observations, not targets.** As [`docs/guidelines/tests.md`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [`docs/guidelines/principles.md`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
-Latest recorded commit: `c717b96` (2026-12-11) — Wait for the group's plan before the removed device's test reads it (517 commits tracked).
+Latest recorded commit: `0e7ba0a` (2026-12-11) — Bump: Bump zizmorcore/zizmor-action (518 commits tracked).
 
 ## Current snapshot
 
@@ -16,32 +16,32 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Rollup | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All code** | All TypeScript + Rust segments | 369 | 37269 | 6223 (+1) | 3215 | 7 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 62.1% (-0.2%) (5631/9066) | 55.3% (-0.1%) (1557/2817) |
-| **Shipped** | App (`src/`, service worker) + Rust crates | 172 | 15936 | 4271 | 1440 | 6 / 22 / 272 | 1 / 4 / 44 | 2 / 5 / 30 | 57.6% (-0.3%) (3940/6837) | 48.6% (-0.1%) (1094/2249) |
-| **TypeScript** | App + Tooling + TS tests | 308 | 32189 | 5575 (+1) | 2891 | 6 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 58.7% (-0.3%) (4148/7063) | 57.4% (-0.1%) (1221/2128) |
+| **All code** | All TypeScript + Rust segments | 369 | 37269 | 6223 | 3215 | 7 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 62.1% (5631/9066) | 55.3% (1557/2817) |
+| **Shipped** | App (`src/`, service worker) + Rust crates | 172 | 15936 | 4271 | 1440 | 6 / 22 / 272 | 1 / 4 / 44 | 2 / 5 / 30 | 57.6% (3940/6837) | 48.6% (1094/2249) |
+| **TypeScript** | App + Tooling + TS tests | 308 | 32189 | 5575 | 2891 | 6 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 58.7% (4148/7063) | 57.4% (1221/2128) |
 | **Rust** | Rust crates + Rust tests | 61 | 5080 | 648 | 324 | 8 / 26 / 100 | 0 / 2.7 / 44 | 1 / 5 / 30 | 74.0% (1483/2003) | 48.8% (336/689) |
 
 ### By segment
 
 | Segment | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 138 | 12533 | 3655 | 1226 | 5 / 22 / 272 | 1 / 4 / 15 | 2 / 5 / 13 | 50.8% (-0.3%) (2457/4834) | 48.6% (-0.1%) (758/1560) |
+| **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 138 | 12533 | 3655 | 1226 | 5 / 22 / 272 | 1 / 4 / 15 | 2 / 5 / 13 | 50.8% (2457/4834) | 48.6% (758/1560) |
 | **Rust crates (shipped)** | `crates/` non-test functions | 34 | 3403 | 616 | 214 | 8 / 24.7 / 100 | 0 / 3 / 44 | 2 / 6 / 30 | 74.0% (1483/2003) | 48.8% (336/689) |
 | **Tooling** | `scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs | 50 | 5417 | 962 | 398 | 8 / 27.3 / 155 | 1 / 6.3 / 56 | 2 / 7 / 37 | 75.9% (1691/2229) | 81.5% (463/568) |
-| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 120 | 14239 | 958 (+1) | 1267 | 7 / 21 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
+| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 120 | 14239 | 958 | 1267 | 7 / 21 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
 | **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 27 | 1677 | 32 | 110 | 9 / 27.4 / 96 | 0 / 1 / 3 | 1 / 2 / 11 | — | — |
 
 ### Bundle size
 
 | Bucket | Scope | Uncompressed | Gzip |
 | --- | --- | ---: | ---: |
-| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 393.7 KB (+403 B) | 128.9 KB (+112 B) |
-| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.26 MB (+2.4 KB) | 424.3 KB (+703 B) |
-| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 995.0 KB (+2.4 KB) | 270.8 KB (+704 B) |
+| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 393.7 KB | 128.9 KB (-3 B) |
+| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.26 MB | 424.3 KB (-3 B) |
+| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 995.0 KB | 270.7 KB (-4 B) |
 | **CSS** | Stylesheets (`assets/*.css`) | 137.9 KB | 30.7 KB |
 | **Fonts** | Web fonts (`assets/*.woff2`) | 120.9 KB | 120.9 KB |
 | **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB | 3.96 MB |
-| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.87 MB (+2.4 KB) | 4.38 MB (+703 B) |
+| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.87 MB | 4.38 MB (-3 B) |
 
 ## Timelines
 
@@ -63,6 +63,7 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Commit | Date | Lines (shipped) | Comments | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Initial bundle (raw / gzip) | Subject |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `0e7ba0a` | 2026-12-11 | 37269 (15936) | 6223 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | 57.6% | 393.7 KB / 128.9 KB | Bump: Bump zizmorcore/zizmor-action |
 | `c717b96` | 2026-12-11 | 37269 (15936) | 6223 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | 57.6% | 393.7 KB / 128.9 KB | Wait for the group's plan before the removed device's test reads it |
 | `10f53a1` | 2026-12-11 | 37269 (15936) | 6222 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Let the refused device close, so it hears why |
 | `08e28eb` | 2026-12-11 | 37232 (15900) | 6205 | 3211 (1436) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Remove a device, and turn syncing off on a device that was removed |
@@ -77,7 +78,6 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 | `81df209` | 2026-12-04 | 36217 (15388) | 5946 | 3113 (1395) | 6 / 21 | 1 / 3 | 2 / 5 | — | — | The code, the proof and the comparison code for joining |
 | `a834e18` | 2026-12-04 | 36030 (15264) | 5897 | 3090 (1381) | 6 / 22 | 1 / 3 | 2 / 5 | — | — | The join messages: Join, Admitted and Declined |
 | `7a1db99` | 2026-12-04 | 35889 (15150) | 5874 | 3087 (1378) | 6 / 21.3 | 1 / 3 | 2 / 5 | 57.7% | 393.0 KB / 128.7 KB | Empty the vault where Delete all data removed the device's keys |
-| `e4292ee` | 2026-12-04 | 35884 (15145) | 5866 | 3087 (1378) | 6 / 21.3 | 1 / 3 | 2 / 5 | — | — | Say the group check is above the vault's row |
 
 ## How each metric is counted
 
