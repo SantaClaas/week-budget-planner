@@ -22,12 +22,12 @@ A drag-and-drop week planner. Activities get a weekly or daily hour budget, the 
 
 ## Stack
 
-- **SolidJS 2.0**, which is still a release candidate as of October 2026. Pin exact versions and don't use ranges, since breaking changes between RCs are possible:
-  - `solid-js@2.0.0-rc.14`
-  - `@solidjs/web@2.0.0-rc.14` (DOM rendering and `render` live here in 2.0, not in `solid-js/web`)
+- **SolidJS 2.0**, stable since November 2026. Pin exact versions and don't use ranges, and move `solid-js` and `@solidjs/web` together, since each needs the other's version:
+  - `solid-js@2.0.4`
+  - `@solidjs/web@2.0.4` (DOM rendering and `render` live here in 2.0, not in `solid-js/web`)
   - `@solidjs/vite-plugin@3.0.0-next.47` (the 2.0 replacement for `vite-plugin-solid`)
   - `vite@8`, TypeScript, strict mode
-  - Storage: `@tursodatabase/database-wasm` (SQLite in OPFS) with `drizzle-orm@1.0.0-rc.4` and `drizzle-kit@1.0.0-rc.4`, pinned. See [`docs/guidelines/database.md`](docs/guidelines/database.md) and [`docs/spec/persistence.md`](docs/spec/persistence.md), including the required **database export/import**.
+  - Storage: `@tursodatabase/database-wasm` (SQLite in OPFS) with `drizzle-orm@1.0.0-rc.6` and `drizzle-kit@1.0.0-rc.6`, pinned. See [`docs/guidelines/database.md`](docs/guidelines/database.md) and [`docs/spec/persistence.md`](docs/spec/persistence.md), including the required **database export/import**.
   - Use pnpm, like flashcut (`pnpm dlx` or `pnpx` instead of `npx`). pnpm 12, pinned with its hash in `packageManager`. [`pnpm-workspace.yaml`](pnpm-workspace.yaml) is strict about the supply chain: a version must be a week old before it installs (like Dependabot's cooldown), trust can't drop between releases, only listed packages run install scripts, and versions are saved exact. Each exception there names the exact version and says why.
   - Formatting and linting: `oxfmt` (`pnpm format`, `pnpm format:check`) and `oxlint` with type-aware rules through `oxlint-tsgolint` (`pnpm lint`), all pinned. CI runs both. Run them, and `pnpm typecheck`, before committing.
   - Links in the docs: a test fails when a Markdown link points at a file or a section that isn't there (`pnpm links`, [`scripts/check-links.ts`](scripts/check-links.ts)). Links to other sites aren't followed.

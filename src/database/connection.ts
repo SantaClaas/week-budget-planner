@@ -10,20 +10,32 @@ export const isSqlValue = (value: unknown): value is SqlValue =>
   typeof value === "bigint" ||
   value instanceof Uint8Array;
 
-/** Drizzle's sqlite-proxy execute methods. */
-type QueryMethod = "run" | "all" | "get" | "values";
+/** Drizzle's sqlite-proxy executors. */
+type QueryMethod = "run" | "all" | "get";
 
 /**
- * One statement for {@link QueryService.runBatch}, as Drizzle's sqlite-proxy hands it over. `params` is
- * Drizzle's name, so it stays abbreviated here.
+ * How Drizzle's sqlite-proxy wants each row: as an array of column values in column order, or as
+ * an object keyed by column name. "run" gives back no rows, so it ignores the mode.
  */
-type BatchStatement = { sql: string; params: SqlValue[]; method: QueryMethod };
+export type RowMode = "array" | "object";
 
 /**
- * What Drizzle's sqlite-proxy expects back: rows as arrays of column values in column order. For
- * "get" it is one row (or undefined), otherwise a list of rows; "run" returns no rows.
+ * One statement for {@link QueryService.runBatch}, as Drizzle's sqlite-proxy hands it over: Drizzle
+ * leaves out the row mode for "run". `params` and `rowMode` are Drizzle's names, so they stay as
+ * they are here.
  */
-type QueryResult = { rows: unknown[] };
+type BatchStatement = {
+  sql: string;
+  params: SqlValue[];
+  method: QueryMethod;
+  rowMode?: RowMode | undefined;
+};
+
+/**
+ * What Drizzle's sqlite-proxy expects back, in the row mode it asked for. For "get" it is one row
+ * (or undefined), for "all" a list of rows; "run" returns no rows.
+ */
+type QueryResult = { rows: unknown };
 
 /**
  * The SQL surface every tab uses. The leader tab runs it on its local database; other tabs reach
@@ -36,6 +48,7 @@ export type QueryService = {
     sql: string,
     parameters: SqlValue[],
     method: QueryMethod,
+    rowMode: RowMode,
   ): Promise<Result<QueryResult, "newer-version">>;
   /** Runs every statement in one transaction, rolling back if any fails. */
   runBatch(statements: BatchStatement[]): Promise<Result<QueryResult[], "newer-version">>;
@@ -63,6 +76,7 @@ async function execute(
   sql: string,
   parameters: SqlValue[],
   method: QueryMethod,
+  rowMode: RowMode | undefined,
 ): Promise<QueryResult> {
   const statement = await connection.prepare(sql);
   if (method === "run") {
@@ -70,13 +84,10 @@ async function execute(
     return { rows: [] };
   }
 
-  statement.raw(true);
-  if (method === "get") {
-    // One row, or undefined when nothing matched. Drizzle handles both, though its type only
-    // names the row.
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- Drizzle's type names only the row, but it takes undefined for no row.
-    return { rows: (await statement.get(...parameters)) as unknown[] };
-  }
+  // Turso's raw mode gives each row as an array, and otherwise as an object by column name.
+  statement.raw(rowMode !== "object");
+  // One row, or undefined when nothing matched.
+  if (method === "get") return { rows: await statement.get(...parameters) };
 
   return { rows: await statement.all(...parameters) };
 }
@@ -114,11 +125,11 @@ export function createLocalQueryService(
   getConnection: () => Promise<Result<TursoConnection, "newer-version">>,
 ): QueryService {
   return {
-    async query(sql, parameters, method) {
+    async query(sql, parameters, method, rowMode) {
       const connection = await getConnection();
       if (connection === "newer-version") return connection;
 
-      return execute(connection, sql, parameters, method);
+      return execute(connection, sql, parameters, method, rowMode);
     },
     async runBatch(statements) {
       const connection = await getConnection();
@@ -126,10 +137,10 @@ export function createLocalQueryService(
 
       await using transaction = await startTransaction(connection);
       const results: QueryResult[] = [];
-      for (const { sql, params: parameters, method } of statements) {
+      for (const { sql, params: parameters, method, rowMode } of statements) {
         // One after another, in order, inside the transaction.
         // oxlint-disable-next-line no-await-in-loop -- a transaction runs its statements in order.
-        results.push(await execute(connection, sql, parameters, method));
+        results.push(await execute(connection, sql, parameters, method, rowMode));
       }
 
       await transaction.commit();

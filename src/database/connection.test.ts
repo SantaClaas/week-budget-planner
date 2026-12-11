@@ -20,9 +20,11 @@ describe("query parameters", () => {
   it("refuses a query with a parameter SQLite can't store", async () => {
     const connection = await connect(":memory:");
     const database = createDatabase(createLocalQueryService(() => Promise.resolve(connection)));
-    await expect(database.run(sql`SELECT ${{ not: "a value" }}`)).rejects.toThrow(
-      /Can't store object/u,
+    // Drizzle wraps every error its executors throw, so the refusal is the error's cause.
+    await expect(database.run(sql`SELECT ${{ not: "a value" }}`)).rejects.toHaveProperty(
+      "cause.message",
+      expect.stringMatching(/Can't store object/u),
     );
-    await expect(database.get(sql`SELECT ${"fine"} AS value`)).resolves.toEqual(["fine"]);
+    await expect(database.get(sql`SELECT ${"fine"} AS value`)).resolves.toEqual({ value: "fine" });
   });
 });
