@@ -39,8 +39,8 @@ postcard = { version = "=1.2.0", default-features = false, features = ["alloc"] 
 ra_ap_syntax = "=0.0.364"
 # Serialization: the sync messages as Rust types and the JSON the app hands the codec
 # (crates/protocol), and the code metrics' output (crates/code-metrics).
-serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.157"
 # An error type per operation and per value, without writing `Display` and `Error` by hand (see
 # Errors in docs/guidelines/rust.md).
 thiserror = "=2.0.21"
@@ -170,5 +170,12 @@ unnecessary_safety_doc = "warn"
 # Cargo.lock anyway: one table per exact version, with why it's taken early, who agreed and when,
 # and optionally the last day it holds, as "YYYY-MM-DD" strings. scripts/check-crate-age.ts requires
 # them, and fails on an exception past its until or no longer needed (see The supply chain in
-# docs/guidelines/rust.md). Cargo ignores [workspace.metadata]; the script is what reads it. There
-# are none today.
+# docs/guidelines/rust.md). Cargo ignores [workspace.metadata]; the script is what reads it.
+[[workspace.metadata.release-age.exclude]]
+name = "serde_json"
+version = "1.0.157"
+reason = "The fix for RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659 in 1.0.154, which cargo-deny refuses, published on 2026-12-07. 1.0.155 and 1.0.156 are just as young, so no version that is a week old has the fixes."
+approved-by = "SantaClaas"
+approved-on = "2026-12-11"
+until = "2026-12-14"
+
