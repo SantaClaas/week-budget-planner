@@ -7,6 +7,11 @@
  *
  * `?timeout=<milliseconds>` sets each step's deadline; it's 10 s without one, and the check ends in
  * "invalid-timeout" for one that isn't a whole number above zero.
+ *
+ * `?check=passkey` checks the passkey check instead, with no node: it makes a passkey, has it answer
+ * a challenge of the page's choosing, and asks the module whether the answer approves that
+ * challenge and refuses another. It ends in "verified" when both hold. The browser test gives the
+ * page a virtual authenticator for it, so no person is asked.
  */
 import type { Result } from "../result.ts";
 import { start, type Problem, type StreamHandle, type Transport } from "./index.ts";
@@ -37,8 +42,18 @@ const MESSAGE = "a block from the browser";
  */
 type ServerProblem = "no-server" | "no-node" | "unreadable-node";
 
-/** Where a check ended: "echoed", or what went wrong. */
-type Outcome = "echoed" | "mismatch" | "invalid-timeout" | ServerProblem | Problem;
+/** Why the passkey couldn't be made or didn't answer: the browser refused or gave no credential. */
+type PasskeyProblem = "no-passkey";
+
+/** Where a check ended: "echoed" or "verified", or what went wrong. */
+type Outcome =
+  | "echoed"
+  | "verified"
+  | "mismatch"
+  | "invalid-timeout"
+  | ServerProblem
+  | PasskeyProblem
+  | Problem;
 
 /**
  * Each step's deadline from `?timeout=`: the default without one, and "invalid-timeout" for one
@@ -132,6 +147,98 @@ async function echo(transport: Transport, serverId: string, timeout: number): Pr
   return received.text === MESSAGE ? "echoed" : "mismatch";
 }
 
+/** The challenge's length: a SHA-256 hash, as a change's is. */
+const CHALLENGE_LENGTH = 32;
+
+/** Makes a passkey for this page's host, with user verification, as the group's guard would. */
+async function createPasskey(): Promise<PublicKeyCredential | undefined> {
+  let created: Credential | null;
+  try {
+    created = await navigator.credentials.create({
+      publicKey: {
+        rp: { name: "Week Budget Planner" },
+        user: {
+          id: crypto.getRandomValues(new Uint8Array(16)),
+          name: "Transport check",
+          displayName: "Transport check",
+        },
+        challenge: crypto.getRandomValues(new Uint8Array(CHALLENGE_LENGTH)),
+        // ES256 first, the one nearly every passkey uses; the unit tests cover EdDSA.
+        pubKeyCredParams: [
+          { type: "public-key", alg: -7 },
+          { type: "public-key", alg: -8 },
+        ],
+        authenticatorSelection: { residentKey: "required", userVerification: "required" },
+      },
+    });
+  } catch (error) {
+    console.error("[transport] no passkey made", error);
+    return undefined;
+  }
+
+  return created instanceof PublicKeyCredential ? created : undefined;
+}
+
+/** Has the passkey answer the challenge, with user verification. */
+async function answer(
+  id: ArrayBuffer,
+  challenge: Uint8Array<ArrayBuffer>,
+): Promise<PublicKeyCredential | undefined> {
+  let answered: Credential | null;
+  try {
+    answered = await navigator.credentials.get({
+      publicKey: {
+        challenge,
+        allowCredentials: [{ type: "public-key", id }],
+        userVerification: "required",
+      },
+    });
+  } catch (error) {
+    console.error("[transport] the passkey didn't answer", error);
+    return undefined;
+  }
+
+  return answered instanceof PublicKeyCredential ? answered : undefined;
+}
+
+/**
+ * Makes a passkey, has it answer a challenge, and checks that the module approves the answer for
+ * that challenge and refuses it for another one.
+ */
+async function checkPasskey(transport: Transport): Promise<Outcome> {
+  const created = await createPasskey();
+  if (!(created?.response instanceof AuthenticatorAttestationResponse)) return "no-passkey";
+
+  const publicKey = created.response.getPublicKey();
+  if (publicKey === null) return "no-passkey";
+
+  const record = {
+    id: new Uint8Array(created.rawId),
+    algorithm: created.response.getPublicKeyAlgorithm(),
+    publicKey: new Uint8Array(publicKey),
+  };
+  const challenge = crypto.getRandomValues(new Uint8Array(CHALLENGE_LENGTH));
+  const answered = await answer(created.rawId, challenge);
+  if (!(answered?.response instanceof AuthenticatorAssertionResponse)) return "no-passkey";
+
+  const given = {
+    credential: new Uint8Array(answered.rawId),
+    clientData: new Uint8Array(answered.response.clientDataJSON),
+    authenticatorData: new Uint8Array(answered.response.authenticatorData),
+    signature: new Uint8Array(answered.response.signature),
+  };
+  const expected = { challenge, origin: location.origin, relyingParty: location.hostname };
+  const verified = await transport.verifyPasskey(record, expected, given);
+  if (verified !== "verified") return verified;
+
+  const other = {
+    ...expected,
+    challenge: crypto.getRandomValues(new Uint8Array(CHALLENGE_LENGTH)),
+  };
+  const refused = await transport.verifyPasskey(record, other, given);
+  return refused === "refused" ? "verified" : "mismatch";
+}
+
 const output = document.querySelector("output");
 const again = document.querySelector("button");
 
@@ -159,6 +266,11 @@ async function runCheck(): Promise<void> {
   const timeout = readTimeout(location.search);
   if (timeout === "invalid-timeout") {
     report(timeout, startedAt);
+    return;
+  }
+
+  if (new URLSearchParams(location.search).get("check") === "passkey") {
+    report(await checkPasskey(start()), startedAt);
     return;
   }
 

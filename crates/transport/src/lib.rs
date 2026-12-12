@@ -7,7 +7,8 @@
 //! and receives bytes on streams, as they come or as frames. Every call that
 //! waits on the network takes a deadline, and every failure comes back as a [`Failure`]. Beside the
 //! node, it carries the sync protocol's codec ([`encode_message`], [`decode_message`]), which turns
-//! a message into the bytes a stream carries and back.
+//! a message into the bytes a stream carries and back, and the passkey check ([`verify_passkey`]),
+//! which tells whether a passkey's answer approves a change to the group's device list.
 
 // wasm-bindgen runs the exported futures on the browser's one thread, which is why they hold a
 // `RefCell` across an `.await` and needn't be `Send`.
@@ -20,6 +21,7 @@ mod codec;
 mod connection;
 mod failure;
 mod frame;
+mod passkey;
 
 use iroh::endpoint::presets;
 use iroh::{
@@ -32,6 +34,7 @@ pub use crate::codec::{decode_message, encode_message};
 pub use crate::connection::{Connection, Stream};
 use crate::failure::RunWithin;
 pub use crate::failure::{Failure, Type};
+pub use crate::passkey::{PasskeyAnswer, PasskeyRecord, verify_passkey};
 
 // Only so getrandom takes its random numbers from the browser (see getrandom in Cargo.toml).
 #[cfg(target_family = "wasm")]
