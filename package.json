@@ -38,7 +38,7 @@
     "database:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@formatjs/intl-durationformat": "0.13.2",
+    "@formatjs/intl-durationformat": "0.13.3",
     "@oddbird/popover-polyfill": "0.7.3",
     "@solidjs/web": "2.0.4",
     "@tursodatabase/database-wasm": "0.8.4",
@@ -47,7 +47,7 @@
     "invokers-polyfill": "1.0.5",
     "nanoid": "6.0.2",
     "solid-js": "2.0.4",
-    "temporal-polyfill": "1.0.8"
+    "temporal-polyfill": "1.0.9"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
