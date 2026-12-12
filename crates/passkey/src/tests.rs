@@ -1,0 +1,335 @@
+//! Answers built here with keys from fixed bytes, signed the way an authenticator signs, so each
+//! test changes one thing and sees the check refuse it.
+
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use ed25519_dalek::Signer as _;
+use sha2::{Digest as _, Sha256};
+
+use super::{Answer, Expected, InvalidRecord, Record, Refused, verify};
+
+const CREDENTIAL: &[u8] = b"credential";
+const CHALLENGE: &[u8] = b"the hash of the change, 32 bytes";
+const ORIGIN: &str = "https://planner.example";
+const RELYING_PARTY: &str = "planner.example";
+/// User present and user verified.
+const FLAGS: u8 = 0x05;
+/// The `SubjectPublicKeyInfo` header of an uncompressed P-256 point (RFC 5480).
+const P256_HEADER: [u8; 26] = [
+    0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a,
+    0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
+];
+/// The `SubjectPublicKeyInfo` header of an Ed25519 key (RFC 8410).
+const ED25519_HEADER: [u8; 12] = [
+    0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00,
+];
+
+enum Key {
+    P256(p256::ecdsa::SigningKey),
+    Ed25519(ed25519_dalek::SigningKey),
+}
+
+impl Key {
+    fn create_p256() -> Self {
+        Self::P256(p256::ecdsa::SigningKey::from_slice(&[7; 32]).expect("a valid scalar"))
+    }
+
+    fn create_ed25519() -> Self {
+        Self::Ed25519(ed25519_dalek::SigningKey::from_bytes(&[9; 32]))
+    }
+
+    fn create_record(&self) -> Record {
+        match self {
+            Self::P256(key) => {
+                let point = key.verifying_key().to_sec1_point(false);
+                let der = [P256_HEADER.as_slice(), point.as_bytes()].concat();
+                Record::new(CREDENTIAL, -7, &der).expect("a P-256 key")
+            }
+            Self::Ed25519(key) => {
+                let der = [ED25519_HEADER.as_slice(), key.verifying_key().as_bytes()].concat();
+                Record::new(CREDENTIAL, -8, &der).expect("an Ed25519 key")
+            }
+        }
+    }
+
+    fn sign(&self, signed: &[u8]) -> Vec<u8> {
+        match self {
+            Self::P256(key) => {
+                let signature: p256::ecdsa::Signature = key.sign(signed);
+                signature.to_der().as_bytes().to_vec()
+            }
+            Self::Ed25519(key) => key.sign(signed).to_bytes().to_vec(),
+        }
+    }
+}
+
+struct Parts {
+    client_data: Vec<u8>,
+    authenticator_data: Vec<u8>,
+    signature: Vec<u8>,
+}
+
+impl Parts {
+    fn answer(&self) -> Answer<'_> {
+        Answer {
+            credential: CREDENTIAL,
+            client_data: &self.client_data,
+            authenticator_data: &self.authenticator_data,
+            signature: &self.signature,
+        }
+    }
+}
+
+fn create_client_data(kind: &str, challenge: &[u8], origin: &str, extra: &str) -> Vec<u8> {
+    let challenge = URL_SAFE_NO_PAD.encode(challenge);
+    format!(r#"{{"type":"{kind}","challenge":"{challenge}","origin":"{origin}"{extra}}}"#)
+        .into_bytes()
+}
+
+fn create_authenticator_data(relying_party: &str, flags: u8) -> Vec<u8> {
+    let mut data = Sha256::digest(relying_party).to_vec();
+    data.push(flags);
+    // The signature counter, which synced passkeys keep at zero.
+    data.extend_from_slice(&[0; 4]);
+    data
+}
+
+fn sign_parts(key: &Key, client_data: Vec<u8>, authenticator_data: Vec<u8>) -> Parts {
+    let signed = [
+        authenticator_data.as_slice(),
+        Sha256::digest(&client_data).as_slice(),
+    ]
+    .concat();
+    Parts {
+        signature: key.sign(&signed),
+        client_data,
+        authenticator_data,
+    }
+}
+
+fn sign_valid(key: &Key) -> Parts {
+    sign_parts(
+        key,
+        create_client_data("webauthn.get", CHALLENGE, ORIGIN, ""),
+        create_authenticator_data(RELYING_PARTY, FLAGS),
+    )
+}
+
+fn expect() -> Expected<'static> {
+    Expected {
+        challenge: CHALLENGE,
+        origin: ORIGIN,
+        relying_party: RELYING_PARTY,
+    }
+}
+
+fn check(key: &Key, parts: &Parts) -> Result<(), Refused> {
+    verify(&key.create_record(), &expect(), &parts.answer())
+}
+
+#[test]
+fn accepts_an_es256_answer() {
+    let key = Key::create_p256();
+    assert_eq!(check(&key, &sign_valid(&key)), Ok(()));
+}
+
+#[test]
+fn accepts_an_ed25519_answer() {
+    let key = Key::create_ed25519();
+    assert_eq!(check(&key, &sign_valid(&key)), Ok(()));
+}
+
+#[test]
+fn accepts_client_data_with_more_fields_and_same_origin_frames() {
+    let key = Key::create_p256();
+    let client_data = create_client_data(
+        "webauthn.get",
+        CHALLENGE,
+        ORIGIN,
+        r#","crossOrigin":false,"other_keys_can_be_added_here":"do not compare clientDataJSON against a template""#,
+    );
+    let parts = sign_parts(
+        &key,
+        client_data,
+        create_authenticator_data(RELYING_PARTY, FLAGS),
+    );
+    assert_eq!(check(&key, &parts), Ok(()));
+}
+
+#[test]
+fn refuses_an_empty_credential_id() {
+    assert_eq!(
+        Record::new(&[], -7, &[]).err(),
+        Some(InvalidRecord::EmptyId)
+    );
+}
+
+#[test]
+fn refuses_an_algorithm_it_does_not_take() {
+    assert_eq!(
+        Record::new(CREDENTIAL, -257, &[]).err(),
+        Some(InvalidRecord::UnknownAlgorithm(-257))
+    );
+}
+
+#[test]
+fn refuses_a_key_of_another_algorithm() {
+    let Key::Ed25519(key) = Key::create_ed25519() else {
+        unreachable!()
+    };
+    let der = [ED25519_HEADER.as_slice(), key.verifying_key().as_bytes()].concat();
+    assert_eq!(
+        Record::new(CREDENTIAL, -7, &der).err(),
+        Some(InvalidRecord::UnreadableKey)
+    );
+}
+
+#[test]
+fn refuses_another_credential() {
+    let key = Key::create_p256();
+    let parts = sign_valid(&key);
+    let answer = Answer {
+        credential: b"other",
+        ..parts.answer()
+    };
+    assert_eq!(
+        verify(&key.create_record(), &expect(), &answer),
+        Err(Refused::OtherCredential)
+    );
+}
+
+#[test]
+fn refuses_client_data_that_is_not_json() {
+    let key = Key::create_p256();
+    let parts = sign_parts(
+        &key,
+        b"not json".to_vec(),
+        create_authenticator_data(RELYING_PARTY, FLAGS),
+    );
+    assert_eq!(check(&key, &parts), Err(Refused::UnreadableClientData));
+}
+
+#[test]
+fn refuses_a_registration() {
+    let key = Key::create_p256();
+    let parts = sign_parts(
+        &key,
+        create_client_data("webauthn.create", CHALLENGE, ORIGIN, ""),
+        create_authenticator_data(RELYING_PARTY, FLAGS),
+    );
+    assert_eq!(check(&key, &parts), Err(Refused::NotAnAssertion));
+}
+
+#[test]
+fn refuses_another_challenge() {
+    let key = Key::create_p256();
+    let parts = sign_parts(
+        &key,
+        create_client_data(
+            "webauthn.get",
+            b"the hash of another change, too.",
+            ORIGIN,
+            "",
+        ),
+        create_authenticator_data(RELYING_PARTY, FLAGS),
+    );
+    assert_eq!(check(&key, &parts), Err(Refused::OtherChallenge));
+}
+
+#[test]
+fn refuses_another_origin() {
+    let key = Key::create_p256();
+    let parts = sign_parts(
+        &key,
+        create_client_data("webauthn.get", CHALLENGE, "https://other.example", ""),
+        create_authenticator_data(RELYING_PARTY, FLAGS),
+    );
+    assert_eq!(check(&key, &parts), Err(Refused::OtherOrigin));
+}
+
+#[test]
+fn refuses_an_answer_inside_another_sites_frame() {
+    let key = Key::create_p256();
+    let parts = sign_parts(
+        &key,
+        create_client_data(
+            "webauthn.get",
+            CHALLENGE,
+            ORIGIN,
+            r#","crossOrigin":true,"topOrigin":"https://other.example""#,
+        ),
+        create_authenticator_data(RELYING_PARTY, FLAGS),
+    );
+    assert_eq!(check(&key, &parts), Err(Refused::CrossOrigin));
+}
+
+#[test]
+fn refuses_short_authenticator_data() {
+    let key = Key::create_p256();
+    let parts = sign_parts(
+        &key,
+        create_client_data("webauthn.get", CHALLENGE, ORIGIN, ""),
+        vec![0; 36],
+    );
+    assert_eq!(check(&key, &parts), Err(Refused::ShortAuthenticatorData));
+}
+
+#[test]
+fn refuses_another_relying_party() {
+    let key = Key::create_p256();
+    let parts = sign_parts(
+        &key,
+        create_client_data("webauthn.get", CHALLENGE, ORIGIN, ""),
+        create_authenticator_data("other.example", FLAGS),
+    );
+    assert_eq!(check(&key, &parts), Err(Refused::OtherRelyingParty));
+}
+
+#[test]
+fn refuses_an_answer_without_the_person_present() {
+    let key = Key::create_p256();
+    let parts = sign_parts(
+        &key,
+        create_client_data("webauthn.get", CHALLENGE, ORIGIN, ""),
+        create_authenticator_data(RELYING_PARTY, 0x04),
+    );
+    assert_eq!(check(&key, &parts), Err(Refused::NotPresent));
+}
+
+#[test]
+fn refuses_an_answer_without_the_person_verified() {
+    let key = Key::create_p256();
+    let parts = sign_parts(
+        &key,
+        create_client_data("webauthn.get", CHALLENGE, ORIGIN, ""),
+        create_authenticator_data(RELYING_PARTY, 0x01),
+    );
+    assert_eq!(check(&key, &parts), Err(Refused::NotVerified));
+}
+
+#[test]
+fn refuses_a_signature_that_is_not_der() {
+    let key = Key::create_p256();
+    let parts = Parts {
+        signature: vec![1, 2, 3],
+        ..sign_valid(&key)
+    };
+    assert_eq!(check(&key, &parts), Err(Refused::UnreadableSignature));
+}
+
+#[test]
+fn refuses_a_signature_by_another_key() {
+    let key = Key::create_ed25519();
+    let other = Key::Ed25519(ed25519_dalek::SigningKey::from_bytes(&[3; 32]));
+    let parts = sign_valid(&other);
+    assert_eq!(check(&key, &parts), Err(Refused::WrongSignature));
+}
+
+#[test]
+fn refuses_authenticator_data_changed_after_signing() {
+    let key = Key::create_p256();
+    let mut parts = sign_valid(&key);
+    // Adds an extension flag the authenticator didn't sign; the rest still passes on its own.
+    parts.authenticator_data[32] |= 0x40;
+    assert_eq!(check(&key, &parts), Err(Refused::WrongSignature));
+}
