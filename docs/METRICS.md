@@ -6,7 +6,7 @@ A timeline of lines of code, comment lines, bundle size, function length, comple
 
 **These numbers are observations, not targets.** As [`docs/guidelines/tests.md`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [`docs/guidelines/principles.md`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
-Latest recorded commit: `69e3778` (2026-12-12) — Bump: Bump solid-js from 2.0.0-rc.14 to 2.0.4 in the solid group (524 commits tracked).
+Latest recorded commit: `22a56e8` (2026-12-12) — Bump the production group, and move the storage to Drizzle rc.6 (525 commits tracked).
 
 ## Current snapshot
 
@@ -16,32 +16,32 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Rollup | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All code** | All TypeScript + Rust segments | 369 | 37284 | 6225 | 3215 | 7 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 62.1% (5631/9066) | 55.3% (1557/2818) |
-| **Shipped** | App (`src/`, service worker) + Rust crates | 172 | 15942 | 4273 | 1440 | 6 / 22 / 272 | 1 / 4 / 44 | 2 / 5 / 30 | 57.6% (3940/6837) | 48.6% (1094/2250) |
-| **TypeScript** | App + Tooling + TS tests | 308 | 32189 | 5575 | 2891 | 6 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 58.7% (4148/7063) | 57.4% (1221/2128) |
-| **Rust** | Rust crates + Rust tests | 61 | 5095 | 650 | 324 | 8 / 25.7 / 100 | 0 / 2.7 / 44 | 1 / 5 / 30 | 74.0% (1483/2003) | 48.7% (-0.1%) (336/690) |
+| **All code** | All TypeScript + Rust segments | 369 | 37317 (+33) | 6236 (+11) | 3218 (+3) | 7 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 62.1% (5636/9071) | 55.3% (1562/2823) |
+| **Shipped** | App (`src/`, service worker) + Rust crates | 172 | 15974 (+32) | 4283 (+10) | 1443 (+3) | 6 / 22 / 272 | 1 / 3.8 (-0.2) / 44 | 2 / 5 / 30 | 57.7% (+0.1%) (3945/6842) | 48.7% (+0.1%) (1099/2255) |
+| **TypeScript** | App + Tooling + TS tests | 308 | 32222 (+33) | 5586 (+11) | 2894 (+3) | 6 / 22 / 415 | 0 / 3 / 97 | 1 / 4 / 49 | 58.8% (+0.1%) (4153/7068) | 57.5% (+0.1%) (1226/2133) |
+| **Rust** | Rust crates + Rust tests | 61 | 5095 | 650 | 324 | 8 / 25.7 / 100 | 0 / 2.7 / 44 | 1 / 5 / 30 | 74.0% (1483/2003) | 48.7% (336/690) |
 
 ### By segment
 
 | Segment | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 138 | 12533 | 3655 | 1226 | 5 / 22 / 272 | 1 / 4 / 15 | 2 / 5 / 13 | 50.8% (2457/4834) | 48.6% (758/1560) |
-| **Rust crates (shipped)** | `crates/` non-test functions | 34 | 3409 | 618 | 214 | 8 / 24.7 / 100 | 0 / 3 / 44 | 2 / 6 / 30 | 74.0% (1483/2003) | 48.7% (-0.1%) (336/690) |
+| **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 138 | 12565 (+32) | 3665 (+10) | 1229 (+3) | 5 / 22 / 272 | 1 / 4 / 15 | 2 / 5 / 13 | 50.9% (+0.1%) (2462/4839) | 48.8% (+0.2%) (763/1565) |
+| **Rust crates (shipped)** | `crates/` non-test functions | 34 | 3409 | 618 | 214 | 8 / 24.7 / 100 | 0 / 3 / 44 | 2 / 6 / 30 | 74.0% (1483/2003) | 48.7% (336/690) |
 | **Tooling** | `scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs | 50 | 5417 | 962 | 398 | 8 / 27.3 / 155 | 1 / 6.3 / 56 | 2 / 7 / 37 | 75.9% (1691/2229) | 81.5% (463/568) |
-| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 120 | 14239 | 958 | 1267 | 7 / 21 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
+| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 120 | 14240 (+1) | 959 (+1) | 1267 | 7 / 21 / 415 | 0 / 1 / 97 | 1 / 2 / 49 | — | — |
 | **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 27 | 1686 | 32 | 110 | 9 / 27.4 / 96 | 0 / 1 / 3 | 1 / 2 / 11 | — | — |
 
 ### Bundle size
 
 | Bucket | Scope | Uncompressed | Gzip |
 | --- | --- | ---: | ---: |
-| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 394.8 KB (+1.1 KB) | 129.7 KB (+859 B) |
-| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.26 MB (+1.1 KB) | 425.2 KB (+859 B) |
-| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 996.1 KB (+1.1 KB) | 271.6 KB (+861 B) |
+| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 395.0 KB (+104 B) | 129.9 KB (+165 B) |
+| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.28 MB (+23.4 KB) | 437.5 KB (+12.4 KB) |
+| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 1.02 MB (+23.4 KB) | 284.0 KB (+12.4 KB) |
 | **CSS** | Stylesheets (`assets/*.css`) | 137.9 KB | 30.7 KB |
 | **Fonts** | Web fonts (`assets/*.woff2`) | 120.9 KB | 120.9 KB |
-| **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB | 3.96 MB |
-| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.87 MB (+1.1 KB) | 4.38 MB (+859 B) |
+| **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB (-2.5 KB) | 3.95 MB (-890 B) |
+| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.89 MB (+20.9 KB) | 4.39 MB (+11.5 KB) |
 
 ## Timelines
 
@@ -63,6 +63,7 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Commit | Date | Lines (shipped) | Comments | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Initial bundle (raw / gzip) | Subject |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `22a56e8` | 2026-12-12 | 37317 (15974) | 6236 | 3218 (1443) | 6 / 22 | 1 / 3.8 | 2 / 5 | 57.7% | 395.0 KB / 129.9 KB | Bump the production group, and move the storage to Drizzle rc.6 |
 | `69e3778` | 2026-12-12 | 37284 (15942) | 6225 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | 57.6% | 394.8 KB / 129.7 KB | Bump: Bump solid-js from 2.0.0-rc.14 to 2.0.4 in the solid group |
 | `8d6ea6d` | 2026-12-12 | 37284 (15942) | 6225 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Turn on the restriction lints that check a rule of ours |
 | `59271b5` | 2026-12-12 | 37274 (15941) | 6225 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Turn on Clippy's nursery and cargo groups |
@@ -77,7 +78,6 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 | `27bde4c` | 2026-12-04 | 37053 (15810) | 6149 | 3194 (1426) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Join on top of turning syncing on's review fixes, and answer the second… |
 | `0acebae` | 2026-12-04 | 36989 (15772) | 6122 | 3186 (1421) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Answer the review of adding a device |
 | `bed1d8c` | 2026-12-04 | 36775 (15703) | 6069 | 3168 (1418) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Add a device with its code, in the app |
-| `a6292b2` | 2026-12-04 | 36525 (15546) | 6023 | 3139 (1403) | 6 / 22 | 1 / 3.8 | 2 / 5 | — | — | Drop this device's rows when it takes a group's plan |
 
 ## How each metric is counted
 
