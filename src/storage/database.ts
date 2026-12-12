@@ -5,6 +5,7 @@ import { runOnDatabase } from "../database/drizzle.ts";
 import { createRandomNodeId } from "../database/node.ts";
 import {
   addDevice,
+  dropMarkers,
   dropRows,
   loadPlan,
   loadProgress,
@@ -153,6 +154,7 @@ export function createKeeper(): Keeper {
     saveMerge: (merged, now) =>
       runForEngine(() => saveMerge(database, merged, now, createRandomNodeId)),
     saveProgress: (peer, progress) => runForEngine(() => saveProgress(database, peer, progress)),
+    dropMarkers: (markers) => runForEngine(() => dropMarkers(database, markers)),
     announce() {
       broadcastMessage({ type: "plan-changed" });
       changes.dispatchEvent(new Event("merged"));

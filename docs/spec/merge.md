@@ -95,7 +95,7 @@ What else was looked at:
 - **Undoing a delete** writes existence again, with a new stamp, and the row comes back as the device that undid it last showed it: every register that differs from that gets the new stamp too. An edit another device made to the row while it was deleted is replaced by it. The person who presses Undo gets back what they saw, and an import of an older file shows the file's values for rows that had been deleted since.
 - **A block shows only while its activity exists.** When one device deletes an activity and another adds a block to it, the block's row merges in but isn't part of the plan. If the deletion is undone, it appears with the activity. Deleting an activity still marks the blocks it had as deleted too, as it removes them today; the rule is for the blocks the deleting device didn't know about.
 - **Ids are never used again**, so a deleted row can't be mistaken for a new one.
-- **Markers are all kept in this phase.** A marker is one row, and a plan's rows number in the tens. Once devices sync, a marker is dropped when every device in the group has it (see [Deletion markers](self-service.md#deletion-markers) in [Self-service](self-service.md)). That needs no clock and no new format.
+- **A marker is dropped when every device in the group has it** (see [Deletion markers](self-service.md#deletion-markers) in [Self-service](self-service.md)). That needs no clock and no new format. A browser that doesn't sync keeps every marker: a marker is one row, and a plan's rows number in the tens.
 
 ## Order
 

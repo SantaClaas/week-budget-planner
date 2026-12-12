@@ -161,20 +161,20 @@ describe("self-service protocol state machine", () => {
   it("exchanges Hello, Rows and Have on connect and converges", () => {
     let phone = createGroupState(phoneRow.id, [phoneRow, laptopRow]);
     const laptop = createGroupState(laptopRow.id, [phoneRow, laptopRow]);
-    const laptopCounterBefore = laptop.counter;
     phone = applyLocalAction(phone, 1_763_200_000_010, renameWork("Office")).state;
 
     const synced = syncPeers(phone, laptop);
     expect(readPlan(synced.second.rows)).toEqual(readPlan(synced.first.rows));
-    // Laptop's merge of phone's change advances laptop's counter without echoing back to phone, so
-    // phone's received cursor stays at laptop's counter before that merge.
+    // Laptop's merge of phone's change advances laptop's counter without echoing the rows back, but
+    // laptop sends empty rows up to its new counter, so phone confirms it too.
+    expect(synced.second.counter).toBeGreaterThan(laptop.counter);
     expect(synced.first.progress.get(laptopRow.id)).toEqual({
-      received: laptopCounterBefore,
+      received: synced.second.counter,
       delivered: synced.first.counter,
     });
     expect(synced.second.progress.get(phoneRow.id)).toEqual({
       received: synced.first.counter,
-      delivered: laptopCounterBefore,
+      delivered: synced.second.counter,
     });
   });
 
@@ -293,9 +293,15 @@ describe("self-service protocol state machine", () => {
       peer: phoneRow.id,
       message: rowsFromPhone[0],
     });
-    // Laptop sends Have (and NO Rows) back to phone, and forwards Rows to tablet.
+    // Laptop sends Have back to phone, and none of phone's rows: only empty rows up to its new
+    // counter, for phone to confirm. It forwards the rows to tablet.
     expect(findSent(onLaptop.effects, phoneRow.id)).toEqual([
       { type: "have", received: phone.counter },
+      {
+        type: "rows",
+        change: { version: 1, activities: [], blocks: [], settings: null, devices: [] },
+        upTo: onLaptop.state.counter,
+      },
     ]);
     const forwardedToTablet = findSent(onLaptop.effects, tabletRow.id);
     expect(forwardedToTablet).toHaveLength(1);
@@ -345,7 +351,8 @@ describe("self-service protocol state machine", () => {
 
     const afterRestore = syncPeers(phone, oldLaptopCopy);
     // Restored laptop recovers "swim" and "cook" from phone even though phone originally got them
-    // from laptop, and phone's received cursor resets to what laptop actually sent.
+    // from laptop, and phone's received cursor resets to what laptop actually sent: its counter
+    // after merging them.
     expect(readPlan(afterRestore.second.rows)).toEqual(readPlan(afterRestore.first.rows));
     expect(readPlan(afterRestore.second.rows).activities.map((activity) => activity.id)).toContain(
       "swim",
@@ -353,7 +360,9 @@ describe("self-service protocol state machine", () => {
     expect(readPlan(afterRestore.second.rows).activities.map((activity) => activity.id)).toContain(
       "cook",
     );
-    expect(afterRestore.first.progress.get(laptopRow.id)?.received).toBe(oldLaptopCopy.counter);
+    expect(afterRestore.first.progress.get(laptopRow.id)?.received).toBe(
+      afterRestore.second.counter,
+    );
     expect(afterRestore.second.progress.get(phoneRow.id)?.received).toBe(
       afterRestore.first.counter,
     );
@@ -553,7 +562,8 @@ describe("self-service protocol state machine", () => {
       message: { type: "have", received: ready.counter + 1 },
     });
     expect(impossibleHave.effects).toEqual([{ type: "close", peer: laptopRow.id }]);
-    expect(impossibleHave.state.progress.get(laptopRow.id)?.delivered).toBe(1);
+    // A Hello only lowers what the peer confirmed, so nothing was confirmed yet.
+    expect(impossibleHave.state.progress.get(laptopRow.id)).toBeUndefined();
   });
 
   it("removes a peer on disconnect and ignores later messages from it", () => {
@@ -703,7 +713,8 @@ describe("self-service protocol state machine", () => {
       },
     ]);
 
-    // When a peer's Hello reports a higher received cursor than our stored delivered, persist it.
+    // When a peer's Hello reports a higher received cursor than our stored delivered, it isn't taken
+    // as confirmed: only a Have confirms, so empty rows go to ask for one.
     const behindPhone = stepProtocol(
       createProtocolState({
         self: phone.self,
@@ -728,9 +739,13 @@ describe("self-service protocol state machine", () => {
     });
     expect(persisted.effects).toEqual([
       {
-        type: "persist-progress",
+        type: "send",
         peer: laptopRow.id,
-        progress: { received: laptop.counter, delivered: phone.counter },
+        message: {
+          type: "rows",
+          change: { version: 1, activities: [], blocks: [], settings: null, devices: [] },
+          upTo: phone.counter,
+        },
       },
     ]);
   });
@@ -928,5 +943,129 @@ describe("a device that just joined", () => {
     const empty = createGroupState(laptopRow.id, [], createEmptyPlan());
     const opened = stepProtocol(empty, { type: "connected", peer: phoneRow.id });
     expect(opened.effects).toEqual([{ type: "close", peer: phoneRow.id }]);
+  });
+
+  it("drops a deletion marker once the other device confirmed it, on both devices", () => {
+    let phone = createGroupState(phoneRow.id, [phoneRow, laptopRow]);
+    const laptop = createGroupState(laptopRow.id, [phoneRow, laptopRow]);
+    const gymId = createActivity({ id: "gym" }).id;
+    phone = applyLocalAction(phone, 1_763_200_000_010, (shown) => ({
+      ...shown,
+      activities: shown.activities.filter((activity) => activity.id !== gymId),
+    })).state;
+    expect(phone.rows.activities.get(gymId)?.existence.value.isDeleted).toBe(true);
+
+    const synced = syncPeers(phone, laptop);
+
+    expect(synced.first.rows.activities.has(gymId)).toBe(false);
+    expect(synced.second.rows.activities.has(gymId)).toBe(false);
+    expect(readPlan(synced.second.rows)).toEqual(readPlan(synced.first.rows));
+  });
+
+  it("drops no marker on a Hello alone, before the peer's rows tell of a device added there", () => {
+    const gymId = createActivity({ id: "gym" }).id;
+    const removeGym = (shown: Plan): Plan => ({
+      ...shown,
+      activities: shown.activities.filter((activity) => activity.id !== gymId),
+    });
+    const deleted = applyLocalAction(
+      createGroupState(phoneRow.id, [phoneRow, laptopRow]),
+      1_763_200_000_010,
+      removeGym,
+    ).state;
+    // The laptop has the deletion from an earlier connection whose Have was lost, and has added
+    // the tablet since, which the phone doesn't know of. The tablet got the plan before the
+    // deletion, so it still holds the gym unmarked.
+    let laptop = createGroupState(laptopRow.id, [phoneRow, laptopRow]);
+    laptop = applyLocalAction(laptop, 1_763_200_000_010, removeGym).state;
+    laptop = applyDeviceChange(laptop, tabletRow).state;
+
+    const phone = stepProtocol(deleted, { type: "connected", peer: laptopRow.id }).state;
+    const hello = stepProtocol(phone, {
+      type: "received",
+      peer: laptopRow.id,
+      message: {
+        type: "hello",
+        version: PROTOCOL_VERSION,
+        groupId,
+        counter: laptop.counter,
+        received: phone.counter,
+      },
+    });
+    expect(hello.effects.some((effect) => effect.type === "drop-markers")).toBe(false);
+    expect(hello.state.rows.activities.has(gymId)).toBe(true);
+
+    // The laptop's rows bring the tablet onto the phone's list, so the laptop's Have doesn't drop
+    // the marker either: the tablet hasn't confirmed it.
+    const laptopOpen = stepProtocol(laptop, { type: "connected", peer: phoneRow.id }).state;
+    const laptopReady = stepProtocol(laptopOpen, {
+      type: "received",
+      peer: phoneRow.id,
+      message: {
+        type: "hello",
+        version: PROTOCOL_VERSION,
+        groupId,
+        counter: phone.counter,
+        received: NO_CHANGE,
+      },
+    });
+    let onPhone = hello.state;
+    for (const message of findSent(laptopReady.effects, phoneRow.id)) {
+      onPhone = stepProtocol(onPhone, { type: "received", peer: laptopRow.id, message }).state;
+    }
+
+    const have = stepProtocol(onPhone, {
+      type: "received",
+      peer: laptopRow.id,
+      message: { type: "have", received: onPhone.counter },
+    });
+    expect(have.state.rows.devices.has(tabletRow.id)).toBe(true);
+    expect(have.effects.some((effect) => effect.type === "drop-markers")).toBe(false);
+    expect(have.state.rows.activities.has(gymId)).toBe(true);
+  });
+
+  it("sends a row back to a device that sent an older version of it", () => {
+    let phone = createGroupState(phoneRow.id, [phoneRow, laptopRow]);
+    let laptop = createGroupState(laptopRow.id, [phoneRow, laptopRow]);
+    const olderLaptop = laptop;
+    laptop = applyLocalAction(laptop, 1_763_200_000_010, renameWork("Office")).state;
+    const synced = syncPeers(phone, laptop);
+    phone = stepProtocol(synced.first, { type: "disconnected", peer: laptopRow.id }).state;
+    const workId = createActivity({ id: "work" }).id;
+
+    // The laptop comes back with an older copy, which still says "Work": the phone holds the newer
+    // row it got from the laptop, and sends it back instead of taking the laptop to have it.
+    phone = stepProtocol(phone, { type: "connected", peer: laptopRow.id }).state;
+    phone = stepProtocol(phone, {
+      type: "received",
+      peer: laptopRow.id,
+      message: {
+        type: "hello",
+        version: PROTOCOL_VERSION,
+        groupId,
+        counter: synced.second.counter,
+        received: phone.counter,
+      },
+    }).state;
+    const older = stepProtocol(phone, {
+      type: "received",
+      peer: laptopRow.id,
+      message: {
+        type: "rows",
+        change: { ...takeSnapshot(olderLaptop.rows), devices: [] },
+        upTo: synced.second.counter,
+      },
+    });
+
+    const sentBack = findSent(older.effects, laptopRow.id)
+      .values()
+      .filter((message) => message.type === "rows")
+      .flatMap((message) => message.change.activities)
+      .find((row) => row.id === workId);
+    expect(sentBack?.name.value).toBe("Office");
+    expect(older.state.origins.activities.get(workId)).toEqual({
+      counter: older.state.counter,
+      sender: null,
+    });
   });
 });

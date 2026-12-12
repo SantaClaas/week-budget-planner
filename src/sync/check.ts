@@ -20,6 +20,8 @@ import { parseGroupId } from "./group.ts";
 import { create as createLink, PROTOCOL } from "./link.ts";
 import { createEmptyOrigins, noteAction, parseChangeNumber } from "./origin.ts";
 import type { PeerProgress } from "./protocol.ts";
+import * as marker from "./marker.ts";
+import type { Droppable } from "./marker.ts";
 
 /** The page's default Trusted Types policy, as in src/transport/check.ts. */
 globalThis.trustedTypes?.createPolicy("default", {
@@ -58,6 +60,11 @@ class MemoryKeeper implements Keeper {
 
   saveProgress(_peer: DeviceKey, _progress: PeerProgress): Promise<"saved"> {
     return Promise.resolve("saved");
+  }
+
+  dropMarkers(markers: Droppable): Promise<"dropped"> {
+    this.stored = { ...this.stored, ...marker.drop(this.stored, markers) };
+    return Promise.resolve("dropped");
   }
 
   announce(): void {
