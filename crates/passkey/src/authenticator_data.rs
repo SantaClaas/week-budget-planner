@@ -2,9 +2,8 @@
 //! was there and verified (step 15 to 17 of Verifying an Authentication Assertion in WebAuthn
 //! Level 3, <https://www.w3.org/TR/webauthn-3/#sctn-authenticator-data>).
 
-use sha2::{Digest as _, Sha256};
-
 use crate::Refused;
+use crate::provider::Provider;
 
 /// The relying party ID's SHA-256, then one byte of flags and four of the signature counter.
 const LENGTH: usize = 37;
@@ -17,7 +16,7 @@ const USER_VERIFIED: u8 = 0b0000_0100;
 /// verified. The signature counter isn't read: a passkey that syncs between devices keeps it at
 /// zero, and no device here could keep the last value for every other one. Extensions after the
 /// counter are left alone.
-pub(crate) fn check(data: &[u8], relying_party: &str) -> Result<(), Refused> {
+pub(crate) fn check<P: Provider>(data: &[u8], relying_party: &str) -> Result<(), Refused> {
     let (Some(hash), Some(&flags)) = (data.get(..32), data.get(32)) else {
         return Err(Refused::ShortAuthenticatorData);
     };
@@ -25,7 +24,7 @@ pub(crate) fn check(data: &[u8], relying_party: &str) -> Result<(), Refused> {
         return Err(Refused::ShortAuthenticatorData);
     }
 
-    if hash != Sha256::digest(relying_party.as_bytes()).as_slice() {
+    if hash != P::hash(relying_party.as_bytes()) {
         return Err(Refused::OtherRelyingParty);
     }
 

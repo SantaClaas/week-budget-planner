@@ -1,11 +1,18 @@
 //! Answers built here with keys from fixed bytes, signed the way an authenticator signs, so each
-//! test changes one thing and sees the check refuse it.
+//! test changes one thing and sees the check refuse it. With the `graviola` feature, every answer
+//! also goes through graviola, which has to come to the same outcome as `RustCrypto`.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ed25519_dalek::Signer as _;
 use sha2::{Digest as _, Sha256};
 
+#[cfg(all(
+    feature = "graviola",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+use super::provider::Graviola;
+use super::provider::{Provider, RustCrypto};
 use super::{Answer, Expected, InvalidRecord, Record, Refused, verify};
 
 const CREDENTIAL: &[u8] = b"credential";
@@ -38,7 +45,7 @@ impl Key {
         Self::Ed25519(ed25519_dalek::SigningKey::from_bytes(&[9; 32]))
     }
 
-    fn create_record(&self) -> Record {
+    fn create_record<P: Provider>(&self) -> Record<P> {
         match self {
             Self::P256(key) => {
                 let point = key.verifying_key().to_sec1_point(false);
@@ -123,20 +130,51 @@ fn expect() -> Expected<'static> {
     }
 }
 
-fn check(key: &Key, parts: &Parts) -> Result<(), Refused> {
-    verify(&key.create_record(), &expect(), &parts.answer())
+/// The check's outcome: `None` when it approves the answer, or why it refused it.
+fn check(key: &Key, parts: &Parts) -> Option<Refused> {
+    let outcome = verify(
+        &key.create_record::<RustCrypto>(),
+        &expect(),
+        &parts.answer(),
+    )
+    .err();
+    #[cfg(all(
+        feature = "graviola",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    ))]
+    assert_eq!(
+        verify(&key.create_record::<Graviola>(), &expect(), &parts.answer()).err(),
+        outcome,
+        "graviola and RustCrypto disagree"
+    );
+    outcome
+}
+
+/// Reads a record with `RustCrypto`, and with graviola too where it's built, which has to agree.
+fn read_record(id: &[u8], algorithm: i64, public_key: &[u8]) -> Option<InvalidRecord> {
+    let outcome = Record::<RustCrypto>::new(id, algorithm, public_key).err();
+    #[cfg(all(
+        feature = "graviola",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    ))]
+    assert_eq!(
+        Record::<Graviola>::new(id, algorithm, public_key).err(),
+        outcome,
+        "graviola and RustCrypto disagree"
+    );
+    outcome
 }
 
 #[test]
 fn accepts_an_es256_answer() {
     let key = Key::create_p256();
-    assert_eq!(check(&key, &sign_valid(&key)), Ok(()));
+    assert_eq!(check(&key, &sign_valid(&key)), None);
 }
 
 #[test]
 fn accepts_an_ed25519_answer() {
     let key = Key::create_ed25519();
-    assert_eq!(check(&key, &sign_valid(&key)), Ok(()));
+    assert_eq!(check(&key, &sign_valid(&key)), None);
 }
 
 #[test]
@@ -153,21 +191,18 @@ fn accepts_client_data_with_more_fields_and_same_origin_frames() {
         client_data,
         create_authenticator_data(RELYING_PARTY, FLAGS),
     );
-    assert_eq!(check(&key, &parts), Ok(()));
+    assert_eq!(check(&key, &parts), None);
 }
 
 #[test]
 fn refuses_an_empty_credential_id() {
-    assert_eq!(
-        Record::new(&[], -7, &[]).err(),
-        Some(InvalidRecord::EmptyId)
-    );
+    assert_eq!(read_record(&[], -7, &[]), Some(InvalidRecord::EmptyId));
 }
 
 #[test]
 fn refuses_an_algorithm_it_does_not_take() {
     assert_eq!(
-        Record::new(CREDENTIAL, -257, &[]).err(),
+        read_record(CREDENTIAL, -257, &[]),
         Some(InvalidRecord::UnknownAlgorithm(-257))
     );
 }
@@ -179,7 +214,7 @@ fn refuses_a_key_of_another_algorithm() {
     };
     let der = [ED25519_HEADER.as_slice(), key.verifying_key().as_bytes()].concat();
     assert_eq!(
-        Record::new(CREDENTIAL, -7, &der).err(),
+        read_record(CREDENTIAL, -7, &der),
         Some(InvalidRecord::UnreadableKey)
     );
 }
@@ -193,7 +228,7 @@ fn refuses_another_credential() {
         ..parts.answer()
     };
     assert_eq!(
-        verify(&key.create_record(), &expect(), &answer),
+        verify(&key.create_record::<RustCrypto>(), &expect(), &answer),
         Err(Refused::OtherCredential)
     );
 }
@@ -206,7 +241,7 @@ fn refuses_client_data_that_is_not_json() {
         b"not json".to_vec(),
         create_authenticator_data(RELYING_PARTY, FLAGS),
     );
-    assert_eq!(check(&key, &parts), Err(Refused::UnreadableClientData));
+    assert_eq!(check(&key, &parts), Some(Refused::UnreadableClientData));
 }
 
 #[test]
@@ -217,7 +252,7 @@ fn refuses_a_registration() {
         create_client_data("webauthn.create", CHALLENGE, ORIGIN, ""),
         create_authenticator_data(RELYING_PARTY, FLAGS),
     );
-    assert_eq!(check(&key, &parts), Err(Refused::NotAnAssertion));
+    assert_eq!(check(&key, &parts), Some(Refused::NotAnAssertion));
 }
 
 #[test]
@@ -233,7 +268,7 @@ fn refuses_another_challenge() {
         ),
         create_authenticator_data(RELYING_PARTY, FLAGS),
     );
-    assert_eq!(check(&key, &parts), Err(Refused::OtherChallenge));
+    assert_eq!(check(&key, &parts), Some(Refused::OtherChallenge));
 }
 
 #[test]
@@ -244,7 +279,7 @@ fn refuses_another_origin() {
         create_client_data("webauthn.get", CHALLENGE, "https://other.example", ""),
         create_authenticator_data(RELYING_PARTY, FLAGS),
     );
-    assert_eq!(check(&key, &parts), Err(Refused::OtherOrigin));
+    assert_eq!(check(&key, &parts), Some(Refused::OtherOrigin));
 }
 
 #[test]
@@ -260,7 +295,7 @@ fn refuses_an_answer_inside_another_sites_frame() {
         ),
         create_authenticator_data(RELYING_PARTY, FLAGS),
     );
-    assert_eq!(check(&key, &parts), Err(Refused::CrossOrigin));
+    assert_eq!(check(&key, &parts), Some(Refused::CrossOrigin));
 }
 
 #[test]
@@ -271,7 +306,7 @@ fn refuses_short_authenticator_data() {
         create_client_data("webauthn.get", CHALLENGE, ORIGIN, ""),
         vec![0; 36],
     );
-    assert_eq!(check(&key, &parts), Err(Refused::ShortAuthenticatorData));
+    assert_eq!(check(&key, &parts), Some(Refused::ShortAuthenticatorData));
 }
 
 #[test]
@@ -282,7 +317,7 @@ fn refuses_another_relying_party() {
         create_client_data("webauthn.get", CHALLENGE, ORIGIN, ""),
         create_authenticator_data("other.example", FLAGS),
     );
-    assert_eq!(check(&key, &parts), Err(Refused::OtherRelyingParty));
+    assert_eq!(check(&key, &parts), Some(Refused::OtherRelyingParty));
 }
 
 #[test]
@@ -293,7 +328,7 @@ fn refuses_an_answer_without_the_person_present() {
         create_client_data("webauthn.get", CHALLENGE, ORIGIN, ""),
         create_authenticator_data(RELYING_PARTY, 0x04),
     );
-    assert_eq!(check(&key, &parts), Err(Refused::NotPresent));
+    assert_eq!(check(&key, &parts), Some(Refused::NotPresent));
 }
 
 #[test]
@@ -304,17 +339,17 @@ fn refuses_an_answer_without_the_person_verified() {
         create_client_data("webauthn.get", CHALLENGE, ORIGIN, ""),
         create_authenticator_data(RELYING_PARTY, 0x01),
     );
-    assert_eq!(check(&key, &parts), Err(Refused::NotVerified));
+    assert_eq!(check(&key, &parts), Some(Refused::NotVerified));
 }
 
 #[test]
-fn refuses_a_signature_that_is_not_der() {
+fn refuses_a_signature_that_is_not_der_as_wrong() {
     let key = Key::create_p256();
     let parts = Parts {
         signature: vec![1, 2, 3],
         ..sign_valid(&key)
     };
-    assert_eq!(check(&key, &parts), Err(Refused::UnreadableSignature));
+    assert_eq!(check(&key, &parts), Some(Refused::WrongSignature));
 }
 
 #[test]
@@ -322,7 +357,7 @@ fn refuses_a_signature_by_another_key() {
     let key = Key::create_ed25519();
     let other = Key::Ed25519(ed25519_dalek::SigningKey::from_bytes(&[3; 32]));
     let parts = sign_valid(&other);
-    assert_eq!(check(&key, &parts), Err(Refused::WrongSignature));
+    assert_eq!(check(&key, &parts), Some(Refused::WrongSignature));
 }
 
 #[test]
@@ -331,5 +366,5 @@ fn refuses_authenticator_data_changed_after_signing() {
     let mut parts = sign_valid(&key);
     // Adds an extension flag the authenticator didn't sign; the rest still passes on its own.
     parts.authenticator_data[32] |= 0x40;
-    assert_eq!(check(&key, &parts), Err(Refused::WrongSignature));
+    assert_eq!(check(&key, &parts), Some(Refused::WrongSignature));
 }

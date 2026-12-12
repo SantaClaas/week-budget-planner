@@ -12,10 +12,11 @@
 
 mod authenticator_data;
 mod client_data;
-mod key;
+pub mod provider;
 
-use sha2::{Digest as _, Sha256};
 use thiserror::Error;
+
+use crate::provider::{Algorithm, Provider, RustCrypto};
 
 /// Why a passkey's record couldn't be read.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -64,22 +65,20 @@ pub enum Refused {
     /// The person wasn't verified.
     #[error("the person wasn't verified")]
     NotVerified,
-    /// The signature isn't one of the key's algorithm.
-    #[error("the signature isn't one of the key's algorithm")]
-    UnreadableSignature,
-    /// The signature doesn't match the key and the signed data.
+    /// The signature doesn't match the key and the signed data, or isn't one of the key's
+    /// algorithm.
     #[error("the signature doesn't match")]
     WrongSignature,
 }
 
-/// A passkey's record, as the group keeps it: the credential's id and its public key.
-#[derive(Debug, Clone)]
-pub struct Record {
+/// A passkey's record, as the group keeps it: the credential's id and its public key, read by the
+/// provider that checks answers with it.
+pub struct Record<P: Provider = RustCrypto> {
     id: Box<[u8]>,
-    key: key::PublicKey,
+    key: P::PublicKey,
 }
 
-impl Record {
+impl<P: Provider> Record<P> {
     /// Reads a record from what the browser gave at registration: the credential's raw id, the
     /// key's COSE algorithm (`getPublicKeyAlgorithm()`) and the key as `SubjectPublicKeyInfo`
     /// (`getPublicKey()`).
@@ -93,10 +92,9 @@ impl Record {
             return Err(InvalidRecord::EmptyId);
         }
 
-        Ok(Self {
-            id: id.into(),
-            key: key::PublicKey::read(algorithm, public_key)?,
-        })
+        let known = Algorithm::read(algorithm).ok_or(InvalidRecord::UnknownAlgorithm(algorithm))?;
+        let key = P::read_key(known, public_key).ok_or(InvalidRecord::UnreadableKey)?;
+        Ok(Self { id: id.into(), key })
     }
 }
 
@@ -129,8 +127,8 @@ pub struct Answer<'data> {
 /// # Errors
 ///
 /// [`Refused`] with the first check that failed.
-pub fn verify(
-    record: &Record,
+pub fn verify<P: Provider>(
+    record: &Record<P>,
     expected: &Expected<'_>,
     answer: &Answer<'_>,
 ) -> Result<(), Refused> {
@@ -139,13 +137,17 @@ pub fn verify(
     }
 
     client_data::check(answer.client_data, expected)?;
-    authenticator_data::check(answer.authenticator_data, expected.relying_party)?;
+    authenticator_data::check::<P>(answer.authenticator_data, expected.relying_party)?;
     let signed = [
         answer.authenticator_data,
-        Sha256::digest(answer.client_data).as_slice(),
+        P::hash(answer.client_data).as_slice(),
     ]
     .concat();
-    record.key.verify(&signed, answer.signature)
+    if !P::is_signed_by(&record.key, &signed, answer.signature) {
+        return Err(Refused::WrongSignature);
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]

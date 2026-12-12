@@ -28,10 +28,11 @@ jobs:
         with:
           persist-credentials: false
       - run: cargo fmt --check
-      - run: cargo clippy --all-targets --locked -- --deny warnings
+      # Every feature, so the passkey check's graviola provider is linted and cross-checked too.
+      - run: cargo clippy --all-targets --all-features --locked -- --deny warnings
       # The transport's code for the browser, which the native lint above doesn't compile.
       - run: cargo clippy --locked --package week-budget-planner-transport --target wasm32-unknown-unknown -- --deny warnings
-      - run: cargo test --locked
+      - run: cargo test --all-features --locked
 
   supply-chain:
     name: Check the Rust dependencies

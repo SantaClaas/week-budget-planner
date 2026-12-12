@@ -15,5 +15,14 @@ serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 
+# graviola's signatures build only on x86_64 and aarch64, so the feature does nothing elsewhere, such
+# as in the browser's WebAssembly module.
+[target.'cfg(any(target_arch = "x86_64", target_arch = "aarch64"))'.dependencies]
+graviola = { workspace = true, optional = true }
+
+[features]
+# Builds the graviola provider beside RustCrypto (see src/provider.rs).
+graviola = ["dep:graviola"]
+
 [lints]
 workspace = true

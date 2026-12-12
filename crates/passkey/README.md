@@ -17,10 +17,20 @@ It takes ES256 (ECDSA on P-256, COSE -7), which nearly every passkey uses, and E
 
 The signatures come from RustCrypto (`p256`, `ed25519-dalek`, `sha2`); the WebAuthn steps around them are ours. `webauthn-rs-core` draws the challenge itself and keeps it in a state only it builds, and `webauthn_rp` draws 128-bit challenges itself, too short for a hash of the change. Neither checks an answer against a challenge chosen by someone else.
 
+## The cryptography, swappable
+
+The check's cryptography sits behind a seam, the `Provider` trait in [`src/provider.rs`](src/provider.rs): read the passkey's key, check a signature with it, and hash with SHA-256. `Record` and `verify` take the provider as a type parameter, `RustCrypto` by default.
+
+- **`RustCrypto`** (`p256`, `ed25519-dalek`, `sha2`) is pure Rust, so it builds for the browser's WebAssembly module, and it's the one the app uses.
+- **`Graviola`**, with the `graviola` feature, is [graviola](https://github.com/ctz/graviola), whose curve arithmetic is formally verified assembly from s2n-bignum. Its signatures build only on `x86_64` and `aarch64`, so it can't run in the browser; it's there for native builds such as the server.
+- **The tests run every answer through both**, where graviola is built, and fail if they disagree. CI tests with `--all-features`, so the cross-check always runs there.
+
+Another library joins by implementing `Provider` in a module of its own, behind a feature of its own.
+
 ## Testing it
 
 ```bash
-cargo test -p week-budget-planner-passkey
+cargo test -p week-budget-planner-passkey --features graviola
 ```
 
 The tests sign answers with keys made from fixed bytes, the way an authenticator does, and change one part at a time to see each check refuse it.

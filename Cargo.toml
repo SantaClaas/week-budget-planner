@@ -37,6 +37,10 @@ iroh-relay = { version = "=1.5.0", default-features = false, features = ["server
 # Dates and times, the default crate for them: modelled on Temporal, which the app uses, so an instant
 # reads and writes the same on both sides. Only std, without time zone data, which nothing needs yet.
 jiff = { version = "=1.0.3", default-features = false, features = ["std"] }
+# The passkey check's other provider, behind its `graviola` feature (crates/passkey): formally
+# verified assembly from s2n-bignum, which builds only on x86_64 and aarch64, so for native builds
+# and to cross-check RustCrypto in the tests.
+graviola = { version = "=0.4.6", default-features = false }
 # Ed25519 passkey signatures (COSE algorithm -8), checked against the key from the passkey's record
 # (crates/passkey). Already in the tree as iroh's signatures; `pkcs8` reads the key as the browser
 # gives it, SubjectPublicKeyInfo.
