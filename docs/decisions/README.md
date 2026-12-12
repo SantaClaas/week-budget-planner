@@ -26,9 +26,10 @@ A decision record keeps a decision that is expensive to reverse: what was decide
 
 | Record | Status |
 | --- | --- |
-| [0001 Solid 2.0 while it's a release candidate](0001-solid-2-release-candidate.md) | Accepted, 2026-10-08; to be replaced by the move to the release ([SantaClaas/week-budget-planner#122](https://github.com/SantaClaas/week-budget-planner/issues/122)) |
+| [0001 Solid 2.0 while it's a release candidate](0001-solid-2-release-candidate.md) | Replaced by [0007](0007-solid-2.md) |
 | [0002 SQLite in the browser, with flashcut's storage layer](0002-sqlite-in-the-browser.md) | Accepted, 2026-10-08 |
 | [0003 Drizzle 1.0 over a proxy to the leader tab](0003-drizzle-over-a-proxy.md) | Accepted, 2026-10-08 |
 | [0004 Material 3 Expressive in plain CSS, from Google's sources only](0004-material-3-in-plain-css.md) | Accepted, 2026-10-15 |
 | [0005 GitHub Pages, with a service worker for cross-origin isolation](0005-github-pages-with-a-service-worker.md) | Accepted, 2026-10-15; to be replaced once the server serves the app |
 | [0006 Node runs our TypeScript through type stripping](0006-node-type-stripping.md) | Accepted, 2026-10-17 |
+| [0007 Solid 2.0, released](0007-solid-2.md) | Accepted, 2026-12-12 |
