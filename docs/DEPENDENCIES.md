@@ -8,8 +8,8 @@ Where a reason is already written down, the row links to it instead of repeating
 
 | Package | Why |
 | --- | --- |
-| `solid-js` | The UI framework (decision record [0001](decisions/0001-solid-2-release-candidate.md)). |
-| `@solidjs/web` | Solid's DOM rendering, which 2.0 moved out of `solid-js` (decision record [0001](decisions/0001-solid-2-release-candidate.md)). |
+| `solid-js` | The UI framework (decision record [0007](decisions/0007-solid-2.md)). |
+| `@solidjs/web` | Solid's DOM rendering, which 2.0 moved out of `solid-js` (decision record [0007](decisions/0007-solid-2.md)). |
 | `@tursodatabase/database-wasm` | SQLite in the browser, in OPFS (decision record [0002](decisions/0002-sqlite-in-the-browser.md)). |
 | `drizzle-orm` | Typed queries and migrations over the tab leader's proxy (decision record [0003](decisions/0003-drizzle-over-a-proxy.md)). |
 | `nanoid` | Short random ids from an alphabet without lookalikes (see [Data model](spec/data-model.md)). |

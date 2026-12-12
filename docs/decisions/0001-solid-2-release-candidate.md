@@ -1,6 +1,6 @@
 # 0001 Solid 2.0 while it's a release candidate
 
-**Status:** Accepted, 2026-10-08, when the prototype was handed over for the port. Solid 2.0.0 was released on 2026-11-17; moving to the release ([SantaClaas/week-budget-planner#122](https://github.com/SantaClaas/week-budget-planner/issues/122)) will replace this record.
+**Status:** Replaced by [0007](0007-solid-2.md) on 2026-12-12. Accepted on 2026-10-08, when the prototype was handed over for the port.
 
 ## Context
 
