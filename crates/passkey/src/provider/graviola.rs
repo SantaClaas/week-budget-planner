@@ -6,14 +6,8 @@ use graviola::hashing::{Hash as _, Sha256};
 use graviola::signing::ecdsa::{P256, VerifyingKey};
 use graviola::signing::eddsa::Ed25519VerifyingKey;
 
-use super::{Algorithm, Provider};
-
-/// The `SubjectPublicKeyInfo` header of an uncompressed P-256 point (RFC 5480), which graviola
-/// doesn't read itself: the point follows it.
-const P256_HEADER: [u8; 26] = [
-    0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a,
-    0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
-];
+use super::Provider;
+use crate::key;
 
 /// The provider from graviola.
 #[derive(Debug, Clone, Copy)]
@@ -29,13 +23,14 @@ pub enum PublicKey {
 impl Provider for Graviola {
     type PublicKey = PublicKey;
 
-    fn read_key(algorithm: Algorithm, public_key: &[u8]) -> Option<PublicKey> {
-        match algorithm {
-            Algorithm::Es256 => public_key
-                .strip_prefix(P256_HEADER.as_slice())
-                .and_then(|point| VerifyingKey::<P256>::from_x962_uncompressed(point).ok())
-                .map(|key| PublicKey::P256(Box::new(key))),
-            Algorithm::EdDsa => Ed25519VerifyingKey::from_spki_der(public_key)
+    fn read_key(key: &key::Public) -> Option<PublicKey> {
+        match key {
+            key::Public::Es256(point) => {
+                VerifyingKey::<P256>::from_x962_uncompressed(point.as_bytes())
+                    .ok()
+                    .map(|verifying| PublicKey::P256(Box::new(verifying)))
+            }
+            key::Public::EdDsa(bytes) => Ed25519VerifyingKey::from_bytes(bytes.as_bytes())
                 .ok()
                 .map(PublicKey::Ed25519),
         }

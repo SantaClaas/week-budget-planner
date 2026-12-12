@@ -42,9 +42,8 @@ jiff = { version = "=1.0.3", default-features = false, features = ["std"] }
 # and to cross-check RustCrypto in the tests.
 graviola = { version = "=0.4.6", default-features = false }
 # Ed25519 passkey signatures (COSE algorithm -8), checked against the key from the passkey's record
-# (crates/passkey). Already in the tree as iroh's signatures; `pkcs8` reads the key as the browser
-# gives it, SubjectPublicKeyInfo.
-ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["pkcs8"] }
+# (crates/passkey). Already in the tree as iroh's signatures.
+ed25519-dalek = { version = "=3.0.0", default-features = false }
 # The error type iroh-relay's WebSocket streams use.
 n0-error = "=1.0.3"
 # Timeouts that work in the browser, where tokio's timers don't; iroh uses it too.
@@ -53,7 +52,7 @@ n0-future = "=0.3.2"
 # (crates/passkey), from RustCrypto, whose sha2 and ed25519 crates are already in the tree. Only
 # ECDSA verifying and reading the key as SubjectPublicKeyInfo. Why our own check on RustCrypto rather
 # than a WebAuthn library: see Who may change the group in docs/spec/self-service.md.
-p256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "pkcs8"] }
+p256 = { version = "=0.14.0", default-features = false, features = ["ecdsa"] }
 # The sync protocol's wire format (see The envelope in docs/spec/sync.md): postcard's 1.0 wire
 # format, which iroh-relay already uses, at the version it uses.
 postcard = { version = "=1.2.0", default-features = false, features = ["alloc"] }

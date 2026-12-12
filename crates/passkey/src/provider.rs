@@ -1,6 +1,6 @@
 //! The cryptography the check runs on, behind a seam, so another library can take its place.
 //!
-//! A [`Provider`] reads the passkey's key, checks a signature with it and hashes with SHA-256.
+//! A [`Provider`] makes its own key from the record's (see [`key`]), checks a signature with it and hashes with SHA-256.
 //! [`RustCrypto`] is the default, and the only one built for the browser. `Graviola`, with the
 //! `graviola` feature, builds only on `x86_64` and `aarch64`, where its signatures are; the tests
 //! run the same answers through both.
@@ -19,35 +19,15 @@ mod rust_crypto;
 pub use self::graviola::Graviola;
 pub use self::rust_crypto::RustCrypto;
 
-/// The signature algorithms the check takes, by their COSE numbers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Algorithm {
-    /// ECDSA on P-256 with SHA-256, COSE -7, with the signature in DER as WebAuthn sends it.
-    /// Nearly every passkey uses it.
-    Es256,
-    /// `EdDSA` with Ed25519, COSE -8, with the 64 bytes of RFC 8032, checked strictly.
-    EdDsa,
-}
-
-impl Algorithm {
-    /// The algorithm for a COSE number, if the check takes it.
-    pub(crate) const fn read(cose: i64) -> Option<Self> {
-        match cose {
-            -7 => Some(Self::Es256),
-            -8 => Some(Self::EdDsa),
-            _ => None,
-        }
-    }
-}
+use crate::key;
 
 /// A library that does the check's cryptography.
 pub trait Provider {
     /// A public key of one of the [`Algorithm`]s.
     type PublicKey;
 
-    /// Reads a key the browser gave as `SubjectPublicKeyInfo`, or `None` when it isn't one of the
-    /// algorithm.
-    fn read_key(algorithm: Algorithm, public_key: &[u8]) -> Option<Self::PublicKey>;
+    /// Its own key from the record's, or `None` when the bytes aren't a key of the curve.
+    fn read_key(key: &key::Public) -> Option<Self::PublicKey>;
 
     /// Whether the signature over the signed bytes matches the key. A signature that isn't one of
     /// the key's algorithm doesn't.

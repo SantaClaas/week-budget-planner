@@ -19,7 +19,7 @@ The signatures come from RustCrypto (`p256`, `ed25519-dalek`, `sha2`); the WebAu
 
 ## The cryptography, swappable
 
-The check's cryptography sits behind a seam, the `Provider` trait in [`src/provider.rs`](src/provider.rs): read the passkey's key, check a signature with it, and hash with SHA-256. `Record` and `verify` take the provider as a type parameter, `RustCrypto` by default.
+The record parses the browser's `SubjectPublicKeyInfo` once, into the raw key as a fixed-length array ([`src/key.rs`](src/key.rs)): a 65-byte uncompressed point for P-256, 32 bytes for Ed25519. The cryptography sits behind a seam, the `Provider` trait in [`src/provider.rs`](src/provider.rs): make its own key from those bytes, check a signature with it, and hash with SHA-256. So no provider reads DER. `Record` and `verify` take the provider as a type parameter, `RustCrypto` by default.
 
 - **`RustCrypto`** (`p256`, `ed25519-dalek`, `sha2`) is pure Rust, so it builds for the browser's WebAssembly module, and it's the one the app uses.
 - **`Graviola`**, with the `graviola` feature, is [graviola](https://github.com/ctz/graviola), whose curve arithmetic is formally verified assembly from s2n-bignum. Its signatures build only on `x86_64` and `aarch64`, so it can't run in the browser; it's there for native builds such as the server.

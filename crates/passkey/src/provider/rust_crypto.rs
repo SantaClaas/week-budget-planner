@@ -1,10 +1,10 @@
 //! `RustCrypto`'s `p256`, `ed25519-dalek` and `sha2`: pure Rust, so it builds for the browser too.
 
-use ed25519_dalek::pkcs8::DecodePublicKey as _;
 use p256::ecdsa::signature::Verifier as _;
 use sha2::{Digest as _, Sha256};
 
-use super::{Algorithm, Provider};
+use super::Provider;
+use crate::key;
 
 /// The default provider, from `RustCrypto`.
 #[derive(Debug, Clone, Copy)]
@@ -20,12 +20,14 @@ pub enum PublicKey {
 impl Provider for RustCrypto {
     type PublicKey = PublicKey;
 
-    fn read_key(algorithm: Algorithm, public_key: &[u8]) -> Option<PublicKey> {
-        match algorithm {
-            Algorithm::Es256 => p256::ecdsa::VerifyingKey::from_public_key_der(public_key)
-                .ok()
-                .map(PublicKey::P256),
-            Algorithm::EdDsa => ed25519_dalek::VerifyingKey::from_public_key_der(public_key)
+    fn read_key(key: &key::Public) -> Option<PublicKey> {
+        match key {
+            key::Public::Es256(point) => {
+                p256::ecdsa::VerifyingKey::from_sec1_bytes(point.as_bytes())
+                    .ok()
+                    .map(PublicKey::P256)
+            }
+            key::Public::EdDsa(bytes) => ed25519_dalek::VerifyingKey::from_bytes(bytes.as_bytes())
                 .ok()
                 .map(PublicKey::Ed25519),
         }

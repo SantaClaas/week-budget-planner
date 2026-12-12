@@ -12,11 +12,13 @@
 
 mod authenticator_data;
 mod client_data;
+pub mod key;
 pub mod provider;
 
 use thiserror::Error;
 
-use crate::provider::{Algorithm, Provider, RustCrypto};
+use crate::key::Algorithm;
+use crate::provider::{Provider, RustCrypto};
 
 /// Why a passkey's record couldn't be read.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -93,7 +95,9 @@ impl<P: Provider> Record<P> {
         }
 
         let known = Algorithm::read(algorithm).ok_or(InvalidRecord::UnknownAlgorithm(algorithm))?;
-        let key = P::read_key(known, public_key).ok_or(InvalidRecord::UnreadableKey)?;
+        let key = key::Public::read(known, public_key)
+            .and_then(|key| P::read_key(&key))
+            .ok_or(InvalidRecord::UnreadableKey)?;
         Ok(Self { id: id.into(), key })
     }
 }
