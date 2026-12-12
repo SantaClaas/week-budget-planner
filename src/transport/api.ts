@@ -23,6 +23,35 @@ export type IncomingHandle = ConnectionHandle & { readonly nodeId: string };
 /** A stream the worker holds, by its number there. */
 export type StreamHandle = { readonly stream: number };
 
+/** A passkey's record, as the group keeps it: what the browser gave at registration. */
+type PasskeyRecord = {
+  /** The credential's raw id. */
+  readonly id: Uint8Array;
+  /** The key's COSE algorithm, `getPublicKeyAlgorithm()`: -7 (ES256) or -8 (EdDSA). */
+  readonly algorithm: number;
+  /** The key as SubjectPublicKeyInfo, `getPublicKey()`. */
+  readonly publicKey: Uint8Array;
+};
+
+/** What a passkey's answer must be for. */
+type PasskeyExpected = {
+  /** The hash of the change the answer approves. */
+  readonly challenge: Uint8Array;
+  /** The app's origin, such as `https://example.com`. */
+  readonly origin: string;
+  /** The relying party ID the passkey belongs to: the app's host. */
+  readonly relyingParty: string;
+};
+
+/** A passkey's answer, as `navigator.credentials.get()` gives it. */
+type PasskeyAnswer = {
+  /** The credential's raw id. */
+  readonly credential: Uint8Array;
+  readonly clientData: Uint8Array;
+  readonly authenticatorData: Uint8Array;
+  readonly signature: Uint8Array;
+};
+
 /** Every `timeout` is a deadline in milliseconds. */
 export type TransportApi = {
   /**
@@ -94,4 +123,13 @@ export type TransportApi = {
    * a message from a newer app, "invalid" for bytes that aren't a message.
    */
   decodeMessage(bytes: Uint8Array): Promise<Result<string, Problem>>;
+  /**
+   * Whether a passkey's answer approves a change to the group's device list: "verified", "invalid"
+   * for a record the check can't read, or "refused" for an answer that doesn't approve it.
+   */
+  verifyPasskey(
+    record: PasskeyRecord,
+    expected: PasskeyExpected,
+    answer: PasskeyAnswer,
+  ): Promise<Result<"verified", Problem>>;
 };

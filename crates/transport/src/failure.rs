@@ -25,6 +25,9 @@ pub enum Type {
     /// A message came from a newer version of the app, which this one can't read (see The envelope
     /// in docs/spec/sync.md).
     NewerVersion = "newer-version",
+    /// A passkey's answer doesn't approve the change: the message says which check failed (see
+    /// crates/passkey).
+    Refused = "refused",
 }
 
 /// A failure: its type, and a message for the console, not for people. JavaScript reads the type as

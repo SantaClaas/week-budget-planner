@@ -136,6 +136,28 @@ for (const { outcome, when, answer } of SERVER_ANSWERS) {
   });
 }
 
+test("approves a real passkey's answer for its challenge, and refuses it for another", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  // A passkey's relying party is a host name, never an IP address, so this test asks for localhost.
+  const client = await page.context().newCDPSession(page);
+  await client.send("WebAuthn.enable");
+  await client.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  await page.goto(`http://localhost:${SERVER_PORT}${BASE}transport-check.html?check=passkey`);
+  expect(await readOutcome(page, 10_000)).toBe("verified");
+  expect(errors).toEqual([]);
+});
+
 test("refuses a timeout that isn't a whole number of milliseconds", async ({ page }) => {
   for (const timeout of ["soon", "1.5", "0", "-100", ""]) {
     await page.goto(`${CHECK_URL}?timeout=${timeout}`);
