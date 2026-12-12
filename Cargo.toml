@@ -2,7 +2,13 @@
 # built with pnpm and doesn't depend on any of this.
 [workspace]
 resolver = "3"
-members = ["crates/code-metrics", "crates/protocol", "crates/server", "crates/transport"]
+members = [
+  "crates/code-metrics",
+  "crates/passkey",
+  "crates/protocol",
+  "crates/server",
+  "crates/transport",
+]
 
 [workspace.package]
 edition = "2024"
@@ -12,6 +18,9 @@ publish = false
 # Exact versions, as pnpm saves them: the lockfile pins the rest (see The supply chain in
 # docs/guidelines/rust.md).
 [workspace.dependencies]
+# A passkey's challenge in its client data, which WebAuthn writes as base64url without padding
+# (crates/passkey); already in the tree through iroh.
+base64 = { version = "=0.22.1", default-features = false, features = ["alloc"] }
 # The server's HTTP framework (crates/server), from the Tokio project, which iroh-relay runs on too.
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio", "ws"] }
 # The `Stream` and `Sink` traits that iroh-relay reads a connection through, for axum's WebSocket
@@ -28,10 +37,19 @@ iroh-relay = { version = "=1.5.0", default-features = false, features = ["server
 # Dates and times, the default crate for them: modelled on Temporal, which the app uses, so an instant
 # reads and writes the same on both sides. Only std, without time zone data, which nothing needs yet.
 jiff = { version = "=1.0.3", default-features = false, features = ["std"] }
+# Ed25519 passkey signatures (COSE algorithm -8), checked against the key from the passkey's record
+# (crates/passkey). Already in the tree as iroh's signatures; `pkcs8` reads the key as the browser
+# gives it, SubjectPublicKeyInfo.
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["pkcs8"] }
 # The error type iroh-relay's WebSocket streams use.
 n0-error = "=1.0.3"
 # Timeouts that work in the browser, where tokio's timers don't; iroh uses it too.
 n0-future = "=0.3.2"
+# P-256 passkey signatures (ES256, COSE algorithm -7), the algorithm nearly every passkey uses
+# (crates/passkey), from RustCrypto, whose sha2 and ed25519 crates are already in the tree. Only
+# ECDSA verifying and reading the key as SubjectPublicKeyInfo. Why our own check on RustCrypto rather
+# than a WebAuthn library: see Who may change the group in docs/spec/self-service.md.
+p256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "pkcs8"] }
 # The sync protocol's wire format (see The envelope in docs/spec/sync.md): postcard's 1.0 wire
 # format, which iroh-relay already uses, at the version it uses.
 postcard = { version = "=1.2.0", default-features = false, features = ["alloc"] }
@@ -41,6 +59,9 @@ ra_ap_syntax = "=0.0.364"
 # (crates/protocol), and the code metrics' output (crates/code-metrics).
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.157"
+# SHA-256 for a passkey's relying party ID and its client data (crates/passkey); already in the tree
+# through iroh.
+sha2 = { version = "=0.11.1", default-features = false }
 # An error type per operation and per value, without writing `Display` and `Error` by hand (see
 # Errors in docs/guidelines/rust.md).
 thiserror = "=2.0.21"
@@ -63,6 +84,8 @@ url = "=2.5.9"
 # The sync protocol's messages and wire format, shared by the crates that speak it.
 # An exact version as well as the path, so cargo-deny doesn't take it for a wildcard (`*`).
 week-budget-planner-protocol = { path = "crates/protocol", version = "=0.1.0" }
+# The passkey check, which the transport exports to the app.
+week-budget-planner-passkey = { path = "crates/passkey", version = "=0.1.0" }
 # The browser's transport, which the server's relay is tested with natively.
 week-budget-planner-transport = { path = "crates/transport", version = "=0.1.0" }
 # The transport's bindings to JavaScript, at the version wasm-bindgen-cli has to match.
@@ -179,3 +202,11 @@ approved-by = "SantaClaas"
 approved-on = "2026-12-11"
 until = "2026-12-14"
 
+
+[[workspace.metadata.release-age.exclude]]
+name = "ecdsa"
+version = "0.17.1"
+reason = "p256 0.14.0, the passkey check's ES256, needs ecdsa 0.17, and 0.17.0 was yanked for a P-521 fix that doesn't touch P-256. 0.17.1, published on 2026-12-09, is the only version left."
+approved-by = "SantaClaas"
+approved-on = "2026-12-12"
+until = "2026-12-16"
