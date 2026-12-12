@@ -1,5 +1,5 @@
 import type { BatchItem } from "drizzle-orm/batch";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { make, setDevice, type DeviceValues } from "../merge/change.ts";
 import { advance, issueNext } from "../merge/clock.ts";
@@ -19,6 +19,7 @@ import {
   type Origin,
   type Origins,
 } from "../sync/origin.ts";
+import type { Droppable } from "../sync/marker.ts";
 import type { PeerProgress } from "../sync/protocol.ts";
 import type { Database } from "./drizzle.ts";
 import { activities, blocks, devices, node, progress, settings } from "./schema.ts";
@@ -577,5 +578,35 @@ export async function dropRows(database: Database, isPlanDropped: boolean): Prom
     ? [database.delete(blocks), database.delete(activities), database.delete(settings)]
     : [];
   await runBatch(database, [...plan, ...always]);
+  return "dropped";
+}
+
+/**
+ * Deletes deletion markers that every other device of the group has (see Deletion markers in
+ * docs/spec/self-service.md), as the sync engine found them on the rows as stored. Only rows that
+ * are still deleted go, blocks first, since each refers to its activity. The counter and the clock
+ * stay: dropping a marker isn't a change any device has to fetch.
+ */
+export async function dropMarkers(database: Database, markers: Droppable): Promise<"dropped"> {
+  const statements: BatchItem<"sqlite">[] = [];
+  if (markers.blocks.length > 0) {
+    statements.push(
+      database
+        .delete(blocks)
+        .where(and(inArray(blocks.id, [...markers.blocks]), eq(blocks.isDeleted, true))),
+    );
+  }
+
+  if (markers.activities.length > 0) {
+    statements.push(
+      database
+        .delete(activities)
+        .where(
+          and(inArray(activities.id, [...markers.activities]), eq(activities.isDeleted, true)),
+        ),
+    );
+  }
+
+  await runBatch(database, statements);
   return "dropped";
 }

@@ -33,6 +33,7 @@ import {
   loadRows,
   removeDevice,
   renewNode,
+  dropMarkers,
   dropRows,
   saveAction,
   saveMerge,
@@ -901,5 +902,46 @@ describe("dropping what doesn't carry over to add this plan to a group's", () =>
     expect(after.rows.devices.size).toBe(0);
     expect(await loadProgress(database)).toEqual(new Map());
     expect(readPlan(after.rows)).toEqual(readPlan(before.rows));
+  });
+});
+
+describe("dropping deletion markers every other device has", () => {
+  it("deletes the markers, keeps the plan, the node and the counter", async () => {
+    const { database } = await openTestDatabase();
+    await save(database, createExample);
+    const [removed] = (await loadPlan(database, createPredictableIds())).plan.activities;
+    const activity = requireValue(removed, "activity");
+    await save(database, (plan) => ({
+      ...plan,
+      activities: plan.activities.filter((each) => each.id !== activity.id),
+      blocks: plan.blocks.filter((block) => block.activityId !== activity.id),
+    }));
+    const before = await loadRows(database);
+    const blocks = before.rows.blocks
+      .values()
+      .filter((row) => row.existence.value.activityId === activity.id)
+      .map((row) => row.id)
+      .toArray();
+
+    expect(await dropMarkers(database, { activities: [activity.id], blocks })).toBe("dropped");
+
+    const after = await loadRows(database);
+    expect(after.rows.activities.has(activity.id)).toBe(false);
+    expect(blocks.some((id) => after.rows.blocks.has(id))).toBe(false);
+    expect(readPlan(after.rows)).toEqual(readPlan(before.rows));
+    expect(after.node).toEqual(before.node);
+    expect(after.counter).toBe(before.counter);
+  });
+
+  it("leaves a row that isn't deleted, whatever it's asked", async () => {
+    const { database } = await openTestDatabase();
+    await save(database, createExample);
+    const before = await loadRows(database);
+    const [activity] = before.rows.activities.keys();
+
+    expect(
+      await dropMarkers(database, { activities: [requireValue(activity, "activity")], blocks: [] }),
+    ).toBe("dropped");
+    expect(await loadRows(database)).toEqual(before);
   });
 });

@@ -31,6 +31,8 @@ import {
 import { admit, type OpenCode } from "./join/admit.ts";
 import { request } from "./join/request.ts";
 import type { PeerProgress } from "./protocol.ts";
+import * as marker from "./marker.ts";
+import type { Droppable } from "./marker.ts";
 
 const GROUP_ID = requireValue(parseGroupId("0123456789abcdef0123456789abcdef"), "group id");
 const NOW = Temporal.Instant.from("2026-11-30T08:00:00Z");
@@ -182,6 +184,11 @@ class MemoryKeeper implements Keeper {
   saveProgress(peer: DeviceKey, progress: PeerProgress): Promise<"saved"> {
     this.progress.set(peer, progress);
     return Promise.resolve("saved");
+  }
+
+  dropMarkers(markers: Droppable): Promise<"dropped"> {
+    this.stored = { ...this.stored, ...marker.drop(this.stored, markers) };
+    return Promise.resolve("dropped");
   }
 
   announce(): void {
@@ -374,6 +381,26 @@ describe("the sync engine", () => {
       expect(laptop.statuses.at(-1)).toBe("in-step");
     });
     expect(laptop.statuses).toContain("syncing");
+  });
+
+  it("deletes a deletion marker from storage once the other device has it", async () => {
+    const network = new Network();
+    const members = [phoneRow, laptopRow];
+    const phone = startDevice(network, phoneRow, createStored(workPlan, members));
+    const laptop = startDevice(network, laptopRow, createStored(workPlan, members));
+    await vi.waitFor(() => {
+      expect(laptop.statuses.at(-1)).toBe("in-step");
+    });
+    const workId = createActivity({ id: "work" }).id;
+
+    await phone.keeper.act(phone.key, 1_764_000_000_300, (plan) => ({ ...plan, activities: [] }));
+
+    await vi.waitFor(() => {
+      expect(phone.keeper.stored.rows.activities.has(workId)).toBe(false);
+      expect(laptop.keeper.stored.rows.activities.has(workId)).toBe(false);
+    });
+    expect(readNames(phone)).toEqual([]);
+    expect(readNames(laptop)).toEqual([]);
   });
 
   it("is alone while the other device is offline, and syncs once it's reached", async () => {

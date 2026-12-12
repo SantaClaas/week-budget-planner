@@ -139,6 +139,46 @@ export function noteAction(
   };
 }
 
+/** The rows the sender sent that came out of the merge as something else, as they are now. */
+const collectNotSenders = <Key, Row extends { readonly id: Key }>(
+  sent: readonly Row[],
+  after: ReadonlyMap<Key, Row>,
+  mergeRow: (first: Row, second: Row) => Row,
+): Row[] =>
+  sent
+    .values()
+    .flatMap((original) => {
+      const row = after.get(original.id);
+      return row !== undefined && mergeRow(original, row) !== original ? [row] : [];
+    })
+    .toArray();
+
+/**
+ * The rows a change carried that this device holds newer than the sender sent them: merged, they
+ * didn't come out as the sender's version, so the sender lacks what this device has. They count as
+ * this device's own again and go back to the sender, also when the merge changed nothing here. In
+ * steady syncing that only sends a row once more that was on its way already; but a device that
+ * dropped a deletion marker and then took in an older copy of the row, as from an import of an
+ * older file, would otherwise never hear of the newer one from a device that got it from there.
+ *
+ * @param after - The rows after the merge, from `merge()`.
+ * @param change - What the device sent, checked strictly.
+ * @returns The rows as they are after the merge, as a change.
+ */
+export function collectBehind(after: Rows, change: Change): Change {
+  const settings =
+    change.settings !== null && mergeSettings(change.settings, after.settings) !== change.settings
+      ? after.settings
+      : null;
+  return {
+    version: FORMAT_VERSION,
+    activities: collectNotSenders(change.activities, after.activities, mergeActivity),
+    blocks: collectNotSenders(change.blocks, after.blocks, mergeBlock),
+    settings,
+    devices: collectNotSenders(change.devices, after.devices, mergeDevice),
+  };
+}
+
 /**
  * Notes a merge of rows another device sent. A row that came out as the sender's version came from
  * it, so it isn't sent back there. A row that came out as neither side's, some registers from each,
@@ -200,6 +240,22 @@ export function noteMerge(
       origins.devices,
       findOrigin(collectById<DeviceKey, DeviceRow>(change.devices), mergeDevice),
     ),
+  };
+}
+
+/**
+ * Notes the rows `collectBehind` found as this device's own, at `counter`, so they go to every
+ * device, the one that sent the older version too.
+ */
+export function noteBehind(origins: Origins, behind: Change, counter: ChangeNumber): Origins {
+  const origin: Origin = { counter, sender: null };
+  const note = <Key>(held: ReadonlyMap<Key, Origin>, rows: readonly { readonly id: Key }[]) =>
+    new Map([...held, ...rows.values().map((row): [Key, Origin] => [row.id, origin])]);
+  return {
+    activities: note(origins.activities, behind.activities),
+    blocks: note(origins.blocks, behind.blocks),
+    settings: behind.settings === null ? origins.settings : origin,
+    devices: note(origins.devices, behind.devices),
   };
 }
 
