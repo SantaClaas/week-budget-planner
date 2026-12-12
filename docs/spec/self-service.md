@@ -80,12 +80,14 @@ Two devices speak over one connection of the transport, which has already proven
 | Message | Holds | The other side |
 | --- | --- | --- |
 | `Hello` | the protocol's version, the group's id, the sender's own counter, and how far the sender has the receiver's changes | checks the version and that the sender is on its device list, then sends `Rows` from that point |
-| `Rows` | rows, and the sender's counter value they bring the receiver up to | checks them strictly, merges them, notes how far it now has the sender's changes, and answers `Have` |
-| `Have` | the counter value the sender now has the receiver's changes up to | notes it |
+| `Rows` | rows, and the sender's counter value they bring the receiver up to; empty when only the counter moved | checks them strictly, merges them, notes how far it now has the sender's changes, and answers `Have` |
+| `Have` | the counter value the sender now has the receiver's changes up to | notes it, as how far the sender has confirmed this device's changes |
 | `Refused` | why: not in the group, or a newer version is needed | see [When a device is refused](#when-a-device-is-refused) |
 
-- **While two devices stay connected,** each sends `Rows` again whenever something changes on it.
+- **While two devices stay connected,** each sends `Rows` again whenever something changes on it, and empty `Rows` when only its counter moved, as after merging the other's rows, so that the other's `Have` confirms that counter too.
 - **A row isn't sent back to the device it came from.**
+- **A row that arrives older than the one held is sent back,** also when merging it changes nothing here: the sender evidently lacks it. That only happens in steady syncing when the newer one is already on its way, but after a device dropped a marker and then took in an older copy of the row, as from an import of an older file, it would otherwise never hear of the newer one from a device that got it from there.
+- **Only `Have` confirms.** What a `Hello` says the sender has can lower what it confirmed, as after it was restored, never raise it: a `Have` arrives after every row the sender sent before it on that connection, its device list among them, and a `Hello` before any of them (see [Deletion markers](#deletion-markers)).
 - **A device that says it has more of the other's changes than the other ever made** has outlived the other's data, for example after the other was restored from an old copy. The other then sends everything.
 - **A new device has nothing,** so it gets everything: the first `Rows` it receives is a snapshot.
 - **Nothing depends on order or on arriving once** (see [The idea](merge.md#the-idea) in [Merging changes](merge.md)). When a connection drops, the two say `Hello` again and continue.
@@ -131,7 +133,7 @@ Two devices speak over one connection of the transport, which has already proven
 - **How:** the device making the change asks the browser for the passkey with user verification. The challenge it signs is a hash of the change: the device's key, what happens to it, the group, and the stamp. The signature is stored in the membership register, so any device can check it at any time, also long after.
 - **A change that needs a proof and has none is refused whole,** like anything else that fails the strict check (see [What is received is checked](merge.md#what-is-received-is-checked) in [Merging changes](merge.md)).
 - **Turning this on is itself a change that any device in the group can make. Turning it off, or changing the passkeys, needs the passkey.** So the passkey protects from the moment it's set, not before: whoever holds an unlocked device of a group without one could set their own. That is one more reason to offer it when syncing is set up.
-- **A passkey works without a server.** The browser makes it and signs with it for the app's address; checking a signature needs only the public key. The checking is done by a maintained library in the Rust module, not by code of our own. To check when it's built: that such a library accepts a challenge it didn't issue itself.
+- **A passkey works without a server.** The browser makes it and signs with it for the app's address; checking a signature needs only the public key. The checking is done by a maintained library in the Rust module, not by code of our own. **Still open: no maintained Rust library offers to check an answer against a challenge it didn't make itself.** [webauthn-rs-core](https://crates.io/crates/webauthn-rs-core) (0.6) draws the challenge itself and keeps it in a state only it builds, short of decoding one from its serialized form; [webauthn_rp](https://crates.io/crates/webauthn_rp) (0.3) draws 128-bit challenges itself, too short for a hash of the change. Which way to go is decided on [SantaClaas/week-budget-planner#98](https://github.com/SantaClaas/week-budget-planner/issues/98) before the check is written.
 - **Why it's a choice:** a passkey prompt is one more thing to understand before two devices can sync, and some devices have no passkey that syncs to them. A person who wants only their phone and laptop in step may not want it. The app offers it when syncing is set up, and says what it guards against.
 
 **The risk that's left is accepted.** A stolen, unlocked device can read and change the plan until it's removed, and in a group without a passkey it can change the group too. The person is presumably still in control of their other devices, which hold the whole plan: they remove the stolen one, and in the worst case leave the group and make a new one with the devices they have.
@@ -205,9 +207,14 @@ sequenceDiagram
 
 - **No clock is involved,** and no device ever brings a deleted row back: while any device could still hold the row unmarked, the marker stays.
 - **A device that is gone holds it up.** Markers are then kept, which costs a little space and nothing else. The device list shows when each device last synced, and the app suggests removing one that hasn't for months. Once it's removed, it no longer counts.
-- **Temporary devices never count.**
+- **A temporary device counts while it's on the list,** since it may hold a row unmarked as well as any other device. Once it's taken off the list it no longer counts, and it's refused like any device that isn't on the list (see [A window that keeps nothing](#a-window-that-keeps-nothing)).
+- **A device on the list that this device doesn't know of yet,** because another device added it, can't hold a confirmation up. So a device only counts what another confirmed with `Have`, which arrives after that device's rows, the new device's row among them, and not what its `Hello` says (see [The messages](#the-messages)). The device that added the new one keeps its markers until the new one confirmed them.
+- **An activity's marker waits for every block that points at it,** deleted or not, since a block always travels with its activity's row.
 - **A device only knows what the others told it directly.** Where two devices are never online together and only meet through a third, each keeps the other's markers longer than it would need to. Passing on what one knows about a third is possible later, and isn't needed to be correct.
 - **A removed device that joins again** comes as a new one, and "add this device's activities" then means what it says: rows it still has come back, also ones deleted since.
+- **An older copy brought back,** by importing an older export or restoring a browser's data from a backup, brings back what it holds in the same way, rows deleted since among them, once their markers were dropped: nothing can tell those rows from new ones without keeping their ids. While a marker is kept, it still wins.
+- **Dropping a marker isn't a change.** It deletes the row here and nothing else: the counter and the clock stay, and no other device has to fetch anything.
+- **In code:** the rule is [`src/sync/marker.ts`](../../src/sync/marker.ts) (`findDroppable`, `drop`), which the state machine runs after each message and each change here, giving back `drop-markers`; the engine deletes them from storage under the save lock, where the step was made (`dropMarkers` in [`src/database/plan-repository.ts`](../../src/database/plan-repository.ts)). If that fails, they stay stored and are found again on the next step.
 
 With the mailbox the same rule works better still: it knows how far each device has read, and tells each one (see [Dropping deletion markers](sync.md#dropping-deletion-markers) in [The sync protocol](sync.md)).
 
@@ -220,7 +227,7 @@ With the mailbox the same rule works better still: it knows how far each device 
 A window without the database, such as a private one, can join for as long as it's open (see [The limited storage levels](merge.md#the-limited-storage-levels) in [Merging changes](merge.md)):
 
 - **It's added like any device,** by the code, and its row says it's temporary.
-- **It doesn't count** for dropping deletion markers.
+- **It counts** for dropping deletion markers while it's on the list, like any other device (see [Deletion markers](#deletion-markers)).
 - **Its row is taken off the list** by any device that hasn't seen it for a day. It holds nothing the others don't have once it has synced, and what it hadn't sent when it closed is lost.
 
 ## What the relay learns
@@ -250,11 +257,12 @@ Only the steps; the screens are [SantaClaas/week-budget-planner#99](https://gith
 
 **Each device's side of the protocol is a pure state machine** (see [The two state machines](sync.md#the-two-state-machines) in [The sync protocol](sync.md)): messages, time and "something changed here" in; messages, rows to merge and things to store out. The simulation builds on the merge's (see [Tests](merge.md#tests) in [Merging changes](merge.md)):
 
-- **Several devices that are never all online together,** connections that drop at every point, and devices that are added, removed and restored from an old copy, with a seeded scheduler.
+- **Several devices that are never all online together,** connections that drop at every point, and devices that are added, removed and restored from an old copy, with a seeded scheduler. Half the runs connect the devices only along a chain, so some never meet; the other half connect every device with every other, as the app does, so markers get dropped and a device added on one meets the others.
 - **What must hold:**
   - a change made on one device reaches every device that stays in the group and is ever online with one that has it;
   - devices that have exchanged everything show the same plan;
-  - a deleted row never comes back, whenever markers are dropped;
+  - a deleted row never comes back, whenever markers are dropped, unless an older copy brought it back (see [Deletion markers](#deletion-markers));
+  - devices that have exchanged everything hold the same rows, apart from markers some of them have dropped;
   - a removed device gets nothing new from a device that has heard of the removal;
   - with a passkey on the group, a membership change without its proof changes no device's list.
 - **The proof's checks,** with what they accept and each thing they refuse.

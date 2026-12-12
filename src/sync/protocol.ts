@@ -13,6 +13,7 @@ import {
 } from "../merge/index.ts";
 import type { Stamp } from "../merge/stamp/index.ts";
 import type { GroupId } from "./group.ts";
+import * as marker from "./marker.ts";
 import {
   PROTOCOL_VERSION,
   parseMessage,
@@ -24,8 +25,10 @@ import {
 } from "./message.ts";
 import {
   NO_CHANGE,
+  collectBehind,
   collectSince,
   incrementChangeNumber,
+  noteBehind,
   noteMerge,
   type ChangeNumber,
   type Origins,
@@ -101,6 +104,8 @@ export type ProtocolEffect =
       readonly sender: DeviceKey;
     }
   | { readonly type: "persist-progress"; readonly peer: DeviceKey; readonly progress: PeerProgress }
+  /** Deletion markers every other device has, to delete from storage (see ./marker.ts). */
+  | { readonly type: "drop-markers"; readonly markers: marker.Droppable }
   | { readonly type: "sync-disabled"; readonly reason: "removed" }
   | { readonly type: "reload-needed" };
 
@@ -162,6 +167,27 @@ function collectChangedRows<Key extends string, Row extends { readonly id: Key }
     .map(([, row]) => row)
     .toArray()
     .toSorted((first, second) => (first.id < second.id ? -1 : 1));
+}
+
+/** Both lists' rows, each once, the second's where both hold one, sorted by id. */
+const combineRows = <Row extends { readonly id: string }>(
+  first: readonly Row[],
+  second: readonly Row[],
+): Row[] =>
+  new Map([...first, ...second].values().map((row): [string, Row] => [row.id, row]))
+    .values()
+    .toArray()
+    .toSorted((left, right) => (left.id < right.id ? -1 : 1));
+
+/** Both changes' rows, each once, sorted by id: the rows of a write and of `collectBehind`. */
+function combineChanges(first: Change, second: Change): Change {
+  return {
+    version: FORMAT_VERSION,
+    activities: combineRows(first.activities, second.activities),
+    blocks: combineRows(first.blocks, second.blocks),
+    settings: first.settings ?? second.settings,
+    devices: combineRows(first.devices, second.devices),
+  };
 }
 
 /** The minimal change holding only the post-merge rows that differ from `before`. */
@@ -232,8 +258,12 @@ function updatePeers(
 
     if (!shouldPushRows || connection.phase !== "ready") continue;
 
+    // Rows go when something is owed, and also, empty, when only the counter moved, as after a
+    // merge of the peer's own rows: its `Have` then confirms this device's counter, which dropping
+    // deletion markers waits for.
+    if (connection.sentUpTo >= state.counter) continue;
+
     const owed = collectSince(state.rows, state.origins, connection.sentUpTo, peer);
-    if (!isNonEmptyChange(owed)) continue;
 
     peers.set(peer, { phase: "ready", sentUpTo: state.counter });
     effects.push({
@@ -311,9 +341,15 @@ function handleHello(
   // side misses rows that originally came from the other.
   const isPeerOutlivingUs = message.received > connection.helloCounter;
   const isPeerRolledBack = message.counter < current.received;
+  const since = isPeerOutlivingUs ? NO_CHANGE : message.received;
+  // What the peer says it has only lowers what it has confirmed, as after it was restored. Only
+  // its `Have` raises it: that arrives after every row the peer sent before it on this connection,
+  // its device list among them, so a device added there that this one doesn't know of yet is on
+  // the list before a deletion marker can be dropped for everyone (see ./marker.ts). Its `Hello`
+  // arrives before any of them.
   const nextProgress: PeerProgress = {
     received: isPeerRolledBack ? NO_CHANGE : current.received,
-    delivered: isPeerOutlivingUs ? NO_CHANGE : message.received,
+    delivered: since < current.delivered ? since : current.delivered,
   };
   const progress = new Map(state.progress);
   const effects: ProtocolEffect[] = [];
@@ -322,12 +358,13 @@ function handleHello(
     effects.push({ type: "persist-progress", peer, progress: nextProgress });
   }
 
-  const shouldSendSnapshot =
-    isPeerOutlivingUs || isPeerRolledBack || nextProgress.delivered === NO_CHANGE;
+  const shouldSendSnapshot = isPeerOutlivingUs || isPeerRolledBack || since === NO_CHANGE;
   const change = shouldSendSnapshot
     ? takeSnapshot(state.rows)
-    : collectSince(state.rows, state.origins, nextProgress.delivered, peer);
-  if (isNonEmptyChange(change)) {
+    : collectSince(state.rows, state.origins, since, peer);
+  // Empty rows go too while the peer hasn't confirmed this device's counter, so that its `Have`
+  // does.
+  if (isNonEmptyChange(change) || nextProgress.delivered < state.counter) {
     effects.push({
       type: "send",
       peer,
@@ -351,13 +388,18 @@ function handleRows(
   if (connection.phase !== "ready") return closePeer(state, peer);
 
   const merged = merge(state.rows, message.change);
-  const written = collectWritten(state.rows, merged);
+  const behind = collectBehind(merged, message.change);
+  const written = combineChanges(collectWritten(state.rows, merged), behind);
   const hasChanged = isNonEmptyChange(written);
   const effects: ProtocolEffect[] = [];
   let nextState = state;
   if (hasChanged) {
     const counter = advanceCounter(state.counter);
-    const origins = noteMerge(state.rows, merged, message.change, state.origins, counter, peer);
+    const origins = noteBehind(
+      noteMerge(state.rows, merged, message.change, state.origins, counter, peer),
+      behind,
+      counter,
+    );
     nextState = { ...state, rows: merged, origins, counter };
     effects.push({
       type: "persist-merge",
@@ -498,6 +540,23 @@ export function createProtocolState(initial: {
   };
 }
 
+/**
+ * Drops the deletion markers every other device in the group has, after a step that may have
+ * changed the rows, the list or what the others confirmed.
+ */
+function dropMarkers(result: StepResult): StepResult {
+  const { state } = result;
+  if (state.status === "removed") return result;
+
+  const markers = marker.findDroppable(state);
+  if (marker.isNothing(markers)) return result;
+
+  return {
+    state: { ...state, ...marker.drop(state, markers) },
+    effects: [...result.effects, { type: "drop-markers", markers }],
+  };
+}
+
 /** Advances the pure self-service sync state machine by one input. */
 export function stepProtocol(state: ProtocolState, input: ProtocolInput): StepResult {
   let result: StepResult;
@@ -509,10 +568,10 @@ export function stepProtocol(state: ProtocolState, input: ProtocolInput): StepRe
       result = handleDisconnected(state, input.peer);
       break;
     case "received":
-      result = handleReceived(state, input.peer, input.message);
+      result = dropMarkers(handleReceived(state, input.peer, input.message));
       break;
     case "local-change":
-      result = handleLocalChange(state, input.rows, input.origins, input.counter);
+      result = dropMarkers(handleLocalChange(state, input.rows, input.origins, input.counter));
       break;
   }
 

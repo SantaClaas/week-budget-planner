@@ -10,11 +10,13 @@ import { createEmptyPlan, type Plan } from "../plan/index.ts";
 import { createActivity, createBlock } from "../plan/test-data.ts";
 import {
   NO_CHANGE,
+  collectBehind,
   collectSince,
   createEmptyOrigins,
   findLatestChange,
   incrementChangeNumber,
   noteAction,
+  noteBehind,
   noteMerge,
   parseChangeNumber,
   type ChangeNumber,
@@ -110,6 +112,13 @@ const recolorWork = (shown: Plan): Plan => ({
     activity.id === "work" ? { ...activity, hue: createActivity({ hue: 152 }).hue } : activity,
   ),
 });
+
+const startDayAt =
+  (hour: number) =>
+  (shown: Plan): Plan => ({
+    ...shown,
+    dayHours: { start: sanitizeDayStart(hour), end: shown.dayHours.end },
+  });
 
 const listIds = (change: Change) => ({
   activities: change.activities.map((row) => row.id),
@@ -286,6 +295,60 @@ describe("noting a merge", () => {
     );
     expect(origins.settings).toEqual({ counter: 4, sender: phone });
     expect(origins.devices.get(device.id)).toEqual({ counter: 4, sender: phone });
+  });
+});
+
+describe("finding what the sender sent older than this device holds", () => {
+  it("finds the rows that didn't come out as the sender's version, as they are now", () => {
+    const sender = createTestDevice(phone, convertPlan(plan));
+    const receiver = createTestDevice(laptop, convertPlan(plan));
+    act(receiver, 1_763_200_000_005, renameWork("Job"));
+    act(sender, 1_763_200_000_000, moveBlock("1", 0));
+    const change = collectSince(sender.rows, sender.origins, NO_CHANGE, laptop);
+    const merged = merge(receiver.rows, change);
+
+    // The block came out as the phone sent it; its activity, sent along, is the laptop's newer one.
+    const behind = collectBehind(merged, change);
+    expect(listIds(behind)).toEqual({
+      activities: ["work"],
+      blocks: [],
+      settings: false,
+      devices: [],
+    });
+    expect(behind.activities[0]?.name.value).toBe("Job");
+  });
+
+  it("finds the settings only when they're newer here than sent", () => {
+    const sender = createTestDevice(phone, convertPlan(plan));
+    const receiver = createTestDevice(laptop, convertPlan(plan));
+    act(sender, 1_763_200_000_000, startDayAt(6));
+    const sent = takeSnapshot(sender.rows);
+
+    expect(collectBehind(merge(receiver.rows, sent), sent).settings).toBeNull();
+
+    act(receiver, 1_763_200_000_005, startDayAt(9));
+    expect(collectBehind(merge(receiver.rows, sent), sent).settings).toEqual(
+      receiver.rows.settings,
+    );
+  });
+
+  it("notes what it found as this device's own, so it goes back to the sender too", () => {
+    const receiver = createTestDevice(laptop, convertPlan(plan));
+    act(receiver, 1_763_200_000_005, renameWork("Job"));
+    const behind = takeSnapshot(receiver.rows);
+    const counter = createChangeNumber(7);
+    const noted = noteBehind(
+      receiver.origins,
+      { ...behind, blocks: [], devices: [], settings: null },
+      counter,
+    );
+
+    expect(noted.activities.get(requireValue(plan.activities[0], "activity").id)).toEqual({
+      counter,
+      sender: null,
+    });
+    expect(noted.settings).toEqual(receiver.origins.settings);
+    expect(noted.blocks).toEqual(receiver.origins.blocks);
   });
 });
 

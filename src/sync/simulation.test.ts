@@ -190,11 +190,84 @@ function performRandomEdit(
   };
 }
 
+/** What an activity's and a block's row have in common: an id, and whether it's deleted. */
+type MarkedRow = {
+  readonly id: string;
+  readonly existence: { readonly value: { readonly isDeleted: boolean } };
+};
+
+/**
+ * The ids of the rows a restored copy holds as they were before: alive where they're deleted now or
+ * gone, or a marker older than the one held now.
+ */
+const listOlder = (
+  held: ReadonlyMap<string, MarkedRow>,
+  restored: ReadonlyMap<string, MarkedRow>,
+): string[] =>
+  restored
+    .entries()
+    .filter(([id, row]) => {
+      const current = held.get(id);
+      if (current === undefined) return true;
+
+      return !isDeepStrictEqual(current, row) && current.existence.value.isDeleted;
+    })
+    .map(([id]) => id)
+    .toArray();
+
+/** The ids of every activity and block row that isn't deleted. */
+const listLiveIds = (rows: Rows): Set<string> =>
+  new Set(
+    [...rows.activities.values(), ...rows.blocks.values()]
+      .values()
+      .filter((row) => !row.existence.value.isDeleted)
+      .map((row) => row.id),
+  );
+
+/**
+ * The first id that one device holds differently from another: a row both hold must be the same,
+ * and a row only the first holds must be a deletion marker the other has dropped.
+ */
+function findOneSided(
+  one: ReadonlyMap<string, MarkedRow>,
+  other: ReadonlyMap<string, MarkedRow>,
+): string | undefined {
+  for (const [id, row] of one) {
+    const held = other.get(id);
+    if (held === undefined) {
+      if (!row.existence.value.isDeleted) return id;
+
+      continue;
+    }
+
+    if (!isDeepStrictEqual(row, held)) return id;
+  }
+
+  return undefined;
+}
+
+/** Where two devices' rows differ, if anywhere, beyond markers one has dropped. */
+function findRowDifference(first: Rows, second: Rows): string | undefined {
+  if (!isDeepStrictEqual(first.settings, second.settings)) return "settings";
+
+  if (!isDeepStrictEqual(first.devices, second.devices)) return "devices";
+
+  return (
+    findOneSided(first.activities, second.activities) ??
+    findOneSided(second.activities, first.activities) ??
+    findOneSided(first.blocks, second.blocks) ??
+    findOneSided(second.blocks, first.blocks)
+  );
+}
+
 /** Runs one seeded simulation and returns every broken invariant, empty when all hold. */
 function runSimulation(seed: number): string[] {
   const random = createRandom(seed);
   const initialCount = random.pickInteger(3, 5);
   const steps = random.pickInteger(50, 120);
+  // Half the runs connect every device with every other, as the app does, so deletion markers get
+  // dropped and a device added on one can meet the others; the rest only along a chain.
+  const isMesh = random.isChance(0.5);
   let now = START;
   let idCounter = 0;
   const createId = (prefix: "a" | "b"): string => `${prefix}${String(++idCounter)}`;
@@ -251,7 +324,17 @@ function runSimulation(seed: number): string[] {
     if (left !== undefined && right !== undefined) allowedPairs.push([left, right]);
   }
 
+  if (isMesh) {
+    for (const [index, left] of deviceOrder.entries()) {
+      for (const right of deviceOrder.slice(index + 2)) allowedPairs.push([left, right]);
+    }
+  }
+
   const wires = new Map<string, [Wire, Wire]>();
+  /** Every row whose deletion marker some device dropped. */
+  const droppedIds = new Set<string>();
+  /** Rows a restored copy held as they were before: alive, or an older marker. */
+  const restoredIds = new Set<string>();
 
   const disconnectPair = (firstKey: DeviceKey, secondKey: DeviceKey) => {
     const pairKey = formatPair(firstKey, secondKey);
@@ -276,6 +359,12 @@ function runSimulation(seed: number): string[] {
           sender.clock = advance(sender.clock, effect.latestStamp);
           break;
         }
+        case "drop-markers":
+          for (const id of [...effect.markers.activities, ...effect.markers.blocks]) {
+            droppedIds.add(id);
+          }
+
+          break;
         case "persist-progress":
         case "sync-disabled":
         case "reload-needed":
@@ -498,6 +587,16 @@ function runSimulation(seed: number): string[] {
 
       for (const peer of device.state.peers.keys()) disconnectPair(device.key, peer);
 
+      // Restoring an older copy is the person bringing back what it holds, rows deleted since
+      // among them, as a device that joins again with its activities does (see Deletion markers in
+      // docs/spec/self-service.md). Once markers are dropped, nothing can tell those rows from new
+      // ones.
+      const older = [
+        ...listOlder(device.state.rows.activities, copy.rows.activities),
+        ...listOlder(device.state.rows.blocks, copy.rows.blocks),
+      ];
+      for (const id of older) restoredIds.add(id);
+
       if (random.isChance(0.5)) {
         // Raw disk rollback (see The messages in docs/spec/self-service.md): counter and progress
         // revert to the saved copy, then reconnect to active neighbors so outlived counters trigger
@@ -572,9 +671,16 @@ function runSimulation(seed: number): string[] {
 
       // Don't remove a device if it is the sole surviving holder of an earlier removal record.
       const leaves = active.filter((device) => {
-        if ((counts.get(device.key) ?? 0) > 1) return false;
+        if (!isMesh && (counts.get(device.key) ?? 0) > 1) return false;
 
         const others = active.filter((other) => other.key !== device.key);
+        // With everyone connected, a device it added may know nobody else yet: only while every
+        // other device knows every other may one go, so nobody is cut off.
+        const isEveryoneKnown = others.every((other) =>
+          others.every((each) => other.state.rows.devices.has(each.key)),
+        );
+        if (isMesh && !isEveryoneKnown) return false;
+
         for (const [key, row] of device.state.rows.devices) {
           if (row.membership.value.status !== "removed") continue;
 
@@ -646,6 +752,13 @@ function runSimulation(seed: number): string[] {
     devices.set(addedRow.id, joined);
     deviceOrder.push(addedRow.id);
     allowedPairs.push([sponsor.key, addedRow.id]);
+    if (isMesh) {
+      for (const other of listActiveDevices()) {
+        if (other.key !== sponsor.key && other.key !== addedRow.id) {
+          allowedPairs.push([other.key, addedRow.id]);
+        }
+      }
+    }
   }
 
   // Drain remaining messages, then run pairwise sync rounds across the surviving edges until
@@ -680,9 +793,20 @@ function runSimulation(seed: number): string[] {
       );
     }
 
-    if (!isDeepStrictEqual(device.state.rows, reference.state.rows)) {
+    const difference = findRowDifference(device.state.rows, reference.state.rows);
+    if (difference !== undefined) {
       problems.push(
-        `Seed ${String(seed)}: rows on ${device.key.slice(0, 4)} diverged from ${reference.key.slice(0, 4)}.`,
+        `Seed ${String(seed)}: rows on ${device.key.slice(0, 4)} diverged from ${reference.key.slice(0, 4)} at ${difference}.`,
+      );
+    }
+  }
+
+  // No row whose marker a device dropped is alive again anywhere, unless a restored copy brought it.
+  for (const device of survivors) {
+    const back = listLiveIds(device.state.rows).intersection(droppedIds).difference(restoredIds);
+    for (const id of back) {
+      problems.push(
+        `Seed ${String(seed)}: deleted row ${id} came back on ${device.key.slice(0, 4)}.`,
       );
     }
   }

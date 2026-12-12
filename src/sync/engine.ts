@@ -8,6 +8,7 @@ import type { DeviceKey } from "../device/index.ts";
 import type { Change, Rows } from "../merge/index.ts";
 import type { Result } from "../result.ts";
 import type { GroupId } from "./group.ts";
+import type { Droppable } from "./marker.ts";
 import type { Message } from "./message.ts";
 import { NO_CHANGE, collectSince, type ChangeNumber, type Origins } from "./origin.ts";
 import {
@@ -68,6 +69,11 @@ export type Keeper = {
   /** Saves a merge. Only called inside `hold`. */
   saveMerge(merged: Merged, now: Temporal.Instant): Promise<"saved">;
   saveProgress(peer: DeviceKey, progress: PeerProgress): Promise<"saved">;
+  /**
+   * Deletes the deletion markers every other device has, which the rows as stored still hold. Only
+   * called inside `hold`.
+   */
+  dropMarkers(markers: Droppable): Promise<"dropped">;
   /** Tells every tab that the plan changed, as a save in another tab does. */
   announce(): void;
   /**
@@ -305,7 +311,8 @@ export function start(options: EngineOptions): Engine {
         await keeper.saveProgress(effect.peer, effect.progress);
         break;
       case "persist-merge":
-        // Saved under the hold where the merge was made, before the other effects.
+      case "drop-markers":
+        // Saved under the hold where the step was made, before the other effects.
         break;
       case "sync-disabled":
         // The state machine's status says "removed", which reportStatus reads.
@@ -332,9 +339,35 @@ export function start(options: EngineOptions): Engine {
     for (const effect of step({ type: "disconnected", peer })) void applyEffect(effect);
   }
 
+  /**
+   * Deletes the markers a step dropped from the rows as stored, inside the keeper's hold. If that
+   * fails, they stay stored, and the state machine finds them again once it's brought up to the
+   * stored rows, so nothing is lost but the space for now.
+   */
+  async function keepDropped(effects: readonly ProtocolEffect[]): Promise<void> {
+    for (const effect of effects) {
+      if (effect.type !== "drop-markers") continue;
+
+      try {
+        // oxlint-disable-next-line no-await-in-loop -- one step drops markers at most once.
+        await keeper.dropMarkers(effect.markers);
+      } catch (error) {
+        console.error("[sync] deletion markers couldn't be dropped", error);
+      }
+    }
+  }
+
   /** Brings the state machine up to the rows as stored: a save made since is sent on. */
   const updateFromStored = (stored: Stored): readonly ProtocolEffect[] =>
     step({ type: "local-change", ...stored });
+
+  /** Brings the state machine up to the rows as stored, under the keeper's hold. */
+  const refresh = (): Promise<readonly ProtocolEffect[]> =>
+    keeper.hold(async (stored) => {
+      const effects = updateFromStored(stored);
+      await keepDropped(effects);
+      return effects;
+    });
 
   /**
    * Feeds a received message to the state machine on the rows as stored, holding them so no save
@@ -344,10 +377,14 @@ export function start(options: EngineOptions): Engine {
   async function receive(peer: DeviceKey, message: unknown): Promise<void> {
     const after = await keeper.hold(async (stored) => {
       const refreshed = updateFromStored(stored);
+      await keepDropped(refreshed);
       const before = state;
       const effects = step({ type: "received", peer, message });
       const merged = effects.find((effect): effect is Merged => effect.type === "persist-merge");
-      if (merged === undefined) return [...refreshed, ...effects];
+      if (merged === undefined) {
+        await keepDropped(effects);
+        return [...refreshed, ...effects];
+      }
 
       let saved: "saved" | "failed";
       try {
@@ -357,7 +394,10 @@ export function start(options: EngineOptions): Engine {
         saved = "failed";
       }
 
-      if (saved === "saved") return [...refreshed, ...effects];
+      if (saved === "saved") {
+        await keepDropped(effects);
+        return [...refreshed, ...effects];
+      }
 
       state = before;
       return [...refreshed, { type: "close", peer } satisfies ProtocolEffect];
@@ -432,7 +472,7 @@ export function start(options: EngineOptions): Engine {
     }
 
     runInOrder(async () => {
-      const effects = await keeper.hold((stored) => Promise.resolve(updateFromStored(stored)));
+      const effects = await refresh();
       await applyEffects(effects);
       take(peer, channel, peer);
     });
@@ -549,7 +589,7 @@ export function start(options: EngineOptions): Engine {
   const stopRepeating = options.repeat(options.retryInterval, reach);
   const stopListening = keeper.onLocalChange(() => {
     runInOrder(async () => {
-      const effects = await keeper.hold((stored) => Promise.resolve(updateFromStored(stored)));
+      const effects = await refresh();
       await applyEffects(effects);
     });
   });
