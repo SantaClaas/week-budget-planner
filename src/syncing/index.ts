@@ -380,15 +380,17 @@ async function turnOff(): Promise<Result<"turned-off", "unavailable" | "newer-ve
  * later.
  */
 async function endRun(ran: "stopped" | "off" | "removed", options: Options): Promise<"ended"> {
+  if (ran === "removed") {
+    const turnedOff = await turnOff();
+    // The vault still holding the group, the next start is refused again and turns off again.
+    if (turnedOff !== "turned-off") console.error("[syncing] couldn't turn syncing off", turnedOff);
+  }
+
+  // Only now may this tab start again, so a start can't run while the vault is being emptied.
   if (started === options.signal) started = undefined;
 
-  if (ran !== "removed") return "ended";
+  if (ran === "removed") options.onStatus(ran);
 
-  const turnedOff = await turnOff();
-  // The vault still holding the group, the next start is refused again and turns off again.
-  if (turnedOff !== "turned-off") console.error("[syncing] couldn't turn syncing off", turnedOff);
-
-  options.onStatus(ran);
   return "ended";
 }
 
