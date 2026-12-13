@@ -52,3 +52,16 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: Bump
+
+  # The Python SDK used by the pull request review workflow (.github/review/requirements.txt).
+  - package-ecosystem: pip
+    directory: /.github/review
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      review-sdk:
+        patterns: ["*"]
+    commit-message:
+      prefix: Bump
