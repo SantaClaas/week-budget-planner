@@ -201,6 +201,8 @@ function readSponsor(options: EngineOptions): { sponsor?: DeviceKey } {
 export function start(options: EngineOptions): Engine {
   const { self, link, keeper } = options;
   const connections = new Map<DeviceKey, Connection>();
+  /** Connections to devices told they're not in the group, until those devices close them. */
+  const refusing = new Set<Connection>();
   const attempts = new Set<DeviceKey>();
   let state: ProtocolState | undefined;
   let status: EngineStatus | undefined;
@@ -254,9 +256,11 @@ export function start(options: EngineOptions): Engine {
       return;
     }
 
+    refusing.add(connection);
     const closeAfterRefusal = async (): Promise<"closed"> => {
       await connection.outbox;
       await connection.ended;
+      refusing.delete(connection);
       await connection.channel.close();
       return "closed";
     };
@@ -419,19 +423,30 @@ export function start(options: EngineOptions): Engine {
     reportStatus();
   }
 
-  /** Reads messages until the connection ends, handing each to the queue. */
+  /**
+   * Reads messages until the connection ends, handing each to the queue. On a connection to a device
+   * told it's not in the group, it goes on reading, and drops what arrives, until that device
+   * closes it or the wait runs out: a message the device sent before it read the refusal is still
+   * on its way, and closing as it arrives could drop the refusal before the device reads it.
+   */
   async function readMessages(peer: DeviceKey, connection: Connection): Promise<void> {
     for (;;) {
-      if (isStopped || connections.get(peer) !== connection) return;
+      if (isStopped) return;
+
+      if (connections.get(peer) !== connection && !connection.isRefused) return;
 
       // oxlint-disable-next-line no-await-in-loop -- messages are read one after another, in order.
       const received = await connection.channel.receive(options.waitTimeout);
+      const isCurrent = connections.get(peer) === connection;
       if (received === "closed" || received === "newer-version") {
-        runInOrder(() => endConnection(peer, connection, received));
+        if (isCurrent) runInOrder(() => endConnection(peer, connection, received));
+
         return;
       }
 
-      if (received !== "timeout") runInOrder(() => receive(peer, received.message));
+      if (received === "timeout" && !isCurrent) return;
+
+      if (received !== "timeout" && isCurrent) runInOrder(() => receive(peer, received.message));
     }
   }
 
@@ -508,12 +523,9 @@ export function start(options: EngineOptions): Engine {
     connections.set(peer, connection);
     const effects = step({ type: "connected", peer });
     void applyEffects(effects);
-    if (connections.get(peer) === connection) {
-      void listen(peer, connection);
-      return;
-    }
-
-    connection.end();
+    // Listens even when the effects let the connection go already: a refused device's connection
+    // stays open until it closed it (see readMessages).
+    void listen(peer, connection);
   }
 
   async function attempt(peer: DeviceKey): Promise<void> {
@@ -601,8 +613,10 @@ export function start(options: EngineOptions): Engine {
       stopRepeating();
       stopListening();
       await queue;
-      await Promise.all(connections.values().map((connection) => connection.channel.close()));
+      const open = [...connections.values(), ...refusing];
+      await Promise.all(open.map((connection) => connection.channel.close()));
       connections.clear();
+      refusing.clear();
       return "stopped";
     },
   };
