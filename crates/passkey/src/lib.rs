@@ -67,6 +67,9 @@ pub enum Refused {
     /// The person wasn't verified.
     #[error("the person wasn't verified")]
     NotVerified,
+    /// The authenticator says the passkey is backed up but can't be.
+    #[error("the passkey is backed up without being eligible for it")]
+    InconsistentBackup,
     /// The signature doesn't match the key and the signed data, or isn't one of the key's
     /// algorithm.
     #[error("the signature doesn't match")]

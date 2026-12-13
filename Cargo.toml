@@ -50,8 +50,8 @@ n0-error = "=1.0.3"
 n0-future = "=0.3.2"
 # P-256 passkey signatures (ES256, COSE algorithm -7), the algorithm nearly every passkey uses
 # (crates/passkey), from RustCrypto, whose sha2 and ed25519 crates are already in the tree. Only
-# ECDSA verifying and reading the key as SubjectPublicKeyInfo. Why our own check on RustCrypto rather
-# than a WebAuthn library: see Who may change the group in docs/spec/self-service.md.
+# ECDSA verifying, from the point crates/passkey/src/key.rs reads. Why our own check on RustCrypto
+# rather than a WebAuthn library: see Who may change the group in docs/spec/self-service.md.
 p256 = { version = "=0.14.0", default-features = false, features = ["ecdsa"] }
 # The sync protocol's wire format (see The envelope in docs/spec/sync.md): postcard's 1.0 wire
 # format, which iroh-relay already uses, at the version it uses.

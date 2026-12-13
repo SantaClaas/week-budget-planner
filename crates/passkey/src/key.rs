@@ -14,9 +14,78 @@ const ED25519_HEADER: [u8; 12] = [
     0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00,
 ];
 
+/// The tag SEC 1 puts before an uncompressed point's x and y.
+const UNCOMPRESSED: u8 = 0x04;
+/// The field prime of Curve25519, 2^255 - 19, little-endian, as Ed25519 writes y.
+const ED25519_PRIME: [u8; 32] = [
+    0xed, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f,
+];
+/// The encodings of Ed25519's eight points of small order, with the "negative zero" twins of the
+/// two whose x is zero (libsodium's list). A key or a signature's R among them proves nothing: a
+/// small-order key with R the identity and S zero "signs" every message under a check that isn't
+/// strict. Every provider refuses them, so all of them agree on which answers hold.
+pub(crate) const ED25519_SMALL_ORDER: [[u8; 32]; 10] = [
+    // The identity, order 1, and its twin.
+    [
+        0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0,
+    ],
+    [
+        0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0x80,
+    ],
+    // Order 2, y = p - 1, and its twin.
+    [
+        0xec, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+        0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+        0xff, 0x7f,
+    ],
+    [
+        0xec, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+        0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+        0xff, 0xff,
+    ],
+    // Order 4, y = 0.
+    [0; 32],
+    [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0x80,
+    ],
+    // Order 8.
+    [
+        0xc7, 0x17, 0x6a, 0x70, 0x3d, 0x4d, 0xd8, 0x4f, 0xba, 0x3c, 0x0b, 0x76, 0x0d, 0x10, 0x67,
+        0x0f, 0x2a, 0x20, 0x53, 0xfa, 0x2c, 0x39, 0xcc, 0xc6, 0x4e, 0xc7, 0xfd, 0x77, 0x92, 0xac,
+        0x03, 0x7a,
+    ],
+    [
+        0xc7, 0x17, 0x6a, 0x70, 0x3d, 0x4d, 0xd8, 0x4f, 0xba, 0x3c, 0x0b, 0x76, 0x0d, 0x10, 0x67,
+        0x0f, 0x2a, 0x20, 0x53, 0xfa, 0x2c, 0x39, 0xcc, 0xc6, 0x4e, 0xc7, 0xfd, 0x77, 0x92, 0xac,
+        0x03, 0xfa,
+    ],
+    [
+        0x26, 0xe8, 0x95, 0x8f, 0xc2, 0xb2, 0x27, 0xb0, 0x45, 0xc3, 0xf4, 0x89, 0xf2, 0xef, 0x98,
+        0xf0, 0xd5, 0xdf, 0xac, 0x05, 0xd3, 0xc6, 0x33, 0x39, 0xb1, 0x38, 0x02, 0x88, 0x6d, 0x53,
+        0xfc, 0x05,
+    ],
+    [
+        0x26, 0xe8, 0x95, 0x8f, 0xc2, 0xb2, 0x27, 0xb0, 0x45, 0xc3, 0xf4, 0x89, 0xf2, 0xef, 0x98,
+        0xf0, 0xd5, 0xdf, 0xac, 0x05, 0xd3, 0xc6, 0x33, 0x39, 0xb1, 0x38, 0x02, 0x88, 0x6d, 0x53,
+        0xfc, 0x85,
+    ],
+];
+
+/// Whether 32 bytes encode y below the field prime, as RFC 8032 5.1.3 asks: the top bit is x's
+/// sign, so it's left out. Compared from the most significant byte down.
+fn is_canonical(encoded: &[u8; 32]) -> bool {
+    let mut without_sign = *encoded;
+    without_sign[31] &= 0x7f;
+    without_sign.iter().rev().lt(ED25519_PRIME.iter().rev())
+}
+
 /// The signature algorithms the check takes, by their COSE numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Algorithm {
+pub(crate) enum Algorithm {
     /// ECDSA on P-256 with SHA-256, COSE -7, with the signature in DER as WebAuthn sends it.
     /// Nearly every passkey uses it.
     Es256,
@@ -35,8 +104,8 @@ impl Algorithm {
     }
 }
 
-/// An uncompressed P-256 point, as SEC 1 and X9.62 write it: `0x04`, then x and y. Whether it's on
-/// the curve is the provider's to check.
+/// An uncompressed P-256 point, as SEC 1 and X9.62 write it: `0x04`, then x and y. Only made with
+/// that tag; whether it's on the curve is the provider's to check.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct P256Point([u8; 65]);
 
@@ -48,8 +117,8 @@ impl P256Point {
     }
 }
 
-/// An Ed25519 public key's 32 bytes (RFC 8032): a compressed point. Whether it's a point on the curve is the provider's
-/// to check.
+/// An Ed25519 public key's 32 bytes (RFC 8032): a compressed point. Only made from a canonical
+/// encoding that isn't one of small order; whether it's on the curve is the provider's to check.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ed25519Point([u8; 32]);
 
@@ -61,7 +130,7 @@ impl Ed25519Point {
     }
 }
 
-/// A public key of one of the [`Algorithm`]s.
+/// A public key of one of the algorithms the check takes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Public {
     Es256(P256Point),
@@ -70,18 +139,21 @@ pub enum Public {
 
 impl Public {
     /// Reads the key the browser gave as `SubjectPublicKeyInfo`, for the algorithm it reported, or
-    /// `None` when it isn't that algorithm's header followed by a key of its length.
+    /// `None` when it isn't that algorithm's header followed by a key of its length, a P-256 point
+    /// without its tag, or an Ed25519 key that isn't canonical or is of small order.
     pub(crate) fn read(algorithm: Algorithm, public_key: &[u8]) -> Option<Self> {
         match algorithm {
             Algorithm::Es256 => public_key
                 .strip_prefix(P256_HEADER.as_slice())?
                 .try_into()
                 .ok()
+                .filter(|point: &[u8; 65]| point[0] == UNCOMPRESSED)
                 .map(|point| Self::Es256(P256Point(point))),
             Algorithm::EdDsa => public_key
                 .strip_prefix(ED25519_HEADER.as_slice())?
                 .try_into()
                 .ok()
+                .filter(|key| is_canonical(key) && !ED25519_SMALL_ORDER.contains(key))
                 .map(|key| Self::EdDsa(Ed25519Point(key))),
         }
     }
@@ -114,5 +186,48 @@ mod test {
         assert_eq!(Public::read(Algorithm::EdDsa, &long), None);
         assert_eq!(Public::read(Algorithm::EdDsa, &other), None);
         assert_eq!(Public::read(Algorithm::Es256, &[4; 65]), None);
+    }
+
+    #[test]
+    fn refuses_a_p256_point_without_its_tag() {
+        let compressed = [P256_HEADER.as_slice(), &[2], &[4; 64]].concat();
+        assert_eq!(Public::read(Algorithm::Es256, &compressed), None);
+    }
+
+    #[test]
+    fn refuses_an_ed25519_key_of_small_order() {
+        for point in ED25519_SMALL_ORDER {
+            let der = [ED25519_HEADER.as_slice(), &point].concat();
+            assert_eq!(Public::read(Algorithm::EdDsa, &der), None, "{point:02x?}");
+        }
+    }
+
+    #[test]
+    fn lists_only_points_of_small_order() {
+        // ed25519-dalek, independent of the list, says each is weak or no point at all.
+        for point in ED25519_SMALL_ORDER {
+            let decompressed = ed25519_dalek::VerifyingKey::from_bytes(&point);
+            assert!(
+                decompressed.is_err() || decompressed.is_ok_and(|key| key.is_weak()),
+                "{point:02x?}"
+            );
+        }
+    }
+
+    #[test]
+    fn refuses_an_ed25519_key_that_is_not_canonical() {
+        // y = p + 2 decompresses in ed25519-dalek to the point y = 2 would, if it were one.
+        let mut above = ED25519_PRIME;
+        above[0] += 2;
+        assert!(!is_canonical(&above));
+        assert!(!is_canonical(&ED25519_PRIME));
+        let der = [ED25519_HEADER.as_slice(), &above].concat();
+        assert_eq!(Public::read(Algorithm::EdDsa, &der), None);
+        let mut below = ED25519_PRIME;
+        below[0] -= 1;
+        assert!(is_canonical(&below));
+        // The sign bit isn't part of y.
+        below[31] |= 0x80;
+        assert!(is_canonical(&below));
     }
 }

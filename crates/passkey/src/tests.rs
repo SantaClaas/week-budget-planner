@@ -87,9 +87,10 @@ impl Parts {
     }
 }
 
-fn create_client_data(kind: &str, challenge: &[u8], origin: &str, extra: &str) -> Vec<u8> {
+/// Client data as a browser writes it. `ceremony` is its `type`: `webauthn.get` for an assertion.
+fn create_client_data(ceremony: &str, challenge: &[u8], origin: &str, extra: &str) -> Vec<u8> {
     let challenge = URL_SAFE_NO_PAD.encode(challenge);
-    format!(r#"{{"type":"{kind}","challenge":"{challenge}","origin":"{origin}"{extra}}}"#)
+    format!(r#"{{"type":"{ceremony}","challenge":"{challenge}","origin":"{origin}"{extra}}}"#)
         .into_bytes()
 }
 
@@ -296,6 +297,115 @@ fn refuses_an_answer_inside_another_sites_frame() {
         create_authenticator_data(RELYING_PARTY, FLAGS),
     );
     assert_eq!(check(&key, &parts), Some(Refused::CrossOrigin));
+}
+
+#[test]
+fn refuses_an_answer_that_is_only_said_to_be_cross_origin() {
+    let key = Key::create_p256();
+    let parts = sign_parts(
+        &key,
+        create_client_data("webauthn.get", CHALLENGE, ORIGIN, r#","crossOrigin":true"#),
+        create_authenticator_data(RELYING_PARTY, FLAGS),
+    );
+    assert_eq!(check(&key, &parts), Some(Refused::CrossOrigin));
+}
+
+#[test]
+fn refuses_an_answer_that_only_names_a_top_origin() {
+    let key = Key::create_p256();
+    let parts = sign_parts(
+        &key,
+        create_client_data(
+            "webauthn.get",
+            CHALLENGE,
+            ORIGIN,
+            r#","topOrigin":"https://other.example""#,
+        ),
+        create_authenticator_data(RELYING_PARTY, FLAGS),
+    );
+    assert_eq!(check(&key, &parts), Some(Refused::CrossOrigin));
+}
+
+#[test]
+fn refuses_a_passkey_backed_up_without_being_eligible() {
+    let key = Key::create_p256();
+    let parts = sign_parts(
+        &key,
+        create_client_data("webauthn.get", CHALLENGE, ORIGIN, ""),
+        create_authenticator_data(RELYING_PARTY, FLAGS | 0x10),
+    );
+    assert_eq!(check(&key, &parts), Some(Refused::InconsistentBackup));
+}
+
+#[test]
+fn accepts_a_synced_passkey() {
+    let key = Key::create_ed25519();
+    let parts = sign_parts(
+        &key,
+        create_client_data("webauthn.get", CHALLENGE, ORIGIN, ""),
+        create_authenticator_data(RELYING_PARTY, FLAGS | 0x18),
+    );
+    assert_eq!(check(&key, &parts), None);
+}
+
+#[test]
+fn refuses_a_key_that_is_not_on_its_curve() {
+    // The right header and length, and canonical, but no point: x = 1, y = 1 isn't on P-256, and
+    // y = 2 isn't on Edwards25519.
+    let mut point = [0; 65];
+    point[0] = 0x04;
+    point[32] = 1;
+    point[64] = 1;
+    let p256 = [P256_HEADER.as_slice(), &point].concat();
+    assert_eq!(
+        read_record(CREDENTIAL, -7, &p256),
+        Some(InvalidRecord::UnreadableKey)
+    );
+    let mut two = [0; 32];
+    two[0] = 2;
+    let ed25519 = [ED25519_HEADER.as_slice(), &two].concat();
+    assert_eq!(
+        read_record(CREDENTIAL, -8, &ed25519),
+        Some(InvalidRecord::UnreadableKey)
+    );
+}
+
+#[test]
+fn refuses_ed25519_keys_of_small_order_and_not_canonical() {
+    let identity = [ED25519_HEADER.as_slice(), &[1], &[0; 31]].concat();
+    assert_eq!(
+        read_record(CREDENTIAL, -8, &identity),
+        Some(InvalidRecord::UnreadableKey)
+    );
+    // 2^255 - 18: y = p + 1, which ed25519-dalek alone would read as the identity.
+    let mut above = [0xff; 32];
+    above[0] = 0xee;
+    above[31] = 0x7f;
+    let not_canonical = [ED25519_HEADER.as_slice(), &above].concat();
+    assert_eq!(
+        read_record(CREDENTIAL, -8, &not_canonical),
+        Some(InvalidRecord::UnreadableKey)
+    );
+}
+
+#[test]
+fn accepts_a_p256_signature_with_a_high_s() {
+    // Authenticators don't normalize S, so both providers take either half.
+    let key = Key::create_p256();
+    let mut parts = sign_valid(&key);
+    let Key::P256(signing) = &key else {
+        unreachable!()
+    };
+    let signed = [
+        parts.authenticator_data.as_slice(),
+        Sha256::digest(&parts.client_data).as_slice(),
+    ]
+    .concat();
+    let signature: p256::ecdsa::Signature = signing.sign(&signed);
+    let (r_value, s_value) = signature.split_scalars();
+    let high = p256::ecdsa::Signature::from_scalars(r_value, -*s_value).expect("a valid signature");
+    parts.signature = high.to_der().as_bytes().to_vec();
+    assert_eq!(check(&key, &parts), None);
 }
 
 #[test]

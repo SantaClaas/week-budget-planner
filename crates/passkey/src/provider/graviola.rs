@@ -7,7 +7,7 @@ use graviola::signing::ecdsa::{P256, VerifyingKey};
 use graviola::signing::eddsa::Ed25519VerifyingKey;
 
 use super::Provider;
-use crate::key;
+use crate::key::{self, ED25519_SMALL_ORDER};
 
 /// The provider from graviola.
 #[derive(Debug, Clone, Copy)]
@@ -39,7 +39,16 @@ impl Provider for Graviola {
     fn is_signed_by(key: &PublicKey, signed: &[u8], signature: &[u8]) -> bool {
         match key {
             PublicKey::P256(key) => key.verify_asn1::<Sha256>(&[signed], signature).is_ok(),
-            PublicKey::Ed25519(key) => key.verify(signature, signed).is_ok(),
+            // graviola's check isn't strict, so a small-order R is refused here, as
+            // ed25519-dalek's `verify_strict` does; the key can't be one (see key.rs).
+            PublicKey::Ed25519(key) => {
+                // R, the signature's commitment, is its first 32 bytes.
+                let commitment = signature
+                    .get(..32)
+                    .and_then(|bytes| <[u8; 32]>::try_from(bytes).ok());
+                commitment.is_some_and(|point| !ED25519_SMALL_ORDER.contains(&point))
+                    && key.verify(signature, signed).is_ok()
+            }
         }
     }
 

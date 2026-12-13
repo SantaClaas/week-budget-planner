@@ -23,7 +23,7 @@ use crate::key;
 
 /// A library that does the check's cryptography.
 pub trait Provider {
-    /// A public key of one of the [`Algorithm`]s.
+    /// Its own form of a key the record holds, a [`key::Public`].
     type PublicKey;
 
     /// Its own key from the record's, or `None` when the bytes aren't a key of the curve.
