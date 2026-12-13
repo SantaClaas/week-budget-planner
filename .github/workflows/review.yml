@@ -39,11 +39,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.13.9"
+          require-checksums: "true"
+          enable-cache: "false"
           python-version: "3.12"
-      - name: Test the review script
-        run: python3 -m unittest discover --start-directory .github/review --verbose
+      - name: Verify the uv lockfile and test the review script
+        run: |
+          uv lock --directory .github/review --locked --offline
+          uv run --no-project python -m unittest discover --start-directory .github/review --verbose
       - name: Check review configuration
         id: config
         env:
@@ -55,9 +60,6 @@ jobs:
             exit 0
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
-      - name: Install the Antigravity SDK
-        if: steps.config.outputs.ready == 'true'
-        run: python3 -m pip install --disable-pip-version-check --no-cache-dir -r .github/review/requirements.txt
       - name: Prepare review runner and pull request head
         if: steps.config.outputs.ready == 'true'
         env:
@@ -67,8 +69,9 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           mkdir -p "${RUNNER_TEMP}/review-tool"
-          cp .github/review/review.py "${RUNNER_TEMP}/review-tool/review.py"
+          cp .github/review/pyproject.toml .github/review/uv.lock .github/review/review.py "${RUNNER_TEMP}/review-tool/"
           cp .agents/skills/pr-review/SKILL.md "${RUNNER_TEMP}/review-tool/SKILL.md"
+          uv sync --directory "${RUNNER_TEMP}/review-tool" --locked --no-cache
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             git checkout --force --detach "$HEAD_SHA"
             exit 0
@@ -86,4 +89,4 @@ jobs:
           REVIEW_THINKING_LEVEL: ${{ vars.REVIEW_THINKING_LEVEL }}
           REVIEW_SKILL_PATH: ${{ runner.temp }}/review-tool/SKILL.md
           FORCE_REVIEW: ${{ github.event_name == 'workflow_dispatch' }}
-        run: python3 "${RUNNER_TEMP}/review-tool/review.py"
+        run: uv run --project "${RUNNER_TEMP}/review-tool" --locked --no-sync python "${RUNNER_TEMP}/review-tool/review.py"
