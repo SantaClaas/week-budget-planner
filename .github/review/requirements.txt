@@ -1,4 +1,0 @@
-# Antigravity Python SDK: runs the read-only pull request review agent with structured output and
-# declarative tool policies (see docs/guidelines/workflows.md).
-# Released 2026-11-19 (more than a week old). Dependabot updates this file weekly with a 7-day wait.
-google-antigravity==0.1.24
