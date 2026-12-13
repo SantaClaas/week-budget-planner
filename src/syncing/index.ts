@@ -374,6 +374,11 @@ async function turnOff(): Promise<Result<"turned-off", "unavailable" | "newer-ve
   return "turned-off";
 }
 
+/** Lets this tab start syncing again, once what was started with `signal` has ended. */
+function releaseStart(signal: AbortSignal): void {
+  if (started === signal) started = undefined;
+}
+
 /**
  * What the tab holding the lock does once syncing ends there, before the lock passes on: turns
  * syncing off when this device was removed, then tells it, and lets this tab start syncing again
@@ -387,7 +392,7 @@ async function endRun(ran: "stopped" | "off" | "removed", options: Options): Pro
   }
 
   // Only now may this tab start again, so a start can't run while the vault is being emptied.
-  if (started === options.signal) started = undefined;
+  releaseStart(options.signal);
 
   if (ran === "removed") options.onStatus(ran);
 
@@ -416,6 +421,9 @@ export async function start(options: Options): Promise<Result<"started", "off" |
   navigator.locks
     .request(LOCK_NAME, { signal: options.signal }, async () => endRun(await run(options), options))
     .catch((error: unknown) => {
+      // Ended without endRun, by a mistake or by stopping while still waiting for the lock: this
+      // tab may start again.
+      releaseStart(options.signal);
       // Stopping while still waiting for the lock leaves the queue, which rejects the request.
       if (error instanceof DOMException && error.name === "AbortError") return;
 
@@ -646,6 +654,8 @@ export async function join(
       endRun(await runJoin(read, secret, plan, options, resolve), options),
     )
     .catch((error: unknown) => {
+      // Ended without endRun: this tab may start again.
+      releaseStart(options.signal);
       if (!(error instanceof DOMException && error.name === "AbortError")) {
         console.error("[syncing] joining failed", error);
       }
