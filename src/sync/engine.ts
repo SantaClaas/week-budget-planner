@@ -426,17 +426,24 @@ export function start(options: EngineOptions): Engine {
   /**
    * Reads messages until the connection ends, handing each to the queue. On a connection to a device
    * told it's not in the group, it goes on reading, and drops what arrives, until that device
-   * closes it or the wait runs out: a message the device sent before it read the refusal is still
-   * on its way, and closing as it arrives could drop the refusal before the device reads it.
+   * closes it or one wait has passed since it was let go, however many messages arrive meanwhile:
+   * a message the device sent before it read the refusal is still on its way, and closing as it
+   * arrives could drop the refusal before the device reads it.
    */
   async function readMessages(peer: DeviceKey, connection: Connection): Promise<void> {
+    let deadline: number | undefined;
     for (;;) {
       if (isStopped) return;
 
-      if (connections.get(peer) !== connection && !connection.isRefused) return;
+      const isLetGo = connections.get(peer) !== connection;
+      if (isLetGo && !connection.isRefused) return;
+
+      deadline ??= isLetGo ? performance.now() + options.waitTimeout : undefined;
+      const wait = deadline === undefined ? options.waitTimeout : deadline - performance.now();
+      if (wait <= 0) return;
 
       // oxlint-disable-next-line no-await-in-loop -- messages are read one after another, in order.
-      const received = await connection.channel.receive(options.waitTimeout);
+      const received = await connection.channel.receive(wait);
       const isCurrent = connections.get(peer) === connection;
       if (received === "closed" || received === "newer-version") {
         if (isCurrent) runInOrder(() => endConnection(peer, connection, received));
@@ -522,7 +529,7 @@ export function start(options: EngineOptions): Engine {
     const connection = createConnection(channel, opener);
     connections.set(peer, connection);
     const effects = step({ type: "connected", peer });
-    void applyEffects(effects);
+    runInOrder(() => applyEffects(effects));
     // Listens even when the effects let the connection go already: a refused device's connection
     // stays open until it closed it (see readMessages).
     void listen(peer, connection);
