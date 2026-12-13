@@ -47,6 +47,7 @@ jobs:
           python-version: "3.12"
       - name: Verify the uv lockfile and test the review script
         run: |
+          uv python install
           uv lock --directory .github/review --locked --offline
           uv run --no-project python -m unittest discover --start-directory .github/review --verbose
       - name: Check review configuration
