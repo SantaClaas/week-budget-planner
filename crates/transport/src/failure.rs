@@ -90,6 +90,18 @@ impl From<week_budget_planner_protocol::DecodeError> for Failure {
     }
 }
 
+impl From<week_budget_planner_passkey::InvalidRecord> for Failure {
+    fn from(error: week_budget_planner_passkey::InvalidRecord) -> Self {
+        Self::new(Type::Invalid, error)
+    }
+}
+
+impl From<week_budget_planner_passkey::Refused> for Failure {
+    fn from(error: week_budget_planner_passkey::Refused) -> Self {
+        Self::new(Type::Refused, error)
+    }
+}
+
 /// A step that can fail, run within a deadline, chained on the step:
 /// `connection.open_bi().run_within(deadline, Type::Closed).await?`.
 pub(crate) trait RunWithin<Value, Error>:

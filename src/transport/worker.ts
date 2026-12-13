@@ -278,25 +278,31 @@ const verifyPasskey: TransportApi["verifyPasskey"] = async (record, expected, an
   const loaded = await load();
   if (loaded === "unavailable") return loaded;
 
-  const stored = await runStep(
-    () => new loaded.PasskeyRecord(record.id, record.algorithm, record.publicKey),
+  const verifier = await runStep(
+    () =>
+      new loaded.PasskeyVerifier(
+        record.id,
+        record.algorithm,
+        record.publicKey,
+        expected.origin,
+        expected.relyingParty,
+      ),
   );
-  if (typeof stored === "string") return stored;
+  if (typeof verifier === "string") return verifier;
 
-  const given = new loaded.PasskeyAnswer(
-    answer.credential,
-    answer.clientData,
-    answer.authenticatorData,
-    answer.signature,
-  );
-  const verified = await runStep(() => {
-    loaded.verifyPasskey(stored, expected.challenge, expected.origin, expected.relyingParty, given);
+  // The answer's parts are borrowed for the check, so the verifier is the one object to free.
+  return runStep(() => {
+    verifier.verify(
+      expected.challenge,
+      answer.credential,
+      answer.clientData,
+      answer.authenticatorData,
+      answer.signature,
+    );
     return "verified" as const;
   }).finally(() => {
-    stored.free();
-    given.free();
+    verifier.free();
   });
-  return verified;
 };
 
 const api: TransportApi = {

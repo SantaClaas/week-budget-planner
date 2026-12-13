@@ -54,8 +54,19 @@ export interface Node {
   free(): void;
 }
 
-/** A passkey's record or answer in the module, freed once checked. */
-interface PasskeyPart {
+/** A passkey's record in the module, with the origin and relying party it checks answers for. */
+interface PasskeyVerifier {
+  /**
+   * Checks a passkey's answer, and throws "refused" with the first check that failed
+   * (crates/transport/src/passkey.rs).
+   */
+  verify(
+    challenge: Uint8Array,
+    credential: Uint8Array,
+    clientData: Uint8Array,
+    authenticatorData: Uint8Array,
+    signature: Uint8Array,
+  ): void;
   free(): void;
 }
 
@@ -80,22 +91,11 @@ export type Bindings = {
   /** A sync message's JSON, from all of its bytes, for the app to check strictly. */
   decodeMessage(bytes: Uint8Array): string;
   /** A passkey's record: throws "invalid" for an empty id or a key the check doesn't take. */
-  PasskeyRecord: new (id: Uint8Array, algorithm: number, publicKey: Uint8Array) => PasskeyPart;
-  PasskeyAnswer: new (
-    credential: Uint8Array,
-    clientData: Uint8Array,
-    authenticatorData: Uint8Array,
-    signature: Uint8Array,
-  ) => PasskeyPart;
-  /**
-   * Checks a passkey's answer against its record and what it must be for, and throws "refused" with
-   * the first check that failed (crates/transport/src/passkey.rs).
-   */
-  verifyPasskey(
-    record: PasskeyPart,
-    challenge: Uint8Array,
+  PasskeyVerifier: new (
+    id: Uint8Array,
+    algorithm: number,
+    publicKey: Uint8Array,
     origin: string,
     relyingParty: string,
-    answer: PasskeyPart,
-  ): void;
+  ) => PasskeyVerifier;
 };
