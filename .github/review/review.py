@@ -1,0 +1,628 @@
+"""Automated pull request reviewer powered by the Google Antigravity Python SDK.
+
+The pure core (diff parsing, prompt assembly, deduplication, and GitHub review payload
+construction) uses only the Python standard library so unit tests run without installing
+the SDK. The Antigravity SDK and GitHub API calls live at the edges.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import dataclasses
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from typing import Any
+
+DEFAULT_MODEL = "gemini-4-hydrogen"
+DEFAULT_THINKING_LEVEL = "high"
+DEFAULT_REVIEWER_LOGIN = "github-actions[bot]"
+MAXIMUM_DIFF_CHARACTERS = 120_000
+MAXIMUM_EXISTING_COMMENTS = 40
+MAXIMUM_MODEL_CALLS = 40
+MAXIMUM_TOOL_CALLS = 80
+HTTP_TIMEOUT_SECONDS = 30
+GITHUB_API_VERSION = "2022-11-28"
+
+HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+FRONTMATTER_BLOCK = re.compile(r"\A---\r?\n.*?\r?\n---\r?\n?", re.DOTALL)
+
+
+@dataclasses.dataclass(frozen=True)
+class PullRequestMetadata:
+    """Fields from a GitHub pull request needed to review it."""
+
+    number: int
+    title: str
+    body: str
+    draft: bool
+    author_login: str
+    base_sha: str
+    head_sha: str
+    head_repository_full_name: str
+
+
+@dataclasses.dataclass(frozen=True)
+class ReviewComment:
+    """One inline review finding anchored to a right-side diff line."""
+
+    path: str
+    line: int
+    body: str
+
+
+@dataclasses.dataclass(frozen=True)
+class PullRequestReview:
+    """The review returned by the agent before GitHub payload formatting."""
+
+    summary: str
+    comments: tuple[ReviewComment, ...]
+
+
+def strip_frontmatter(markdown: str) -> str:
+    """Removes leading YAML frontmatter from a SKILL.md document."""
+    return FRONTMATTER_BLOCK.sub("", markdown, count=1).strip()
+
+
+def truncate_text(text: str, maximum_characters: int) -> str:
+    """Truncates text to at most maximum_characters with a clear marker."""
+    if len(text) <= maximum_characters:
+        return text
+
+    notice = "\n\n... [diff truncated; inspect full files with view_file] ...\n"
+    kept = max(0, maximum_characters - len(notice))
+    return text[:kept] + notice
+
+
+def normalize_diff_path(raw_path: str) -> str:
+    """Unquotes a git diff path and strips the leading b/ prefix."""
+    path = raw_path.strip()
+    if path.startswith('"') and path.endswith('"') and len(path) >= 2:
+        path = path[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+    if path.startswith("b/"):
+        return path[2:]
+    return path
+
+
+def parse_diff_valid_lines(diff_text: str) -> dict[str, set[int]]:
+    """Returns the valid 1-based right-side diff lines for every file in a unified diff."""
+    valid_lines: dict[str, set[int]] = {}
+    current_path: str | None = None
+    right_line: int | None = None
+
+    for raw_line in diff_text.splitlines():
+        if raw_line.startswith("diff --git "):
+            current_path = None
+            right_line = None
+            continue
+
+        if raw_line.startswith("+++ "):
+            target_path = raw_line[4:].strip()
+            if target_path == "/dev/null":
+                current_path = None
+                right_line = None
+                continue
+            current_path = normalize_diff_path(target_path)
+            valid_lines.setdefault(current_path, set())
+            right_line = None
+            continue
+
+        if raw_line.startswith("--- "):
+            continue
+
+        if raw_line.startswith("@@ "):
+            match = HUNK_HEADER.match(raw_line)
+            if match is None or current_path is None:
+                right_line = None
+                continue
+            right_line = int(match.group(1))
+            continue
+
+        if current_path is None or right_line is None:
+            continue
+
+        if raw_line.startswith("+") or raw_line.startswith(" "):
+            valid_lines[current_path].add(right_line)
+            right_line += 1
+            continue
+
+        if raw_line.startswith("-") or raw_line.startswith("\\"):
+            continue
+
+    return valid_lines
+
+
+def already_reviewed_commit(
+    reviews: list[dict[str, Any]],
+    commit_sha: str,
+    reviewer_login: str,
+) -> bool:
+    """Returns True when reviewer_login already posted a review for commit_sha."""
+    target_login = reviewer_login.lower()
+    for review in reviews:
+        if review.get("commit_id") != commit_sha:
+            continue
+        user = review.get("user")
+        if not isinstance(user, dict):
+            continue
+        login = user.get("login")
+        if isinstance(login, str) and login.lower() == target_login:
+            return True
+    return False
+
+
+def format_existing_comments(existing_comments: list[dict[str, Any]]) -> str:
+    """Formats prior review comments so the reviewer avoids repeating open findings."""
+    lines: list[str] = []
+    for comment in existing_comments[:MAXIMUM_EXISTING_COMMENTS]:
+        path = comment.get("path")
+        line = comment.get("line") or comment.get("original_line")
+        body = comment.get("body")
+        if not isinstance(path, str) or not isinstance(body, str):
+            continue
+        cleaned_body = " ".join(body.split())
+        if len(cleaned_body) > 240:
+            cleaned_body = cleaned_body[:237] + "..."
+        location = f"{path}:{line}" if isinstance(line, int) else path
+        lines.append(f"- `{location}`: {cleaned_body}")
+
+    if not lines:
+        return "None."
+
+    return "\n".join(lines)
+
+
+def format_review_prompt(
+    metadata: PullRequestMetadata,
+    diff_text: str,
+    existing_comments: list[dict[str, Any]],
+    valid_lines: dict[str, set[int]],
+) -> str:
+    """Builds the user prompt sent to the read-only review agent."""
+    changed_files = sorted(valid_lines.keys())
+    changed_files_block = (
+        "\n".join(f"- `{path}`" for path in changed_files)
+        if changed_files
+        else "None."
+    )
+    description = metadata.body.strip() or "(No description provided.)"
+    bounded_diff = truncate_text(diff_text, MAXIMUM_DIFF_CHARACTERS)
+    prior_comments = format_existing_comments(existing_comments)
+
+    return "\n".join(
+        [
+            f"Review pull request #{metadata.number}: {metadata.title}",
+            f"Head commit: {metadata.head_sha}",
+            "",
+            "## Pull request description",
+            description,
+            "",
+            "## Changed files",
+            changed_files_block,
+            "",
+            "## Existing review comments (do not repeat unresolved duplicates)",
+            prior_comments,
+            "",
+            "## Unified diff",
+            "```diff",
+            bounded_diff,
+            "```",
+            "",
+            "Inspect the relevant repository docs and full surrounding source files using "
+            "view_file before finalizing your review. Anchor every inline comment to a "
+            "repository-relative path and a 1-based right-side line number from the diff.",
+        ]
+    )
+
+
+def build_review_payload(
+    review: PullRequestReview,
+    commit_sha: str,
+    valid_lines: dict[str, set[int]],
+) -> dict[str, Any]:
+    """Constructs the GitHub pull request review request body.
+
+    Comments whose (path, line) appear in the unified diff are sent as inline comments.
+    Any comment outside the diff hunks is folded into the review body so GitHub never
+    rejects the whole review with HTTP 422.
+    """
+    inline_comments: list[dict[str, Any]] = []
+    fallback_notes: list[str] = []
+    seen: set[tuple[str, int, str]] = set()
+
+    for comment in review.comments:
+        path = normalize_diff_path(comment.path)
+        body = comment.body.strip()
+        if not path or not body:
+            continue
+
+        dedup_key = (path, comment.line, body)
+        if dedup_key in seen:
+            continue
+        seen.add(dedup_key)
+
+        file_lines = valid_lines.get(path)
+        if file_lines is not None and comment.line in file_lines:
+            inline_comments.append(
+                {
+                    "path": path,
+                    "line": comment.line,
+                    "side": "RIGHT",
+                    "body": body,
+                }
+            )
+            continue
+
+        fallback_notes.append(f"- `{path}:{comment.line}`: {body}")
+
+    summary = review.summary.strip() or f"Reviewed `{commit_sha[:7]}`."
+    if fallback_notes:
+        summary = "\n\n".join(
+            [summary, "### Additional notes", "\n".join(fallback_notes)]
+        )
+
+    payload: dict[str, Any] = {
+        "commit_id": commit_sha,
+        "event": "COMMENT",
+        "body": summary,
+    }
+    if inline_comments:
+        payload["comments"] = inline_comments
+    return payload
+
+
+def parse_pull_request_metadata(raw: dict[str, Any]) -> PullRequestMetadata:
+    """Extracts typed PullRequestMetadata from a GitHub REST pull request object."""
+    base = raw["base"]
+    head = raw["head"]
+    head_repository = head.get("repo") or {}
+    user = raw.get("user") or {}
+    return PullRequestMetadata(
+        number=int(raw["number"]),
+        title=str(raw.get("title") or ""),
+        body=str(raw.get("body") or ""),
+        draft=bool(raw.get("draft", False)),
+        author_login=str(user.get("login") or ""),
+        base_sha=str(base["sha"]),
+        head_sha=str(head["sha"]),
+        head_repository_full_name=str(head_repository.get("full_name") or ""),
+    )
+
+
+def request_github(
+    api_url: str,
+    token: str,
+    method: str,
+    path: str,
+    accept: str = "application/vnd.github+json",
+    body: dict[str, Any] | None = None,
+) -> bytes:
+    """Sends one authenticated HTTP request to the GitHub REST API."""
+    url = f"{api_url.rstrip('/')}/{path.lstrip('/')}"
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    headers = {
+        "Accept": accept,
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": GITHUB_API_VERSION,
+        "User-Agent": "week-budget-planner-review",
+    }
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+
+    request = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        return response.read()
+
+
+def fetch_github_json(api_url: str, token: str, path: str) -> Any:
+    """Fetches and decodes JSON from the GitHub REST API."""
+    return json.loads(request_github(api_url, token, "GET", path).decode("utf-8"))
+
+
+def fetch_pull_request_diff(
+    api_url: str,
+    token: str,
+    repository: str,
+    pull_request_number: int,
+    base_sha: str,
+    head_sha: str,
+    workspace: str,
+) -> str:
+    """Fetches the unified diff from GitHub, falling back to local git diff on HTTP 406."""
+    try:
+        raw_diff = request_github(
+            api_url,
+            token,
+            "GET",
+            f"repos/{repository}/pulls/{pull_request_number}",
+            accept="application/vnd.github.v3.diff",
+        )
+    except urllib.error.HTTPError as error:
+        if error.code != 406:
+            raise
+        completed = subprocess.run(
+            ["git", "diff", "--unified=3", f"{base_sha}...{head_sha}"],
+            cwd=workspace,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return completed.stdout
+
+    return raw_diff.decode("utf-8", errors="replace")
+
+
+def resolve_reviewer_login(api_url: str, token: str) -> str:
+    """Returns the configured reviewer login, or resolves it for personal tokens."""
+    configured = os.environ.get("REVIEWER_LOGIN", "").strip()
+    if configured:
+        return configured
+
+    try:
+        user = fetch_github_json(api_url, token, "user")
+    except urllib.error.HTTPError:
+        return DEFAULT_REVIEWER_LOGIN
+
+    login = user.get("login") if isinstance(user, dict) else None
+    return login if isinstance(login, str) and login else DEFAULT_REVIEWER_LOGIN
+
+
+def load_skill_instructions(skill_path: pathlib.Path) -> str:
+    """Loads the pull request review skill text without its YAML frontmatter."""
+    return strip_frontmatter(skill_path.read_text(encoding="utf-8"))
+
+
+def write_step_summary(markdown: str) -> None:
+    """Appends markdown to GITHUB_STEP_SUMMARY when running in GitHub Actions."""
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
+    if not summary_path:
+        return
+
+    with pathlib.Path(summary_path).open("a", encoding="utf-8") as handle:
+        handle.write(markdown + "\n")
+
+
+async def run_agent_review(
+    workspace: str,
+    system_instructions: str,
+    prompt: str,
+    api_key: str,
+    model_name: str,
+    thinking_level_name: str,
+) -> PullRequestReview:
+    """Runs the read-only Antigravity SDK agent and returns its structured review."""
+    import pydantic
+    from google.antigravity import (
+        Agent,
+        AgentBehavior,
+        BuiltinTools,
+        CapabilitiesConfig,
+        GeminiAPIEndpoint,
+        GeminiModelOptions,
+        LocalAgentConfig,
+        ModelTarget,
+        ModelType,
+        ThinkingLevel,
+        policy,
+    )
+    from google.antigravity.types import BudgetConfig
+
+    class ReviewCommentSchema(pydantic.BaseModel):
+        """A single inline review comment anchored to a right-side diff line."""
+
+        path: str = pydantic.Field(
+            description="Repository-relative file path from the pull request diff."
+        )
+        line: int = pydantic.Field(
+            ge=1,
+            description="1-based line number on the right (new) side of the diff hunk.",
+        )
+        body: str = pydantic.Field(
+            description="Concise finding explaining what is wrong, why, and how to fix it."
+        )
+
+    class PullRequestReviewSchema(pydantic.BaseModel):
+        """Structured pull request review returned via the finish tool."""
+
+        summary: str = pydantic.Field(
+            description="Short overall assessment of the pull request."
+        )
+        comments: list[ReviewCommentSchema] = pydantic.Field(
+            default_factory=list,
+            description="Inline findings anchored to changed lines. Empty when clean.",
+        )
+
+    thinking_level = ThinkingLevel(thinking_level_name)
+    read_only_tools = [
+        BuiltinTools.VIEW_FILE,
+        BuiltinTools.LIST_DIR,
+        BuiltinTools.SEARCH_DIR,
+        BuiltinTools.FIND_FILE,
+        BuiltinTools.FINISH,
+    ]
+    model_target = ModelTarget(
+        name=model_name,
+        types=[ModelType.TEXT],
+        endpoint=GeminiAPIEndpoint(
+            api_key=api_key,
+            options=GeminiModelOptions(thinking_level=thinking_level),
+        ),
+    )
+    config = LocalAgentConfig(
+        workspaces=[workspace],
+        model=model_target,
+        system_instructions=system_instructions,
+        capabilities=CapabilitiesConfig(
+            agent_behavior=AgentBehavior.AUTONOMOUS,
+            enabled_tools=read_only_tools,
+            enable_subagents=False,
+        ),
+        policies=[
+            policy.workspace_only([workspace]),
+            policy.deny_all(),
+            *[policy.allow(tool.value) for tool in read_only_tools],
+        ],
+        response_schema=PullRequestReviewSchema,
+        budget_config=BudgetConfig(
+            max_model_calls=MAXIMUM_MODEL_CALLS,
+            max_tool_calls=MAXIMUM_TOOL_CALLS,
+        ),
+    )
+
+    async with Agent(config) as agent:
+        response = await agent.chat(prompt)
+        payload = await response.structured_output()
+        if payload is None:
+            fallback_text = (await response.text()).strip()
+            if not fallback_text:
+                stop_reason = getattr(response, "stop_reason", None)
+                raise RuntimeError(
+                    f"Review agent returned no structured output (stop_reason={stop_reason})."
+                )
+            return PullRequestReview(summary=fallback_text, comments=())
+
+        validated = PullRequestReviewSchema.model_validate(payload)
+        comments = tuple(
+            ReviewComment(path=comment.path, line=comment.line, body=comment.body)
+            for comment in validated.comments
+        )
+        return PullRequestReview(summary=validated.summary, comments=comments)
+
+
+def main() -> int:
+    """Entry point invoked by .github/workflows/review.yml."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        message = (
+            "Skipped automated review: `GEMINI_API_KEY` secret is not configured "
+            "(or this pull request comes from a fork)."
+        )
+        print(message)
+        write_step_summary(message)
+        return 0
+
+    github_token = os.environ.get("GITHUB_TOKEN", "").strip()
+    repository = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    pull_request_raw = os.environ.get("PULL_REQUEST_NUMBER", "").strip()
+    if not github_token or not repository or not pull_request_raw.isdigit():
+        print(
+            "GITHUB_TOKEN, GITHUB_REPOSITORY, and numeric PULL_REQUEST_NUMBER are required.",
+            file=sys.stderr,
+        )
+        return 1
+
+    pull_request_number = int(pull_request_raw)
+    api_url = os.environ.get("GITHUB_API_URL", "https://api.github.com").strip()
+    workspace = os.path.abspath(os.environ.get("REVIEW_WORKSPACE", os.getcwd()))
+    skill_path = pathlib.Path(
+        os.environ.get(
+            "REVIEW_SKILL_PATH",
+            os.path.join(workspace, ".agents", "skills", "pr-review", "SKILL.md"),
+        )
+    )
+    model_name = os.environ.get("REVIEW_MODEL", "").strip() or DEFAULT_MODEL
+    thinking_level_name = (
+        os.environ.get("REVIEW_THINKING_LEVEL", "").strip().lower()
+        or DEFAULT_THINKING_LEVEL
+    )
+    force_review = os.environ.get("FORCE_REVIEW", "").strip().lower() in ("1", "true")
+
+    raw_pull_request = fetch_github_json(
+        api_url, github_token, f"repos/{repository}/pulls/{pull_request_number}"
+    )
+    metadata = parse_pull_request_metadata(raw_pull_request)
+
+    if not force_review and metadata.draft:
+        print(f"Skipping draft pull request #{metadata.number}.")
+        return 0
+
+    if not force_review and metadata.author_login in (
+        "dependabot[bot]",
+        "app/dependabot",
+    ):
+        print(f"Skipping Dependabot pull request #{metadata.number}.")
+        return 0
+
+    if (
+        metadata.head_repository_full_name
+        and metadata.head_repository_full_name.lower() != repository.lower()
+    ):
+        message = f"Skipped pull request #{metadata.number} from fork `{metadata.head_repository_full_name}`."
+        print(message)
+        write_step_summary(message)
+        return 0
+
+    reviewer_login = resolve_reviewer_login(api_url, github_token)
+    existing_reviews = fetch_github_json(
+        api_url,
+        github_token,
+        f"repos/{repository}/pulls/{pull_request_number}/reviews?per_page=100",
+    )
+    if not force_review and already_reviewed_commit(
+        existing_reviews, metadata.head_sha, reviewer_login
+    ):
+        message = (
+            f"Pull request #{metadata.number} commit `{metadata.head_sha[:7]}` "
+            f"was already reviewed by `{reviewer_login}`."
+        )
+        print(message)
+        write_step_summary(message)
+        return 0
+
+    existing_comments = fetch_github_json(
+        api_url,
+        github_token,
+        f"repos/{repository}/pulls/{pull_request_number}/comments?per_page=100",
+    )
+    diff_text = fetch_pull_request_diff(
+        api_url,
+        github_token,
+        repository,
+        pull_request_number,
+        metadata.base_sha,
+        metadata.head_sha,
+        workspace,
+    )
+    valid_lines = parse_diff_valid_lines(diff_text)
+    if not valid_lines:
+        print(f"Pull request #{metadata.number} has no reviewable diff hunks.")
+        return 0
+
+    instructions = load_skill_instructions(skill_path)
+    prompt = format_review_prompt(metadata, diff_text, existing_comments, valid_lines)
+    review = asyncio.run(
+        run_agent_review(
+            workspace=workspace,
+            system_instructions=instructions,
+            prompt=prompt,
+            api_key=api_key,
+            model_name=model_name,
+            thinking_level_name=thinking_level_name,
+        )
+    )
+    payload = build_review_payload(review, metadata.head_sha, valid_lines)
+    request_github(
+        api_url,
+        github_token,
+        "POST",
+        f"repos/{repository}/pulls/{pull_request_number}/reviews",
+        body=payload,
+    )
+
+    inline_count = len(payload.get("comments", []))
+    summary_line = (
+        f"Posted review on pull request #{metadata.number} at `{metadata.head_sha[:7]}` "
+        f"with {inline_count} inline comment(s) using `{model_name}`."
+    )
+    print(summary_line)
+    write_step_summary(summary_line)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
