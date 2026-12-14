@@ -198,15 +198,6 @@ unnecessary_safety_doc = "warn"
 # them, and fails on an exception past its until or no longer needed (see The supply chain in
 # docs/guidelines/rust.md). Cargo ignores [workspace.metadata]; the script is what reads it.
 [[workspace.metadata.release-age.exclude]]
-name = "serde_json"
-version = "1.0.157"
-reason = "The fix for RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659 in 1.0.154, which cargo-deny refuses, published on 2026-12-07. 1.0.155 and 1.0.156 are just as young, so no version that is a week old has the fixes."
-approved-by = "SantaClaas"
-approved-on = "2026-12-11"
-until = "2026-12-14"
-
-
-[[workspace.metadata.release-age.exclude]]
 name = "ecdsa"
 version = "0.17.1"
 reason = "p256 0.14.0, the passkey check's ES256, needs ecdsa 0.17, and 0.17.0 was yanked for a P-521 fix that doesn't touch P-256. 0.17.1, published on 2026-12-09, is the only version left."
