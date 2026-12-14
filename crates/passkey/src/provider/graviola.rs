@@ -22,32 +22,36 @@ pub enum PublicKey {
 
 impl Provider for Graviola {
     type PublicKey = PublicKey;
+    type Error = graviola::Error;
 
-    fn read_key(key: &key::Public) -> Option<PublicKey> {
+    fn read_key(key: &key::Public) -> Result<PublicKey, Self::Error> {
         match key {
             key::Public::Es256(point) => {
                 VerifyingKey::<P256>::from_x962_uncompressed(point.as_bytes())
-                    .ok()
                     .map(|verifying| PublicKey::P256(Box::new(verifying)))
             }
-            key::Public::EdDsa(bytes) => Ed25519VerifyingKey::from_bytes(bytes.as_bytes())
-                .ok()
-                .map(PublicKey::Ed25519),
+            key::Public::EdDsa(bytes) => {
+                Ed25519VerifyingKey::from_bytes(bytes.as_bytes()).map(PublicKey::Ed25519)
+            }
         }
     }
 
-    fn is_signed_by(key: &PublicKey, signed: &[u8], signature: &[u8]) -> bool {
+    fn verify(key: &PublicKey, signed: &[u8], signature: &[u8]) -> Result<(), Self::Error> {
         match key {
-            PublicKey::P256(key) => key.verify_asn1::<Sha256>(&[signed], signature).is_ok(),
-            // graviola's check isn't strict, so a small-order R is refused here, as
-            // ed25519-dalek's `verify_strict` does; the key can't be one (see key.rs).
+            PublicKey::P256(key) => key.verify_asn1::<Sha256>(&[signed], signature),
+            // graviola's check isn't strict, so a small-order R is refused here as a bad
+            // signature, as ed25519-dalek's `verify_strict` does; the key can't be one (see
+            // key.rs). R, the signature's commitment, is its first 32 bytes; a shorter signature
+            // is left to graviola, which refuses its length.
             PublicKey::Ed25519(key) => {
-                // R, the signature's commitment, is its first 32 bytes.
-                let commitment = signature
-                    .get(..32)
-                    .and_then(|bytes| <[u8; 32]>::try_from(bytes).ok());
-                commitment.is_some_and(|point| !ED25519_SMALL_ORDER.contains(&point))
-                    && key.verify(signature, signed).is_ok()
+                let is_small_order = signature
+                    .first_chunk::<32>()
+                    .is_some_and(|commitment| ED25519_SMALL_ORDER.contains(commitment));
+                if is_small_order {
+                    return Err(graviola::Error::BadSignature);
+                }
+
+                key.verify(signature, signed)
             }
         }
     }

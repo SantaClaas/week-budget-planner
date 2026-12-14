@@ -1,4 +1,6 @@
 //! `RustCrypto`'s `p256`, `ed25519-dalek` and `sha2`: pure Rust, so it builds for the browser too.
+//! Both curves fail with the same error, the `signature` crate's, which `p256` and `ed25519-dalek`
+//! each name for themselves.
 
 use p256::ecdsa::signature::Verifier as _;
 use sha2::{Digest as _, Sha256};
@@ -19,26 +21,29 @@ pub enum PublicKey {
 
 impl Provider for RustCrypto {
     type PublicKey = PublicKey;
+    type Error = p256::ecdsa::Error;
 
-    fn read_key(key: &key::Public) -> Option<PublicKey> {
+    fn read_key(key: &key::Public) -> Result<PublicKey, Self::Error> {
         match key {
             key::Public::Es256(point) => {
-                p256::ecdsa::VerifyingKey::from_sec1_bytes(point.as_bytes())
-                    .ok()
-                    .map(PublicKey::P256)
+                p256::ecdsa::VerifyingKey::from_sec1_bytes(point.as_bytes()).map(PublicKey::P256)
             }
-            key::Public::EdDsa(bytes) => ed25519_dalek::VerifyingKey::from_bytes(bytes.as_bytes())
-                .ok()
-                .map(PublicKey::Ed25519),
+            key::Public::EdDsa(bytes) => {
+                ed25519_dalek::VerifyingKey::from_bytes(bytes.as_bytes()).map(PublicKey::Ed25519)
+            }
         }
     }
 
-    fn is_signed_by(key: &PublicKey, signed: &[u8], signature: &[u8]) -> bool {
+    fn verify(key: &PublicKey, signed: &[u8], signature: &[u8]) -> Result<(), Self::Error> {
         match key {
-            PublicKey::P256(key) => p256::ecdsa::Signature::from_der(signature)
-                .is_ok_and(|parsed| key.verify(signed, &parsed).is_ok()),
-            PublicKey::Ed25519(key) => ed25519_dalek::Signature::from_slice(signature)
-                .is_ok_and(|parsed| key.verify_strict(signed, &parsed).is_ok()),
+            PublicKey::P256(key) => {
+                let parsed = p256::ecdsa::Signature::from_der(signature)?;
+                key.verify(signed, &parsed)
+            }
+            PublicKey::Ed25519(key) => {
+                let parsed = ed25519_dalek::Signature::from_slice(signature)?;
+                key.verify_strict(signed, &parsed)
+            }
         }
     }
 

@@ -23,16 +23,15 @@ struct ClientData {
 
 /// Checks that the client data is a `webauthn.get` for the expected challenge, from the app's own
 /// page, not from inside another site's frame.
-pub(crate) fn check(json: &[u8], expected: &Expected<'_>) -> Result<(), Refused> {
-    let data: ClientData =
-        serde_json::from_slice(json).map_err(|_| Refused::UnreadableClientData)?;
+pub(crate) fn check<E>(json: &[u8], expected: &Expected<'_>) -> Result<(), Refused<E>> {
+    let data: ClientData = serde_json::from_slice(json).map_err(Refused::UnreadableClientData)?;
     if data.r#type != "webauthn.get" {
         return Err(Refused::NotAnAssertion);
     }
 
     let challenge = URL_SAFE_NO_PAD
         .decode(data.challenge.as_bytes())
-        .map_err(|_| Refused::OtherChallenge)?;
+        .map_err(Refused::UnreadableChallenge)?;
     if challenge != expected.challenge {
         return Err(Refused::OtherChallenge);
     }

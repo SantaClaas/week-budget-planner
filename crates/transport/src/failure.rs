@@ -90,15 +90,24 @@ impl From<week_budget_planner_protocol::DecodeError> for Failure {
     }
 }
 
+/// The error's message, then each of its sources', such as the cryptography library's under a
+/// passkey's refusal, so the console sees why down to the library.
+fn describe(error: &dyn core::error::Error) -> String {
+    core::iter::successors(error.source(), |source| source.source())
+        .fold(error.to_string(), |message, source| {
+            format!("{message}: {source}")
+        })
+}
+
 impl From<week_budget_planner_passkey::InvalidRecord> for Failure {
     fn from(error: week_budget_planner_passkey::InvalidRecord) -> Self {
-        Self::new(Type::Invalid, error)
+        Self::new(Type::Invalid, describe(&error))
     }
 }
 
 impl From<week_budget_planner_passkey::Refused> for Failure {
     fn from(error: week_budget_planner_passkey::Refused) -> Self {
-        Self::new(Type::Refused, error)
+        Self::new(Type::Refused, describe(&error))
     }
 }
 

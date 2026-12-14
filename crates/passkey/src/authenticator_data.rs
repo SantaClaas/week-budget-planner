@@ -20,7 +20,10 @@ const BACKED_UP: u8 = 0b0001_0000;
 /// verified. The signature counter isn't read: a passkey that syncs between devices keeps it at
 /// zero, and no device here could keep the last value for every other one. Extensions after the
 /// counter are left alone.
-pub(crate) fn check<P: Provider>(data: &[u8], relying_party: &str) -> Result<(), Refused> {
+pub(crate) fn check<P: Provider>(
+    data: &[u8],
+    relying_party: &str,
+) -> Result<(), Refused<P::Error>> {
     let (Some(hash), Some(&flags)) = (data.get(..32), data.get(32)) else {
         return Err(Refused::ShortAuthenticatorData);
     };

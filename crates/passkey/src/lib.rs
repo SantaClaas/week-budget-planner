@@ -20,9 +20,12 @@ use thiserror::Error;
 use crate::key::Algorithm;
 use crate::provider::{Provider, RustCrypto};
 
-/// Why a passkey's record couldn't be read.
-#[derive(Debug, Error, PartialEq, Eq)]
-pub enum InvalidRecord {
+/// The error of the default provider, `RustCrypto`.
+type DefaultError = <RustCrypto as Provider>::Error;
+
+/// Why a passkey's record couldn't be read. `E` is the provider's error (see [`Provider::Error`]).
+#[derive(Debug, Error)]
+pub enum InvalidRecord<E = DefaultError> {
     /// The credential's id is empty.
     #[error("the credential's id is empty")]
     EmptyId,
@@ -31,21 +34,29 @@ pub enum InvalidRecord {
     UnknownAlgorithm(i64),
     /// The key isn't a `SubjectPublicKeyInfo` of its algorithm.
     #[error("the key isn't a SubjectPublicKeyInfo of its algorithm")]
-    UnreadableKey,
+    UnreadableKey(#[from] key::Unreadable),
+    /// The provider couldn't make a key of its curve from the bytes.
+    #[error("the key isn't a point of its curve")]
+    NotAPoint(#[source] E),
 }
 
 /// Why a passkey's answer was refused. Each is a reason to refuse the change it came with whole.
-#[derive(Debug, Error, PartialEq, Eq)]
-pub enum Refused {
+/// `E` is the provider's error (see [`Provider::Error`]).
+#[derive(Debug, Error)]
+pub enum Refused<E = DefaultError> {
     /// The answer came from another credential than the record's.
     #[error("the answer came from another credential")]
     OtherCredential,
     /// The client data isn't JSON with a type, a challenge and an origin.
     #[error("the client data isn't JSON with a type, a challenge and an origin")]
-    UnreadableClientData,
+    UnreadableClientData(#[source] serde_json::Error),
     /// The client data is for something other than an assertion, such as a registration.
     #[error("the client data isn't for an assertion")]
     NotAnAssertion,
+    /// The client data's challenge isn't base64url. base64 is built without `std`, so its error
+    /// isn't a `std::error::Error` that could be the source: it's in the message instead.
+    #[error("the client data's challenge isn't base64url: {0}")]
+    UnreadableChallenge(base64::DecodeError),
     /// The answer is for another challenge, so for another change.
     #[error("the answer is for another challenge")]
     OtherChallenge,
@@ -71,9 +82,9 @@ pub enum Refused {
     #[error("the passkey is backed up without being eligible for it")]
     InconsistentBackup,
     /// The signature doesn't match the key and the signed data, or isn't one of the key's
-    /// algorithm.
+    /// algorithm: the provider's error says which.
     #[error("the signature doesn't match")]
-    WrongSignature,
+    WrongSignature(#[source] E),
 }
 
 /// A passkey's record, as the group keeps it: the credential's id and its public key, read by the
@@ -91,16 +102,19 @@ impl<P: Provider> Record<P> {
     /// # Errors
     ///
     /// [`InvalidRecord`] when the id is empty, the algorithm isn't ES256 or `EdDSA`, or the key isn't
-    /// one of that algorithm.
-    pub fn new(id: &[u8], algorithm: i64, public_key: &[u8]) -> Result<Self, InvalidRecord> {
+    /// one of that algorithm, with the provider's error when it's no point of the curve.
+    pub fn new(
+        id: &[u8],
+        algorithm: i64,
+        public_key: &[u8],
+    ) -> Result<Self, InvalidRecord<P::Error>> {
         if id.is_empty() {
             return Err(InvalidRecord::EmptyId);
         }
 
         let known = Algorithm::read(algorithm).ok_or(InvalidRecord::UnknownAlgorithm(algorithm))?;
-        let key = key::Public::read(known, public_key)
-            .and_then(|key| P::read_key(&key))
-            .ok_or(InvalidRecord::UnreadableKey)?;
+        let public = key::Public::read(known, public_key)?;
+        let key = P::read_key(&public).map_err(InvalidRecord::NotAPoint)?;
         Ok(Self { id: id.into(), key })
     }
 }
@@ -133,12 +147,13 @@ pub struct Answer<'data> {
 ///
 /// # Errors
 ///
-/// [`Refused`] with the first check that failed.
+/// [`Refused`] with the first check that failed, and with the provider's error when it's the
+/// signature.
 pub fn verify<P: Provider>(
     record: &Record<P>,
     expected: &Expected<'_>,
     answer: &Answer<'_>,
-) -> Result<(), Refused> {
+) -> Result<(), Refused<P::Error>> {
     if *record.id != *answer.credential {
         return Err(Refused::OtherCredential);
     }
@@ -150,11 +165,7 @@ pub fn verify<P: Provider>(
         P::hash(answer.client_data).as_slice(),
     ]
     .concat();
-    if !P::is_signed_by(&record.key, &signed, answer.signature) {
-        return Err(Refused::WrongSignature);
-    }
-
-    Ok(())
+    P::verify(&record.key, &signed, answer.signature).map_err(Refused::WrongSignature)
 }
 
 #[cfg(test)]
