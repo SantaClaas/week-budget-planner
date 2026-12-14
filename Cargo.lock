@@ -836,6 +836,7 @@ dependencies = [
  "elliptic-curve",
  "rfc6979",
  "signature",
+ "spki",
  "zeroize",
 ]
 
@@ -885,6 +886,7 @@ dependencies = [
  "ff",
  "group",
  "hybrid-array",
+ "pkcs8",
  "rand_core 0.10.1",
  "sec1",
  "subtle",
@@ -2646,6 +2648,7 @@ checksum = "5c9f42978c78a00e3d68f69fc03e57a234debae69da4020a4fb588fcdcd07b06"
 dependencies = [
  "elliptic-curve",
  "primefield",
+ "serdect",
  "wnaf",
 ]
 
@@ -4276,12 +4279,14 @@ name = "week-budget-planner-passkey"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "const-oid",
  "ed25519-dalek",
  "graviola",
  "p256",
  "serde",
  "serde_json",
  "sha2",
+ "spki",
  "thiserror 2.0.21",
 ]
 

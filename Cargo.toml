@@ -34,6 +34,9 @@ getrandom = { version = "=0.4.3", features = ["wasm_js"] }
 # through n0's services, which the server doesn't use.
 iroh = { version = "=1.5.0", default-features = false, features = ["tls-ring"] }
 iroh-relay = { version = "=1.5.0", default-features = false, features = ["server", "tls-ring"] }
+# The object identifiers of the passkey keys' algorithms and curves, from RustCrypto's database
+# (crates/passkey/src/key.rs); already in the tree through iroh's certificates.
+const-oid = { version = "=0.10.3", default-features = false, features = ["db"] }
 # Dates and times, the default crate for them: modelled on Temporal, which the app uses, so an instant
 # reads and writes the same on both sides. Only std, without time zone data, which nothing needs yet.
 jiff = { version = "=1.0.3", default-features = false, features = ["std"] }
@@ -50,7 +53,7 @@ n0-error = "=1.0.3"
 n0-future = "=0.3.2"
 # P-256 passkey signatures (ES256, COSE algorithm -7), the algorithm nearly every passkey uses
 # (crates/passkey), from RustCrypto, whose sha2 and ed25519 crates are already in the tree. Only
-# ECDSA verifying, from the point crates/passkey/src/key.rs reads. Why our own check on RustCrypto
+# ECDSA verifying, from the point crates/passkey/src/key/p256.rs reads. Why our own check on RustCrypto
 # rather than a WebAuthn library: see Who may change the group in docs/spec/self-service.md.
 p256 = { version = "=0.14.0", default-features = false, features = ["ecdsa"] }
 # The sync protocol's wire format (see The envelope in docs/spec/sync.md): postcard's 1.0 wire
@@ -62,6 +65,9 @@ ra_ap_syntax = "=0.0.364"
 # (crates/protocol), and the code metrics' output (crates/code-metrics).
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.157"
+# Reads the `SubjectPublicKeyInfo` a passkey's key comes in (crates/passkey/src/key.rs), from
+# RustCrypto; already in the tree through iroh's certificates.
+spki = { version = "=0.8.1", default-features = false }
 # SHA-256 for a passkey's relying party ID and its client data (crates/passkey); already in the tree
 # through iroh.
 sha2 = { version = "=0.11.1", default-features = false }

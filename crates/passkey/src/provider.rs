@@ -24,18 +24,12 @@ use crate::key;
 
 /// A library that does the check's cryptography.
 pub trait Provider {
-    /// Its own form of a key the record holds, a [`key::Public`].
-    type PublicKey;
-
     /// The library's own error, passed on as it is.
     type Error: core::error::Error + Send + Sync + 'static;
 
-    /// Its own key from the record's.
-    ///
-    /// # Errors
-    ///
-    /// The library's, when the bytes aren't a key of the curve.
-    fn read_key(key: &key::Public) -> Result<Self::PublicKey, Self::Error>;
+    /// Its own form of a key the record holds, made from a [`key::Public`], or the library's error
+    /// when the bytes aren't a key of the curve.
+    type PublicKey: TryFrom<key::Public, Error = Self::Error>;
 
     /// Checks that the signature over the signed bytes matches the key.
     ///

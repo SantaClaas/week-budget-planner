@@ -8,12 +8,21 @@ publish.workspace = true
 
 [dependencies]
 base64.workspace = true
+const-oid.workspace = true
 ed25519-dalek.workspace = true
 p256.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+spki.workspace = true
 thiserror.workspace = true
+
+# The tests encode keys as SubjectPublicKeyInfo, as the browser does: with the libraries' own
+# encoders, and with spki's for keys no library would make.
+[dev-dependencies]
+ed25519-dalek = { workspace = true, features = ["alloc", "pkcs8"] }
+p256 = { workspace = true, features = ["alloc", "pkcs8"] }
+spki = { workspace = true, features = ["alloc"] }
 
 # graviola's signatures build only on x86_64 and aarch64, so the feature does nothing elsewhere, such
 # as in the browser's WebAssembly module.

@@ -7,7 +7,9 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ed25519_dalek::Signer as _;
 use sha2::{Digest as _, Sha256};
 
-use super::key::Unreadable;
+use p256::pkcs8::EncodePublicKey as _;
+
+use super::key::{self, Algorithm, Unreadable};
 #[cfg(all(
     feature = "graviola",
     any(target_arch = "x86_64", target_arch = "aarch64")
@@ -31,15 +33,6 @@ const ORIGIN: &str = "https://planner.example";
 const RELYING_PARTY: &str = "planner.example";
 /// User present and user verified.
 const FLAGS: u8 = 0x05;
-/// The `SubjectPublicKeyInfo` header of an uncompressed P-256 point (RFC 5480).
-const P256_HEADER: [u8; 26] = [
-    0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a,
-    0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
-];
-/// The `SubjectPublicKeyInfo` header of an Ed25519 key (RFC 8410).
-const ED25519_HEADER: [u8; 12] = [
-    0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00,
-];
 
 enum Key {
     P256(p256::ecdsa::SigningKey),
@@ -55,18 +48,21 @@ impl Key {
         Self::Ed25519(ed25519_dalek::SigningKey::from_bytes(&[9; 32]))
     }
 
+    /// The key as `SubjectPublicKeyInfo`, encoded by its library, as `getPublicKey()` gives it.
+    fn encode(&self) -> Vec<u8> {
+        let der = match self {
+            Self::P256(key) => key.verifying_key().to_public_key_der(),
+            Self::Ed25519(key) => key.verifying_key().to_public_key_der(),
+        };
+        der.expect("an encodable key").into_vec()
+    }
+
     fn create_record<P: Provider>(&self) -> Record<P> {
-        match self {
-            Self::P256(key) => {
-                let point = key.verifying_key().to_sec1_point(false);
-                let der = [P256_HEADER.as_slice(), point.as_bytes()].concat();
-                Record::new(CREDENTIAL, -7, &der).expect("a P-256 key")
-            }
-            Self::Ed25519(key) => {
-                let der = [ED25519_HEADER.as_slice(), key.verifying_key().as_bytes()].concat();
-                Record::new(CREDENTIAL, -8, &der).expect("an Ed25519 key")
-            }
-        }
+        let algorithm = match self {
+            Self::P256(_) => -7,
+            Self::Ed25519(_) => -8,
+        };
+        Record::new(CREDENTIAL, algorithm, &self.encode()).expect("a key")
     }
 
     fn sign(&self, signed: &[u8]) -> Vec<u8> {
@@ -230,13 +226,10 @@ fn refuses_an_algorithm_it_does_not_take() {
 
 #[test]
 fn refuses_a_key_of_another_algorithm() {
-    let Key::Ed25519(key) = Key::create_ed25519() else {
-        unreachable!()
-    };
-    let der = [ED25519_HEADER.as_slice(), key.verifying_key().as_bytes()].concat();
+    let der = Key::create_ed25519().encode();
     assert_matches!(
         read_record(CREDENTIAL, -7, &der),
-        Some(InvalidRecord::UnreadableKey(Unreadable::OtherHeader))
+        Some(InvalidRecord::UnreadableKey(Unreadable::OtherAlgorithm))
     );
 }
 
@@ -383,20 +376,20 @@ fn accepts_a_synced_passkey() {
 
 #[test]
 fn refuses_a_key_that_is_not_on_its_curve() {
-    // The right header and length, and canonical, but no point: x = 1, y = 1 isn't on P-256, and
+    // The right algorithm and length, and canonical, but no point: x = 1, y = 1 isn't on P-256, and
     // y = 2 isn't on Edwards25519.
     let mut point = [0; 65];
     point[0] = 0x04;
     point[32] = 1;
     point[64] = 1;
-    let p256 = [P256_HEADER.as_slice(), &point].concat();
+    let p256 = key::encode(Algorithm::Es256, &point);
     assert_matches!(
         read_record(CREDENTIAL, -7, &p256),
         Some(InvalidRecord::NotAPoint(_))
     );
     let mut two = [0; 32];
     two[0] = 2;
-    let ed25519 = [ED25519_HEADER.as_slice(), &two].concat();
+    let ed25519 = key::encode(Algorithm::EdDsa, &two);
     assert_matches!(
         read_record(CREDENTIAL, -8, &ed25519),
         Some(InvalidRecord::NotAPoint(_))
@@ -405,7 +398,7 @@ fn refuses_a_key_that_is_not_on_its_curve() {
 
 #[test]
 fn refuses_ed25519_keys_of_small_order_and_not_canonical() {
-    let identity = [ED25519_HEADER.as_slice(), &[1], &[0; 31]].concat();
+    let identity = key::encode(Algorithm::EdDsa, &[[1].as_slice(), &[0; 31]].concat());
     assert_matches!(
         read_record(CREDENTIAL, -8, &identity),
         Some(InvalidRecord::UnreadableKey(Unreadable::SmallOrder))
@@ -414,7 +407,7 @@ fn refuses_ed25519_keys_of_small_order_and_not_canonical() {
     let mut above = [0xff; 32];
     above[0] = 0xee;
     above[31] = 0x7f;
-    let not_canonical = [ED25519_HEADER.as_slice(), &above].concat();
+    let not_canonical = key::encode(Algorithm::EdDsa, &above);
     assert_matches!(
         read_record(CREDENTIAL, -8, &not_canonical),
         Some(InvalidRecord::UnreadableKey(Unreadable::NotCanonical))

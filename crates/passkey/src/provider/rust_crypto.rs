@@ -19,20 +19,24 @@ pub enum PublicKey {
     Ed25519(ed25519_dalek::VerifyingKey),
 }
 
-impl Provider for RustCrypto {
-    type PublicKey = PublicKey;
+impl TryFrom<key::Public> for PublicKey {
     type Error = p256::ecdsa::Error;
 
-    fn read_key(key: &key::Public) -> Result<PublicKey, Self::Error> {
+    fn try_from(key: key::Public) -> Result<Self, Self::Error> {
         match key {
             key::Public::Es256(point) => {
-                p256::ecdsa::VerifyingKey::from_sec1_bytes(point.as_bytes()).map(PublicKey::P256)
+                p256::ecdsa::VerifyingKey::from_sec1_bytes(point.as_bytes()).map(Self::P256)
             }
             key::Public::EdDsa(bytes) => {
-                ed25519_dalek::VerifyingKey::from_bytes(bytes.as_bytes()).map(PublicKey::Ed25519)
+                ed25519_dalek::VerifyingKey::from_bytes(bytes.as_bytes()).map(Self::Ed25519)
             }
         }
     }
+}
+
+impl Provider for RustCrypto {
+    type Error = p256::ecdsa::Error;
+    type PublicKey = PublicKey;
 
     fn verify(key: &PublicKey, signed: &[u8], signature: &[u8]) -> Result<(), Self::Error> {
         match key {
