@@ -1,6 +1,6 @@
 //! A P-256 public key, as the record keeps it.
 
-use super::{Unreadable, take};
+use super::Unreadable;
 
 /// The tag SEC 1 puts before an uncompressed point's x and y.
 const UNCOMPRESSED: u8 = 0x04;
@@ -10,17 +10,20 @@ const UNCOMPRESSED: u8 = 0x04;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Point([u8; 65]);
 
-impl Point {
-    /// Reads the point from the `subjectPublicKey` of its `SubjectPublicKeyInfo`.
-    pub(super) fn read(bytes: &[u8]) -> Result<Self, Unreadable> {
-        let point = take::<65>(bytes)?;
+/// The point from its 65 bytes: the length is the caller's to check, and the type's to prove.
+impl TryFrom<[u8; 65]> for Point {
+    type Error = Unreadable;
+
+    fn try_from(point: [u8; 65]) -> Result<Self, Unreadable> {
         if point[0] != UNCOMPRESSED {
             return Err(Unreadable::Compressed);
         }
 
         Ok(Self(point))
     }
+}
 
+impl Point {
     /// The point's 65 bytes.
     #[must_use]
     pub const fn as_bytes(&self) -> &[u8; 65] {
@@ -34,23 +37,13 @@ mod test {
 
     #[test]
     fn reads_an_uncompressed_point() {
-        assert_eq!(Point::read(&[4; 65]), Ok(Point([4; 65])));
+        assert_eq!(Point::try_from([4; 65]), Ok(Point([4; 65])));
     }
 
     #[test]
     fn refuses_a_point_without_its_tag() {
-        let compressed = [[2].as_slice(), &[4; 64]].concat();
-        assert_eq!(Point::read(&compressed), Err(Unreadable::Compressed));
-    }
-
-    #[test]
-    fn refuses_another_length() {
-        assert_eq!(
-            Point::read(&[4; 33]),
-            Err(Unreadable::OtherLength {
-                found: 33,
-                expected: 65
-            })
-        );
+        let mut compressed = [4; 65];
+        compressed[0] = 2;
+        assert_eq!(Point::try_from(compressed), Err(Unreadable::Compressed));
     }
 }

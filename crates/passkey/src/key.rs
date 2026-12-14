@@ -44,7 +44,8 @@ pub enum Unreadable {
     SmallOrder,
 }
 
-/// The key as an array of its algorithm's length.
+/// The key as an array of its algorithm's length, which the points take: the one place a slice of
+/// any length becomes a key.
 fn take<const LENGTH: usize>(key: &[u8]) -> Result<[u8; LENGTH], Unreadable> {
     <[u8; LENGTH]>::try_from(key).map_err(|_| Unreadable::OtherLength {
         found: key.len(),
@@ -113,8 +114,8 @@ impl Public {
             .as_bytes()
             .ok_or(Unreadable::PartialByte)?;
         match algorithm {
-            Algorithm::Es256 => p256::Point::read(key).map(Self::Es256),
-            Algorithm::EdDsa => ed25519::Point::read(key).map(Self::EdDsa),
+            Algorithm::Es256 => p256::Point::try_from(take::<65>(key)?).map(Self::Es256),
+            Algorithm::EdDsa => ed25519::Point::try_from(take::<32>(key)?).map(Self::EdDsa),
         }
     }
 }
@@ -146,12 +147,14 @@ mod test {
         assert_eq!(
             Public::read(Algorithm::EdDsa, &encode(Algorithm::EdDsa, &[7; 32])),
             Ok(Public::EdDsa(
-                ed25519::Point::read(&[7; 32]).expect("a key")
+                ed25519::Point::try_from([7; 32]).expect("a key")
             ))
         );
         assert_eq!(
             Public::read(Algorithm::Es256, &encode(Algorithm::Es256, &[4; 65])),
-            Ok(Public::Es256(p256::Point::read(&[4; 65]).expect("a point")))
+            Ok(Public::Es256(
+                p256::Point::try_from([4; 65]).expect("a point")
+            ))
         );
     }
 
@@ -171,6 +174,24 @@ mod test {
             .to_public_key_der()
             .expect("an encodable key");
         assert!(Public::read(Algorithm::EdDsa, ed25519_der.as_bytes()).is_ok());
+    }
+
+    #[test]
+    fn refuses_a_key_of_another_length() {
+        assert_eq!(
+            Public::read(Algorithm::EdDsa, &encode(Algorithm::EdDsa, &[7; 31])),
+            Err(Unreadable::OtherLength {
+                found: 31,
+                expected: 32
+            })
+        );
+        assert_eq!(
+            Public::read(Algorithm::Es256, &encode(Algorithm::Es256, &[4; 33])),
+            Err(Unreadable::OtherLength {
+                found: 33,
+                expected: 65
+            })
+        );
     }
 
     #[test]

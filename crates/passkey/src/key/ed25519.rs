@@ -4,7 +4,7 @@
 //! same keys: ed25519-dalek alone reads an encoding of y above the field prime, and graviola's check
 //! isn't strict about points of small order.
 
-use super::{Unreadable, take};
+use super::Unreadable;
 
 /// The field prime of Curve25519, 2^255 - 19, little-endian, as Ed25519 writes y.
 const PRIME: [u8; 32] = [
@@ -78,10 +78,11 @@ fn is_canonical(encoded: &[u8; 32]) -> bool {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Point([u8; 32]);
 
-impl Point {
-    /// Reads the key from the `subjectPublicKey` of its `SubjectPublicKeyInfo`.
-    pub(super) fn read(bytes: &[u8]) -> Result<Self, Unreadable> {
-        let key = take::<32>(bytes)?;
+/// The key from its 32 bytes: the length is the caller's to check, and the type's to prove.
+impl TryFrom<[u8; 32]> for Point {
+    type Error = Unreadable;
+
+    fn try_from(key: [u8; 32]) -> Result<Self, Unreadable> {
         if !is_canonical(&key) {
             return Err(Unreadable::NotCanonical);
         }
@@ -92,7 +93,9 @@ impl Point {
 
         Ok(Self(key))
     }
+}
 
+impl Point {
     /// The key's 32 bytes.
     #[must_use]
     pub const fn as_bytes(&self) -> &[u8; 32] {
@@ -108,7 +111,7 @@ mod test {
     fn refuses_a_key_of_small_order() {
         for point in SMALL_ORDER {
             assert_eq!(
-                Point::read(&point),
+                Point::try_from(point),
                 Err(Unreadable::SmallOrder),
                 "{point:02x?}"
             );
@@ -134,23 +137,12 @@ mod test {
         above[0] += 2;
         assert!(!is_canonical(&above));
         assert!(!is_canonical(&PRIME));
-        assert_eq!(Point::read(&above), Err(Unreadable::NotCanonical));
+        assert_eq!(Point::try_from(above), Err(Unreadable::NotCanonical));
         let mut below = PRIME;
         below[0] -= 1;
         assert!(is_canonical(&below));
         // The sign bit isn't part of y.
         below[31] |= 0x80;
         assert!(is_canonical(&below));
-    }
-
-    #[test]
-    fn refuses_another_length() {
-        assert_eq!(
-            Point::read(&[7; 31]),
-            Err(Unreadable::OtherLength {
-                found: 31,
-                expected: 32
-            })
-        );
     }
 }
