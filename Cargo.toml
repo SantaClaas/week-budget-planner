@@ -20,14 +20,14 @@ futures-core = "=0.3.34"
 futures-sink = "=0.3.34"
 # Only so the transport's random numbers come from the browser's crypto.getRandomValues: the
 # `getrandom_backend` flag in .cargo/config.toml picks it, and the feature makes it available.
-getrandom = { version = "=0.4.3", features = ["wasm_js"] }
+getrandom = { version = "=0.4.4", features = ["wasm_js"] }
 # The transport (see Transport in docs/spec/network.md): no port mapping, metrics or address lookup
 # through n0's services, which the server doesn't use.
 iroh = { version = "=1.5.0", default-features = false, features = ["tls-ring"] }
-iroh-relay = { version = "=1.5.0", default-features = false, features = ["server", "tls-ring"] }
+iroh-relay = { version = "=1.6.0", default-features = false, features = ["server", "tls-ring"] }
 # Dates and times, the default crate for them: modelled on Temporal, which the app uses, so an instant
 # reads and writes the same on both sides. Only std, without time zone data, which nothing needs yet.
-jiff = { version = "=1.0.3", default-features = false, features = ["std"] }
+jiff = { version = "=1.1.0", default-features = false, features = ["std"] }
 # The error type iroh-relay's WebSocket streams use.
 n0-error = "=1.0.3"
 # Timeouts that work in the browser, where tokio's timers don't; iroh uses it too.
@@ -36,7 +36,7 @@ n0-future = "=0.3.2"
 # format, which iroh-relay already uses, at the version it uses.
 postcard = { version = "=1.2.0", default-features = false, features = ["alloc"] }
 # rust-analyzer's lossless parser, which keeps comments, for the code metrics (crates/code-metrics).
-ra_ap_syntax = "=0.0.364"
+ra_ap_syntax = "=0.0.370"
 # Serialization: the sync messages as Rust types and the JSON the app hands the codec
 # (crates/protocol), and the code metrics' output (crates/code-metrics).
 serde = { version = "=1.0.228", features = ["derive"] }
