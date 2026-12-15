@@ -108,7 +108,7 @@ export function act(node: Node, now: number, perform: (plan: Plan) => Plan): Cha
 /** A change as another node gets it: sent as JSON, and checked strictly. */
 export function send(change: Change): Change {
   const received = parse(JSON.parse(JSON.stringify(change)));
-  if (typeof received === "string") throw new Error(`A change was refused: ${received}.`);
+  if (typeof received === "string") throw new TypeError(`A change was refused: ${received}.`);
 
   return received;
 }

@@ -115,6 +115,10 @@
     // Asks for deeply readonly parameters, which DOM and library objects can't be. Arrays that
     // must not change are `readonly` in their types instead.
     "typescript/prefer-readonly-parameter-types": "off",
+    // `void` in front of an awaited call is how a thrown-away Result says it's on purpose
+    // (scripts/check-must-use.ts, and Results in docs/guidelines/typescript.md), and this rule only
+    // allows it in front of a call itself.
+    "typescript/no-meaningless-void-operator": "off",
     // Modules are split by meaning, not by size (see Modules in docs/guidelines/principles.md), so
     // limits on lines, functions, classes or imports would push splits for the wrong reason.
     "max-lines": "off",

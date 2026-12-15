@@ -36,7 +36,7 @@ function readConfigs(folder: string): string[] {
     typeof parsed === "object" && parsed !== null && "references" in parsed
       ? parsed.references
       : undefined;
-  if (!Array.isArray(references)) throw new Error("tsconfig.json has no references.");
+  if (!Array.isArray(references)) throw new TypeError("tsconfig.json has no references.");
 
   return references.map((reference: unknown) => {
     if (typeof reference !== "object" || reference === null || !("path" in reference)) {

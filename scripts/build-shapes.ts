@@ -54,7 +54,7 @@ function readCubics(value: unknown): Map<string, Cubic[]> {
 
   const shapes = new Map<string, Cubic[]>();
   for (const [name, curves] of Object.entries(value)) {
-    if (!Array.isArray(curves)) throw new Error(`The shape ${name} isn't a list of curves.`);
+    if (!Array.isArray(curves)) throw new TypeError(`The shape ${name} isn't a list of curves.`);
 
     shapes.set(
       name,
@@ -63,7 +63,7 @@ function readCubics(value: unknown): Map<string, Cubic[]> {
           const item: unknown =
             Array.isArray(curve) && curve.length === 8 ? curve[index] : undefined;
           if (typeof item !== "number")
-            throw new Error(`A curve of ${name} isn't 8 numbers: ${JSON.stringify(curve)}`);
+            throw new TypeError(`A curve of ${name} isn't 8 numbers: ${JSON.stringify(curve)}`);
 
           return item;
         };

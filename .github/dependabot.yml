@@ -27,6 +27,11 @@ updates:
       default-days: 7
     # Keeps the exact versions in package.json exact.
     versioning-strategy: increase
+    ignore:
+      # 0.4.0 imports its own modules without their .js extension, so Node can't load it as an ES
+      # module and scripts/build-colors.ts fails. A later release may fix it.
+      - dependency-name: "@material/material-color-utilities"
+        versions: ["0.4.0"]
     groups:
       # Solid's packages are release candidates that must move together.
       solid:
