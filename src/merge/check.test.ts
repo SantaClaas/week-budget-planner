@@ -59,7 +59,7 @@ function createWithRenamedStamp(): unknown {
 function createWithRepeated(list: "blocks" | "devices"): unknown {
   const received = createReceived([]);
   const rows = isContainer(received) ? received[list] : undefined;
-  if (!Array.isArray(rows)) throw new Error(`The snapshot has no ${list}.`);
+  if (!Array.isArray(rows)) throw new TypeError(`The snapshot has no ${list}.`);
 
   rows.push(rows.at(0));
   return received;
