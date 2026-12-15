@@ -51,7 +51,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@material/material-color-utilities": "0.4.0",
+    "@material/material-color-utilities": "0.3.0",
     "@oxlint/plugins": "1.96.0",
     "@playwright/test": "1.65.2",
     "@solidjs/vite-plugin": "3.0.1",

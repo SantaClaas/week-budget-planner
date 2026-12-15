@@ -178,4 +178,3 @@ reason = "The fix for RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659
 approved-by = "SantaClaas"
 approved-on = "2026-12-11"
 until = "2026-12-14"
-
