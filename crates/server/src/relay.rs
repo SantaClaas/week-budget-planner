@@ -35,6 +35,13 @@ use crate::header as security;
 
 /// How many nodes' keys the relay keeps parsed, so it doesn't parse them again on every frame.
 const KEY_CACHE_CAPACITY: usize = 1024;
+/// The relay protocol versions the relay speaks, newest first. From v3 on, a node signs the relay's
+/// URL into its handshake, and the relay has to be told its public URLs to check that signature
+/// (`handshake::serverside_url_bound`). The server doesn't know the URL the browser dialed yet,
+/// behind a proxy or Vite's dev server, so the relay speaks the versions before v3, as iroh-relay's
+/// own server does when no relay URLs are configured.
+const SPOKEN_VERSIONS: &[ProtocolVersion] = &[ProtocolVersion::V2, ProtocolVersion::V1];
+
 /// The largest frame and message the relay takes: iroh-relay's own `MAX_FRAME_SIZE`, which it
 /// doesn't export.
 const MAX_FRAME_SIZE: usize = 1024 * 1024;
@@ -80,7 +87,17 @@ fn choose_protocol(offered: Option<&HeaderValue>) -> Option<ProtocolVersion> {
         .split(',')
         .map(str::trim)
         .filter_map(ProtocolVersion::match_from_str)
+        .filter(|version| SPOKEN_VERSIONS.contains(version))
         .max()
+}
+
+/// The versions the relay speaks, as a `Sec-WebSocket-Protocol` header lists them.
+fn join_spoken_versions() -> String {
+    SPOKEN_VERSIONS
+        .iter()
+        .map(ProtocolVersion::to_str)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// A copy of a request's method, address and headers, which the access control reads.
@@ -103,7 +120,12 @@ async fn accept(
     client_auth: Option<HeaderValue>,
 ) {
     let mut io = WebSocketBytes(socket);
-    let authentication = match handshake::serverside(&mut io, client_auth).await {
+    #[expect(
+        deprecated,
+        reason = "the relay speaks only the versions before v3 (see SPOKEN_VERSIONS), whose handshake this is"
+    )]
+    let handshake = handshake::serverside(&mut io, client_auth);
+    let authentication = match handshake.await {
         Ok(authentication) => authentication,
         Err(error) => {
             tracing::debug!(%error, "a node failed the relay's handshake");
@@ -134,10 +156,7 @@ async fn upgrade(State(relay): State<Relay>, request: Request) -> Response {
     let Some(protocol) = choose_protocol(parts.headers.get(header::SEC_WEBSOCKET_PROTOCOL)) else {
         return (
             StatusCode::BAD_REQUEST,
-            format!(
-                "The relay speaks the protocols {}.",
-                ProtocolVersion::all_joined()
-            ),
+            format!("The relay speaks the protocols {}.", join_spoken_versions()),
         )
             .into_response();
     };
@@ -181,13 +200,21 @@ mod test {
 
     #[test]
     fn speaks_the_newest_protocol_the_client_offers() {
-        let all = ProtocolVersion::all_joined();
-        let newest = ProtocolVersion::all()
-            .filter_map(ProtocolVersion::match_from_str)
-            .max()
-            .unwrap();
+        let offered = HeaderValue::from_static("iroh-relay-v1, iroh-relay-v2");
+        assert_eq!(choose_protocol(Some(&offered)), Some(ProtocolVersion::V2));
+    }
+
+    #[test]
+    fn leaves_out_the_versions_that_bind_the_relay_url() {
+        let all = ProtocolVersion::ALL
+            .iter()
+            .map(ProtocolVersion::to_str)
+            .collect::<Vec<_>>()
+            .join(", ");
         let offered = HeaderValue::from_str(&all).unwrap();
-        assert_eq!(choose_protocol(Some(&offered)), Some(newest));
+        assert_eq!(choose_protocol(Some(&offered)), Some(ProtocolVersion::V2));
+        let only_v3 = HeaderValue::from_static(ProtocolVersion::V3.to_str());
+        assert_eq!(choose_protocol(Some(&only_v3)), None);
         let unknown = HeaderValue::from_static("something-else");
         assert_eq!(choose_protocol(Some(&unknown)), None);
         assert_eq!(choose_protocol(None), None);
