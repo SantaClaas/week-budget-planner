@@ -57,3 +57,17 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: Bump
+
+  # The Python SDK used by the pull request review workflow (.github/review/pyproject.toml and
+  # uv.lock), with the same week of waiting that exclude-newer enforces in pyproject.toml.
+  - package-ecosystem: uv
+    directory: /.github/review
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      review-sdk:
+        patterns: ["*"]
+    commit-message:
+      prefix: Bump

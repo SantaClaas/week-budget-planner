@@ -1,0 +1,14 @@
+[project]
+name = "week-budget-planner-review"
+version = "0.1.0"
+description = "Automated pull request reviewer powered by the Google Antigravity Python SDK."
+requires-python = ">=3.12"
+# Antigravity Python SDK: runs the read-only pull request review agent with structured output
+# and declarative tool policies (see docs/guidelines/workflows.md).
+dependencies = ["google-antigravity==0.1.24"]
+
+[tool.uv]
+package = false
+# Wait a week after a PyPI release before uv resolves it, transitive dependencies included,
+# matching pnpm-workspace.yaml, scripts/check-crate-age.ts, and .github/dependabot.yml.
+exclude-newer = "1 week"
