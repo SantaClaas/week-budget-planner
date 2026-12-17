@@ -15,9 +15,10 @@ on:
 
 permissions: {}
 
-# A newer commit on the same pull request supersedes an in-flight review.
+# A newer commit on the same pull request supersedes an in-flight review without canceling other
+# pull requests dispatched from main.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || inputs.pull_request }}
   cancel-in-progress: true
 
 jobs:
@@ -45,38 +46,43 @@ jobs:
           require-checksums: "true"
           enable-cache: "false"
           python-version: "3.12"
-      - name: Verify the uv lockfile and test the review script
+      - name: Install and test the review runner
         run: |
           uv python install
           uv lock --directory .github/review --locked --offline
-          uv run --no-project python -m unittest discover --start-directory .github/review --verbose
+          mkdir -p "${RUNNER_TEMP}/review-tool"
+          cp .github/review/pyproject.toml .github/review/uv.lock .github/review/review.py .github/review/test_review.py "${RUNNER_TEMP}/review-tool/"
+          cp .agents/skills/pr-review/SKILL.md "${RUNNER_TEMP}/review-tool/SKILL.md"
+          uv sync --directory "${RUNNER_TEMP}/review-tool" --locked --no-cache --no-build
+          uv run --project "${RUNNER_TEMP}/review-tool" --locked --no-sync python -m unittest discover --start-directory "${RUNNER_TEMP}/review-tool" --verbose
       - name: Check review configuration
         id: config
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          REVIEW_GITHUB_TOKEN: ${{ secrets.REVIEW_GITHUB_TOKEN }}
         run: |
+          if [[ -n "$REVIEW_GITHUB_TOKEN" ]]; then
+            echo "custom_token=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "custom_token=false" >> "$GITHUB_OUTPUT"
+          fi
           if [[ -z "$GEMINI_API_KEY" ]]; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "Skipped automated review: add a \`GEMINI_API_KEY\` Actions secret to enable it." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
-      - name: Prepare review runner and pull request head
-        if: steps.config.outputs.ready == 'true'
+      - name: Check out pull request head
+        if: steps.config.outputs.ready == 'true' && github.event_name == 'pull_request'
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          GITHUB_TOKEN: ${{ secrets.REVIEW_GITHUB_TOKEN || github.token }}
-          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number || inputs.pull_request }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: git checkout --force --detach "$HEAD_SHA"
+      - name: Fetch and check out pull request head
+        if: steps.config.outputs.ready == 'true' && github.event_name == 'workflow_dispatch'
+        env:
+          GITHUB_TOKEN: ${{ secrets.REVIEW_GITHUB_TOKEN || github.token }}
+          PULL_REQUEST_NUMBER: ${{ inputs.pull_request }}
         run: |
-          mkdir -p "${RUNNER_TEMP}/review-tool"
-          cp .github/review/pyproject.toml .github/review/uv.lock .github/review/review.py "${RUNNER_TEMP}/review-tool/"
-          cp .agents/skills/pr-review/SKILL.md "${RUNNER_TEMP}/review-tool/SKILL.md"
-          uv sync --directory "${RUNNER_TEMP}/review-tool" --locked --no-cache
-          if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            git checkout --force --detach "$HEAD_SHA"
-            exit 0
-          fi
           auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w 0)
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags origin "pull/${PULL_REQUEST_NUMBER}/head"
           git checkout --force --detach FETCH_HEAD
@@ -85,7 +91,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.REVIEW_GITHUB_TOKEN || github.token }}
+          USING_CUSTOM_GITHUB_TOKEN: ${{ steps.config.outputs.custom_token }}
           PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number || inputs.pull_request }}
+          REVIEW_LOGIN: ${{ vars.REVIEW_LOGIN }}
           REVIEW_MODEL: ${{ vars.REVIEW_MODEL }}
           REVIEW_THINKING_LEVEL: ${{ vars.REVIEW_THINKING_LEVEL }}
           REVIEW_SKILL_PATH: ${{ runner.temp }}/review-tool/SKILL.md
