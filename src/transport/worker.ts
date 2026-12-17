@@ -274,6 +274,37 @@ const decodeMessage: TransportApi["decodeMessage"] = async (bytes) => {
   return runStep(() => loaded.decodeMessage(bytes));
 };
 
+const verifyPasskey: TransportApi["verifyPasskey"] = async (record, expected, answer) => {
+  const loaded = await load();
+  if (loaded === "unavailable") return loaded;
+
+  const verifier = await runStep(
+    () =>
+      new loaded.PasskeyVerifier(
+        record.id,
+        record.algorithm,
+        record.publicKey,
+        expected.origin,
+        expected.relyingParty,
+      ),
+  );
+  if (typeof verifier === "string") return verifier;
+
+  // The answer's parts are borrowed for the check, so the verifier is the one object to free.
+  return runStep(() => {
+    verifier.verify(
+      expected.challenge,
+      answer.credential,
+      answer.clientData,
+      answer.authenticatorData,
+      answer.signature,
+    );
+    return "verified" as const;
+  }).finally(() => {
+    verifier.free();
+  });
+};
+
 const api: TransportApi = {
   spawn,
   connect,
@@ -290,6 +321,7 @@ const api: TransportApi = {
   stop,
   encodeMessage,
   decodeMessage,
+  verifyPasskey,
 };
 
 addEventListener(

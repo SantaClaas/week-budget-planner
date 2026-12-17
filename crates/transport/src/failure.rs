@@ -25,6 +25,9 @@ pub enum Type {
     /// A message came from a newer version of the app, which this one can't read (see The envelope
     /// in docs/spec/sync.md).
     NewerVersion = "newer-version",
+    /// A passkey's answer doesn't approve the change: the message says which check failed (see
+    /// crates/passkey).
+    Refused = "refused",
 }
 
 /// A failure: its type, and a message for the console, not for people. JavaScript reads the type as
@@ -84,6 +87,27 @@ impl From<week_budget_planner_protocol::DecodeError> for Failure {
             },
             error,
         )
+    }
+}
+
+/// The error's message, then each of its sources', such as the cryptography library's under a
+/// passkey's refusal, so the console sees why down to the library.
+fn describe(error: &dyn core::error::Error) -> String {
+    core::iter::successors(error.source(), |source| source.source())
+        .fold(error.to_string(), |message, source| {
+            format!("{message}: {source}")
+        })
+}
+
+impl From<week_budget_planner_passkey::InvalidRecord> for Failure {
+    fn from(error: week_budget_planner_passkey::InvalidRecord) -> Self {
+        Self::new(Type::Invalid, describe(&error))
+    }
+}
+
+impl From<week_budget_planner_passkey::Refused> for Failure {
+    fn from(error: week_budget_planner_passkey::Refused) -> Self {
+        Self::new(Type::Refused, describe(&error))
     }
 }
 

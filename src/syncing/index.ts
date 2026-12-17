@@ -246,9 +246,15 @@ async function runEngine(
       };
     },
     readNow: () => Temporal.Now.instant(),
+    // "removed" is told once syncing is off here (see endRun), so a reload after it starts with
+    // the device out of the group, not still holding the key it was removed with.
     onStatus: (status) => {
+      if (status === "removed") {
+        removal.resolve(status);
+        return;
+      }
+
       options.onStatus(status);
-      if (status === "removed") removal.resolve(status);
     },
     admit: (peer, channel) =>
       admit(
@@ -370,16 +376,20 @@ async function turnOff(): Promise<Result<"turned-off", "unavailable" | "newer-ve
 
 /**
  * What the tab holding the lock does once syncing ends there, before the lock passes on: turns
- * syncing off when this device was removed, and lets this tab start syncing again later.
+ * syncing off when this device was removed, then tells it, and lets this tab start syncing again
+ * later.
  */
-async function endRun(ran: "stopped" | "off" | "removed", signal: AbortSignal): Promise<"ended"> {
-  if (started === signal) started = undefined;
+async function endRun(ran: "stopped" | "off" | "removed", options: Options): Promise<"ended"> {
+  if (ran === "removed") {
+    const turnedOff = await turnOff();
+    // The vault still holding the group, the next start is refused again and turns off again.
+    if (turnedOff !== "turned-off") console.error("[syncing] couldn't turn syncing off", turnedOff);
+  }
 
-  if (ran !== "removed") return "ended";
+  // Only now may this tab start again, so a start can't run while the vault is being emptied.
+  if (started === options.signal) started = undefined;
 
-  const turnedOff = await turnOff();
-  // The vault still holding the group, the next start is refused again and turns off again.
-  if (turnedOff !== "turned-off") console.error("[syncing] couldn't turn syncing off", turnedOff);
+  if (ran === "removed") options.onStatus(ran);
 
   return "ended";
 }
@@ -404,9 +414,7 @@ export async function start(options: Options): Promise<Result<"started", "off" |
 
   started = options.signal;
   navigator.locks
-    .request(LOCK_NAME, { signal: options.signal }, async () =>
-      endRun(await run(options), options.signal),
-    )
+    .request(LOCK_NAME, { signal: options.signal }, async () => endRun(await run(options), options))
     .catch((error: unknown) => {
       // Stopping while still waiting for the lock leaves the queue, which rejects the request.
       if (error instanceof DOMException && error.name === "AbortError") return;
@@ -635,7 +643,7 @@ export async function join(
   });
   navigator.locks
     .request(LOCK_NAME, { signal: options.signal }, async () =>
-      endRun(await runJoin(read, secret, plan, options, resolve), options.signal),
+      endRun(await runJoin(read, secret, plan, options, resolve), options),
     )
     .catch((error: unknown) => {
       if (!(error instanceof DOMException && error.name === "AbortError")) {

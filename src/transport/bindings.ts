@@ -6,7 +6,13 @@
  */
 
 /** What type of failure: `Type` in crates/transport/src/failure.rs. */
-export type FailureType = "timeout" | "unreachable" | "closed" | "invalid" | "newer-version";
+export type FailureType =
+  | "timeout"
+  | "unreachable"
+  | "closed"
+  | "invalid"
+  | "newer-version"
+  | "refused";
 
 /** What the module throws when a call fails: `Failure` in crates/transport/src/failure.rs. */
 interface Failure {
@@ -48,6 +54,22 @@ export interface Node {
   free(): void;
 }
 
+/** A passkey's record in the module, with the origin and relying party it checks answers for. */
+interface PasskeyVerifier {
+  /**
+   * Checks a passkey's answer, and throws "refused" with the first check that failed
+   * (crates/transport/src/passkey.rs).
+   */
+  verify(
+    challenge: Uint8Array,
+    credential: Uint8Array,
+    clientData: Uint8Array,
+    authenticatorData: Uint8Array,
+    signature: Uint8Array,
+  ): void;
+  free(): void;
+}
+
 export type Bindings = {
   /** The module's URL, with a hash of its content in its name. */
   url: string;
@@ -68,4 +90,12 @@ export type Bindings = {
   encodeMessage(message: string): Uint8Array;
   /** A sync message's JSON, from all of its bytes, for the app to check strictly. */
   decodeMessage(bytes: Uint8Array): string;
+  /** A passkey's record: throws "invalid" for an empty id or a key the check doesn't take. */
+  PasskeyVerifier: new (
+    id: Uint8Array,
+    algorithm: number,
+    publicKey: Uint8Array,
+    origin: string,
+    relyingParty: string,
+  ) => PasskeyVerifier;
 };

@@ -167,6 +167,8 @@ export function start(): Transport {
       callWorker(() => proxy.encodeMessage(message), LOCAL_TIMEOUT_MILLISECONDS),
     decodeMessage: (bytes) =>
       callWorker(() => proxy.decodeMessage(bytes), LOCAL_TIMEOUT_MILLISECONDS),
+    verifyPasskey: (record, expected, answer) =>
+      callWorker(() => proxy.verifyPasskey(record, expected, answer), LOCAL_TIMEOUT_MILLISECONDS),
     async stop() {
       const stopped = await callWorker(() => proxy.stop(), LOCAL_TIMEOUT_MILLISECONDS);
       worker.terminate();

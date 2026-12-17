@@ -14,3 +14,6 @@ extend-exclude = [
 [default.extend-words]
 # German for "days", as Intl formats a day count in German (src/plan/format.ts and its tests).
 Tage = "Tage"
+# CBOR Object Signing and Encryption (RFC 9052), whose algorithm numbers WebAuthn uses for a
+# passkey's key (crates/passkey).
+COSE = "COSE"
