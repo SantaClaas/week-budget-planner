@@ -32,6 +32,8 @@ jobs:
       # The transport's code for the browser, which the native lint above doesn't compile.
       - run: cargo clippy --locked --package week-budget-planner-transport --target wasm32-unknown-unknown -- --deny warnings
       - run: cargo test --locked
+      # The rules Clippy has no lint for (see crates/lint/README.md).
+      - run: cargo run --locked --package week-budget-planner-lint -- .
 
   supply-chain:
     name: Check the Rust dependencies
