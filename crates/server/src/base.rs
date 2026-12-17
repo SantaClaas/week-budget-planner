@@ -1,6 +1,8 @@
 //! The path the app is served under, such as `/` or `/week-budget-planner/`: the base the app was
 //! built for (Vite's `base`), so its pages and files are found under it.
 
+use std::str::FromStr;
+
 /// Why a base isn't one.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum Error {
@@ -12,20 +14,24 @@ pub(crate) enum Error {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Base(String);
 
-impl Base {
+impl FromStr for Base {
+    type Err = Error;
+
     /// Checks a base as it's written in the configuration.
     ///
     /// # Errors
     ///
     /// [`Error::Slashes`] when it doesn't start and end with a slash.
-    pub(crate) fn parse(text: &str) -> Result<Self, Error> {
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
         if !text.starts_with('/') || !text.ends_with('/') {
             return Err(Error::Slashes(text.to_owned()));
         }
 
         Ok(Self(text.to_owned()))
     }
+}
 
+impl Base {
     /// The base as it's written, with both slashes.
     pub(crate) fn as_str(&self) -> &str {
         &self.0
@@ -48,20 +54,20 @@ mod test {
 
     #[test]
     fn takes_a_path_between_slashes() {
-        assert!(Base::parse("/").is_ok());
-        assert!(Base::parse("/week-budget-planner/").is_ok());
+        assert!("/".parse::<Base>().is_ok());
+        assert!("/week-budget-planner/".parse::<Base>().is_ok());
     }
 
     #[test]
     fn refuses_a_path_without_its_slashes() {
         for text in ["", "week-budget-planner/", "/week-budget-planner"] {
-            assert_eq!(Base::parse(text), Err(Error::Slashes(text.to_owned())));
+            assert_eq!(text.parse::<Base>(), Err(Error::Slashes(text.to_owned())));
         }
     }
 
     #[test]
     fn strips_itself_from_paths_under_it() {
-        let base = Base::parse("/week-budget-planner/").unwrap();
+        let base: Base = "/week-budget-planner/".parse().unwrap();
         assert_eq!(base.strip("/week-budget-planner/"), Some(""));
         assert_eq!(base.strip("/week-budget-planner"), Some(""));
         assert_eq!(
@@ -79,7 +85,7 @@ mod test {
 
     #[test]
     fn strips_the_root_from_every_path() {
-        let base = Base::parse("/").unwrap();
+        let base: Base = "/".parse().unwrap();
         assert_eq!(base.strip("/"), Some(""));
         assert_eq!(base.strip("/activities"), Some("activities"));
     }

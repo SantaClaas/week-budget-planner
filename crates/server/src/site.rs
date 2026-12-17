@@ -124,7 +124,6 @@ mod test {
     use tower::ServiceExt;
 
     use super::route;
-    use crate::base::Base;
     use crate::header::POLICY;
 
     const PAGE: &str = "<!doctype html><title>Week Budget Planner</title>";
@@ -151,7 +150,7 @@ mod test {
     }
 
     async fn send(base: &str, request: Request<Body>) -> Response {
-        let router = route(&create_build(), Base::parse(base).unwrap());
+        let router = route(&create_build(), base.parse().unwrap());
         router.oneshot(request).await.unwrap()
     }
 

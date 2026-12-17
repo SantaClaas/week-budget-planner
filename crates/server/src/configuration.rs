@@ -64,7 +64,7 @@ pub(crate) fn read(
     let address = read_or(&read_variable, ADDRESS, "127.0.0.1:8080")?;
     let address = address.parse().map_err(|_| Error::Address(address))?;
     let app = PathBuf::from(read_or(&read_variable, APP, "dist")?);
-    let base = Base::parse(&read_or(&read_variable, BASE, "/")?)?;
+    let base = read_or(&read_variable, BASE, "/")?.parse()?;
     Ok(Configuration { address, app, base })
 }
 
@@ -98,7 +98,7 @@ mod test {
             Ok(Configuration {
                 address: "127.0.0.1:8080".parse().unwrap(),
                 app: PathBuf::from("dist"),
-                base: Base::parse("/").unwrap(),
+                base: "/".parse().unwrap(),
             })
         );
     }
@@ -116,7 +116,7 @@ mod test {
         assert_eq!(configuration.app, PathBuf::from("/srv/app"));
         assert_eq!(
             configuration.base,
-            Base::parse("/week-budget-planner/").unwrap()
+            "/week-budget-planner/".parse::<Base>().unwrap()
         );
     }
 

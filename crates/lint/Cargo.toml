@@ -1,0 +1,14 @@
+[package]
+name = "week-budget-planner-lint"
+description = "Checks the workspace's Rust for rules Clippy has no lint for (see crates/lint/README.md)."
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ra_ap_syntax.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
