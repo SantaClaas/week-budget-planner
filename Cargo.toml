@@ -203,10 +203,3 @@ unnecessary_safety_doc = "warn"
 # and optionally the last day it holds, as "YYYY-MM-DD" strings. scripts/check-crate-age.ts requires
 # them, and fails on an exception past its until or no longer needed (see The supply chain in
 # docs/guidelines/rust.md). Cargo ignores [workspace.metadata]; the script is what reads it.
-[[workspace.metadata.release-age.exclude]]
-name = "ecdsa"
-version = "0.17.1"
-reason = "p256 0.14.0, the passkey check's ES256, needs ecdsa 0.17, and 0.17.0 was yanked for a P-521 fix that doesn't touch P-256. 0.17.1, published on 2026-12-09, is the only version left."
-approved-by = "SantaClaas"
-approved-on = "2026-12-12"
-until = "2026-12-16"
