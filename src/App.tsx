@@ -356,7 +356,8 @@ export function App(): JSX.Element {
             join: async (code: string, showComparison: (comparison: string) => void) => {
               const syncing = await import("./syncing/index.ts");
               return syncing.join(code, {
-                signal,
+                // Syncing's own signal, like turnOn's, so a newer tab takes syncing over.
+                signal: syncingSignal,
                 onStatus: showSyncingStatus,
                 showComparison,
                 choosePlan: () => Promise.resolve("group"),

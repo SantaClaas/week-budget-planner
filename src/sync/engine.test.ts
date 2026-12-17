@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { DeviceKey } from "../device/index.ts";
 import { make, setDevice, type DeviceValues } from "../merge/change.ts";
@@ -21,8 +21,9 @@ import {
   type Stored,
 } from "./engine.ts";
 import { parseGroupId } from "./group.ts";
-import type { Message } from "./message.ts";
+import { PROTOCOL_VERSION, type Message } from "./message.ts";
 import {
+  NO_CHANGE,
   createEmptyOrigins,
   incrementChangeNumber,
   noteAction,
@@ -38,7 +39,13 @@ const GROUP_ID = requireValue(parseGroupId("0123456789abcdef0123456789abcdef"), 
 const NOW = Temporal.Instant.from("2026-11-30T08:00:00Z");
 
 /** One end of an in-memory connection: what it was sent waits in its inbox. */
-type End = Channel & { inbox: unknown[]; isClosed: boolean; wake: () => void };
+type End = Channel & {
+  inbox: unknown[];
+  isClosed: boolean;
+  wake: () => void;
+  /** Ends a slow network's wait before a message is read, once the connection closes. */
+  cancelDelay: () => void;
+};
 
 /** Does nothing: a callback nobody has set yet. */
 function ignore(): void {
@@ -53,17 +60,29 @@ const createEnd = (): End => ({
   inbox: [],
   isClosed: false,
   wake: ignore,
+  cancelDelay: ignore,
   send: () => Promise.resolve<Result<"sent", ChannelProblem>>("closed"),
   receive: () => Promise.resolve<Result<{ message: unknown }, ChannelProblem>>("closed"),
   close: () => Promise.resolve(),
 });
 
+/** Waits the given milliseconds, as a slow network does before a message arrives, until closed. */
+const waitFor = (end: End, milliseconds: number): Promise<void> =>
+  new Promise((resolve) => {
+    const timer = setTimeout(resolve, milliseconds);
+    end.cancelDelay = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+  });
+
 /**
  * A pair of connected ends, which pass messages as JSON, as the codec does. Closing one drops what
  * the other hadn't read yet, as a QUIC connection may, so only the end that receives last can know
- * everything arrived.
+ * everything arrived. With a `delay`, each message is read that many milliseconds after it was
+ * waited for, as over a slow relay.
  */
-function createPair(): [End, End] {
+function createPair(delay: number): [End, End] {
   const first = createEnd();
   const second = createEnd();
   const connect = (self: End, other: End): void => {
@@ -82,6 +101,8 @@ function createPair(): [End, End] {
         });
       }
 
+      if (delay > 0) await waitFor(self, delay);
+
       const [message] = self.inbox.splice(0, 1);
       return self.isClosed || message === undefined ? "closed" : { message };
     };
@@ -91,12 +112,21 @@ function createPair(): [End, End] {
       other.inbox.length = 0;
       self.wake();
       other.wake();
+      self.cancelDelay();
+      other.cancelDelay();
       return Promise.resolve();
     };
   };
   connect(first, second);
   connect(second, first);
   return [first, second];
+}
+
+/** The channel a connection gave, or a throw for the reason it gave none. */
+function requireChannel(connected: Channel | ChannelProblem): Channel {
+  if (typeof connected === "string") throw new Error(`No connection: ${connected}`);
+
+  return connected;
 }
 
 /** Devices that reach each other while they're online, as through the relay. */
@@ -108,6 +138,12 @@ class Network {
   readonly #pending = new Map<DeviceKey, { peer: DeviceKey; channel: End }[]>();
   readonly #online = new Set<DeviceKey>();
   readonly ends: End[] = [];
+  /** How long each message takes to be read, in milliseconds. */
+  readonly #delay: number;
+
+  constructor(delay = 0) {
+    this.#delay = delay;
+  }
 
   setOnline(device: DeviceKey, isOnline: boolean): void {
     if (isOnline) {
@@ -128,7 +164,7 @@ class Network {
       connect: (peer) => {
         if (!this.#online.has(self) || !this.#online.has(peer)) return Promise.resolve("timeout");
 
-        const [local, remote] = createPair();
+        const [local, remote] = createPair(this.#delay);
         this.ends.push(local, remote);
         const accepted = { peer: self, channel: remote };
         const waiting = this.#waiting.get(peer)?.shift();
@@ -241,6 +277,22 @@ class MemoryKeeper implements Keeper {
 
 const phoneRow = createDevice("a", createStamp(1_764_000_000_000, 0, "phone"));
 const laptopRow = createDevice("b", createStamp(1_764_000_000_000, 0, "phone"));
+/** The phone, as the laptop sees it once the laptop removed it. */
+const removedPhone: DeviceRow = {
+  ...phoneRow,
+  membership: {
+    value: { status: "removed", proof: null },
+    stamp: createStamp(1_764_000_000_400, 0, "laptop"),
+  },
+};
+/** The phone's Hello, as its engine would send it. */
+const phoneHello = {
+  type: "hello",
+  version: PROTOCOL_VERSION,
+  groupId: GROUP_ID,
+  counter: NO_CHANGE,
+  received: NO_CHANGE,
+} as const satisfies Message;
 
 /** The rows a device starts with: the plan, and the device list. */
 function createStored(plan: Plan, members: readonly DeviceRow[]): Stored {
@@ -442,13 +494,6 @@ describe("the sync engine", () => {
 
   it("turns syncing off on a device the others removed", async () => {
     const network = new Network();
-    const removedPhone: DeviceRow = {
-      ...phoneRow,
-      membership: {
-        value: { status: "removed", proof: null },
-        stamp: createStamp(1_764_000_000_400, 0, "laptop"),
-      },
-    };
     const phone = startDevice(network, phoneRow, createStored(workPlan, [phoneRow, laptopRow]));
     startDevice(network, laptopRow, createStored(workPlan, [removedPhone, laptopRow]));
 
@@ -456,6 +501,73 @@ describe("the sync engine", () => {
       expect(phone.statuses.at(-1)).toBe("removed");
     });
     expect(network.countOpen()).toBe(0);
+  });
+
+  it("tells a removed device it was removed over a slow network, with its own messages on the way", async () => {
+    // The removed phone's Hello is still on its way when the laptop refuses it, so the laptop
+    // reads it after it let the connection go; it has to wait for the phone to close all the same.
+    const network = new Network(20);
+    const phone = startDevice(network, phoneRow, createStored(workPlan, [phoneRow, laptopRow]));
+    startDevice(network, laptopRow, createStored(workPlan, [removedPhone, laptopRow]));
+
+    await vi.waitFor(() => {
+      expect(phone.statuses.at(-1)).toBe("removed");
+    });
+    await vi.waitFor(() => {
+      expect(network.countOpen()).toBe(0);
+    });
+  });
+
+  it("closes a refused connection at once when it stops", async () => {
+    // The phone never reads the laptop's answer, so only stopping the laptop can close it.
+    const network = new Network();
+    const laptop = startDevice(
+      network,
+      laptopRow,
+      createStored(workPlan, [removedPhone, laptopRow]),
+    );
+    const link = network.createLink(phoneRow.id);
+    network.setOnline(phoneRow.id, true);
+    const channel = requireChannel(await link.connect(laptopRow.id, 1000));
+
+    expect(await channel.send(phoneHello, 1000)).toBe("sent");
+    // The laptop's end of the connection, which only it closes.
+    const [phoneEnd, laptopEnd] = network.ends;
+    await vi.waitFor(() => {
+      expect(phoneEnd?.inbox).toContainEqual(expect.objectContaining({ type: "refused" }));
+    });
+    expect(laptopEnd?.isClosed).toBe(false);
+    await laptop.engine.stop();
+    expect(laptopEnd?.isClosed).toBe(true);
+  });
+
+  it("closes a refused connection after one wait, however much the device sends meanwhile", async () => {
+    const network = new Network();
+    startDevice(network, laptopRow, createStored(workPlan, [removedPhone, laptopRow]), {
+      waitTimeout: 200,
+    });
+    const link = network.createLink(phoneRow.id);
+    network.setOnline(phoneRow.id, true);
+    const channel = requireChannel(await link.connect(laptopRow.id, 1000));
+    expect(await channel.send(phoneHello, 1000)).toBe("sent");
+    const [phoneEnd, laptopEnd] = network.ends;
+    await vi.waitFor(() => {
+      expect(phoneEnd?.inbox).toContainEqual(expect.objectContaining({ type: "refused" }));
+    });
+
+    // A message well within each wait, which would keep the connection open if each reset it.
+    const sending = setInterval(() => {
+      void channel.send(phoneHello, 1000);
+    }, 50);
+    onTestFinished(() => {
+      clearInterval(sending);
+    });
+    await vi.waitFor(
+      () => {
+        expect(laptopEnd?.isClosed).toBe(true);
+      },
+      { timeout: 1000 },
+    );
   });
 
   it("closes the connection when a merge can't be saved, and gets the rows again later", async () => {
@@ -488,7 +600,7 @@ describe("the sync engine", () => {
     const members = [phoneRow, laptopRow];
     const phone = startDevice(network, phoneRow, createStored(workPlan, members));
     // The laptop's end of a connection whose messages its codec reads as a newer app's.
-    const [, remote] = createPair();
+    const [, remote] = createPair(0);
     remote.receive = () => Promise.resolve("newer-version");
     const link: Link = {
       connect: () => Promise.resolve(remote),
@@ -668,13 +780,6 @@ describe("joining with a code", () => {
 
   it("stops reaching the device it joined through once the list says it was removed", async () => {
     const network = new Network();
-    const removedPhone: DeviceRow = {
-      ...phoneRow,
-      membership: {
-        value: { status: "removed", proof: null },
-        stamp: createStamp(1_764_000_000_400, 0, "laptop"),
-      },
-    };
     // The phone is online, but nothing answers for it: any attempt shows as an open connection.
     network.setOnline(phoneRow.id, true);
     const laptop = startDevice(

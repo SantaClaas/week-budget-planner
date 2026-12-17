@@ -114,7 +114,7 @@ Two devices speak over one connection of the transport, which has already proven
 | not in the group | It was removed. It turns syncing off, says so, and keeps its plan (see [Removing a device](#removing-a-device)). |
 | a newer version is needed | It stops syncing with that device and offers to reload, as when another tab runs a newer version. |
 
-**The refused device closes the connection, not the one that refused it.** Of two devices, only the one that receives last can know everything arrived: a device may drop what it received but hadn't read yet when the other side closes. So a device that sends `Refused`, or `Declined` to one asking to join, waits until the other closes, or until its wait for the next message runs out, and only then closes its end.
+**The refused device closes the connection, not the one that refused it.** Of two devices, only the one that receives last can know everything arrived: a device may drop what it received but hadn't read yet when the other side closes. So a device that sends `Refused`, or `Declined` to one asking to join, waits until the other closes, or until its wait for the next message runs out, and only then closes its end. What the refused device sent before it read the refusal still arrives meanwhile, such as the `Hello` a removed device sends as it connects; it's dropped unread, and the wait goes on. Stopping syncing closes such a connection at once.
 
 ## What is encrypted, and by what
 
