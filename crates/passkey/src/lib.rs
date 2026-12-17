@@ -112,7 +112,8 @@ impl<P: Provider> Record<P> {
             return Err(InvalidRecord::EmptyId);
         }
 
-        let known = Algorithm::read(algorithm).ok_or(InvalidRecord::UnknownAlgorithm(algorithm))?;
+        let known = Algorithm::try_from(algorithm)
+            .map_err(|key::UnknownAlgorithm(cose)| InvalidRecord::UnknownAlgorithm(cose))?;
         let public = key::Public::read(known, public_key)?;
         let key = P::PublicKey::try_from(public).map_err(InvalidRecord::NotAPoint)?;
         Ok(Self { id: id.into(), key })

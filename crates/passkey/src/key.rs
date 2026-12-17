@@ -63,16 +63,24 @@ pub(crate) enum Algorithm {
     EdDsa,
 }
 
-impl Algorithm {
+/// A COSE algorithm number the check doesn't take.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct UnknownAlgorithm(pub(crate) i64);
+
+impl TryFrom<i64> for Algorithm {
+    type Error = UnknownAlgorithm;
+
     /// The algorithm for a COSE number, if the check takes it.
-    pub(crate) const fn read(cose: i64) -> Option<Self> {
+    fn try_from(cose: i64) -> Result<Self, UnknownAlgorithm> {
         match cose {
-            -7 => Some(Self::Es256),
-            -8 => Some(Self::EdDsa),
-            _ => None,
+            -7 => Ok(Self::Es256),
+            -8 => Ok(Self::EdDsa),
+            _ => Err(UnknownAlgorithm(cose)),
         }
     }
+}
 
+impl Algorithm {
     /// The object identifiers of its keys in a `SubjectPublicKeyInfo`: the algorithm's, and the
     /// curve's for an elliptic curve key (RFC 5480). An Ed25519 key has no parameters (RFC 8410).
     const fn identifiers(self) -> (ObjectIdentifier, Option<ObjectIdentifier>) {
