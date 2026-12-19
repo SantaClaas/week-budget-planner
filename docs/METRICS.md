@@ -6,7 +6,7 @@ A timeline of lines of code, comment lines, bundle size, function length, comple
 
 **These numbers are observations, not targets.** As [`docs/guidelines/tests.md`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [`docs/guidelines/principles.md`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
-Latest recorded commit: `acb6863` (2026-12-15) — Keep @axe-core/playwright at 4.13.0 (532 commits tracked).
+Latest recorded commit: `c60438d` (2026-12-19) — Deny unused_must_use in the workspace lints (540 commits tracked).
 
 ## Current snapshot
 
@@ -35,13 +35,13 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Bucket | Scope | Uncompressed | Gzip |
 | --- | --- | ---: | ---: |
-| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 394.8 KB (+173 B) | 130.0 KB (+7 B) |
-| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.29 MB (-221 B) | 438.4 KB (+114 B) |
-| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 1.02 MB (-226 B) | 284.9 KB (+112 B) |
+| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 394.8 KB | 130.0 KB (+1 B) |
+| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.29 MB | 438.4 KB (+1 B) |
+| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 1.02 MB | 284.9 KB (+3 B) |
 | **CSS** | Stylesheets (`assets/*.css`) | 137.9 KB | 30.7 KB |
 | **Fonts** | Web fonts (`assets/*.woff2`) | 120.9 KB | 120.9 KB |
 | **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB | 3.95 MB |
-| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.90 MB (-221 B) | 4.39 MB (+114 B) |
+| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.90 MB | 4.39 MB (+1 B) |
 
 ## Timelines
 
@@ -63,6 +63,14 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Commit | Date | Lines (shipped) | Comments | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Initial bundle (raw / gzip) | Subject |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `c60438d` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 394.8 KB / 130.0 KB | Deny unused_must_use in the workspace lints |
+| `a3a0891` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Say why Rust in the Rust guideline |
+| `07b9bb5` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Shorten the broadcast channel's mention in record 0008 |
+| `6b0bf5a` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Record that the typed broadcast channel started in meal |
+| `31b1f84` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Correct where the typed broadcast channel started |
+| `a03346d` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Record the claas.dev monorepo and what a Claude Code plugin can't ship |
+| `605d772` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Fold the author's answers into decision record 0008 |
+| `db59117` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Propose sharing the rules and tools as @claas.dev packages |
 | `acb6863` | 2026-12-15 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 394.8 KB / 130.0 KB | Keep @axe-core/playwright at 4.13.0 |
 | `b60eb87` | 2026-12-15 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Drop serde_json 1.0.157's crate-age exception, which ended on 2026-12-14 |
 | `3bd0257` | 2026-12-15 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Keep material-color-utilities at 0.3.0 and meet the newer oxfmt and oxl… |
@@ -70,14 +78,6 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 | `c2eebd2` | 2026-12-12 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 394.6 KB / 129.9 KB | Drop deletion markers once every other device has them |
 | `a79c9ce` | 2026-12-12 | 37317 (15974) | 6236 | 3218 (1443) | 6 / 22 | 1 / 3.8 | 2 / 5 | 58.0% | 394.6 KB / 130.0 KB | Move to the released Solid 2.0 vite plugin, and record the release |
 | `8011ecb` | 2026-12-12 | 37317 (15974) | 6236 | 3218 (1443) | 6 / 22 | 1 / 3.8 | 2 / 5 | 57.7% | 395.0 KB / 129.9 KB | Take serde_json 1.0.157 early for its advisories, and serde back to 1.0… |
-| `22a56e8` | 2026-12-12 | 37317 (15974) | 6236 | 3218 (1443) | 6 / 22 | 1 / 3.8 | 2 / 5 | — | — | Bump the production group, and move the storage to Drizzle rc.6 |
-| `69e3778` | 2026-12-12 | 37284 (15942) | 6225 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | 57.6% | 394.8 KB / 129.7 KB | Bump: Bump solid-js from 2.0.0-rc.14 to 2.0.4 in the solid group |
-| `8d6ea6d` | 2026-12-12 | 37284 (15942) | 6225 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Turn on the restriction lints that check a rule of ours |
-| `59271b5` | 2026-12-12 | 37274 (15941) | 6225 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Turn on Clippy's nursery and cargo groups |
-| `64dc6fa` | 2026-12-12 | 37269 (15936) | 6223 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Drop pin-project-lite's release-age exception, a week old now |
-| `4278907` | 2026-12-12 | 37269 (15936) | 6223 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Drop curve25519-dalek's release-age exception, a week old now |
-| `2edce90` | 2026-12-11 | 37269 (15936) | 6223 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | 57.6% | 393.7 KB / 128.9 KB | Bump: Bump the cargo group with 3 updates |
-| `0e7ba0a` | 2026-12-11 | 37269 (15936) | 6223 | 3215 (1440) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Bump: Bump zizmorcore/zizmor-action |
 
 ## How each metric is counted
 
