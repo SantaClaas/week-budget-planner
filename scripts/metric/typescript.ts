@@ -23,7 +23,7 @@ import {
   type Node,
   type SetAccessorDeclaration,
   type SourceFile,
-} from "typescript/unstable/ast";
+} from "typescript/ast";
 import {
   isArrowFunction,
   isBinaryExpression,
@@ -51,8 +51,8 @@ import {
   isSwitchStatement,
   isVariableDeclaration,
   isWhileStatement,
-} from "typescript/unstable/ast/is";
-import { API } from "typescript/unstable/sync";
+} from "typescript/ast/is";
+import { API } from "typescript/sync";
 
 import { findTypeScriptSegment, type Segment } from "./segment.ts";
 import type { FunctionMeasurement } from "./statistics.ts";
@@ -440,15 +440,12 @@ export function measureTypeScript(folder: string): TypeScriptMetrics {
   const configs = readConfigs(folder);
   if (configs.length === 0) return { fileCounts, lineCounts, commentLineCounts, measurements };
 
-  using resources = new DisposableStack();
-  const api = resources.adopt(new API({ cwd: folder }), (opened) => {
-    opened.close();
-  });
-  const snapshot = api.updateSnapshot({ openProjects: configs });
+  using api = new API({ cwd: folder });
+  using snapshot = api.createSnapshot({ openProjects: configs });
   const seen = new Set<string>();
 
   for (const config of configs) {
-    const project = snapshot.getProject(config);
+    const project = snapshot.getConfiguredProject(config);
     if (!project) throw new Error(`TypeScript couldn't open ${relative(folder, config)}.`);
 
     for (const name of project.program.getSourceFileNames()) {

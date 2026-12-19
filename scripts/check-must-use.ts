@@ -8,16 +8,16 @@
 // not. `void` in front of it says that's on purpose. Promises are the lint's job
 // (typescript/no-floating-promises). See Results in docs/guidelines/typescript.md.
 //
-// TypeScript 7 has no plugins, so this asks its type checker through the API it ships as
-// `typescript/unstable/sync`, which may still change between versions. The tests pin down what it
-// relies on.
+// TypeScript 7 has no plugins, so this asks its type checker through its API, `typescript/sync`
+// since 7.1. TypeScript doesn't promise to keep the API as it is between releases, so the tests pin
+// down what it relies on.
 
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { API, SymbolFlags, type Checker, type Type } from "typescript/unstable/sync";
-import type { Expression, Node, SourceFile } from "typescript/unstable/ast";
+import { API, SymbolFlags, type Checker, type Type } from "typescript/sync";
+import type { Expression, Node, SourceFile } from "typescript/ast";
 import {
   isAwaitExpression,
   isCallExpression,
@@ -25,7 +25,7 @@ import {
   isNewExpression,
   isParenthesizedExpression,
   isPropertyAccessExpression,
-} from "typescript/unstable/ast/is";
+} from "typescript/ast/is";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -122,15 +122,12 @@ function checkFile(checker: Checker, file: SourceFile, folder: string): Finding[
 /** Checks every file of the folder's projects, each file once, outside node_modules. */
 export function check(folder = root): Finding[] {
   const configs = readConfigs(folder);
-  using resources = new DisposableStack();
-  const api = resources.adopt(new API({ cwd: folder }), (opened) => {
-    opened.close();
-  });
-  const snapshot = api.updateSnapshot({ openProjects: configs });
+  using api = new API({ cwd: folder });
+  using snapshot = api.createSnapshot({ openProjects: configs });
   const findings: Finding[] = [];
   const checked = new Set<string>();
   for (const config of configs) {
-    const project = snapshot.getProject(config);
+    const project = snapshot.getConfiguredProject(config);
     if (!project) throw new Error(`TypeScript couldn't open ${relative(folder, config)}.`);
 
     for (const name of project.program.getSourceFileNames()) {

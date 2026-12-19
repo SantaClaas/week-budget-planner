@@ -120,7 +120,7 @@ How to use them:
 
 **Promises are the lint's job.** `typescript/no-floating-promises` fails on a promise that's neither awaited, handled with `.catch` or a rejection handler, nor marked with `void`, and `no-misused-promises` on an `async` function passed where nothing waits for it. `void` on a promise doesn't handle its errors: use it only on a promise that can't fail, or that handles its own failure, and say which in a comment.
 
-Everything else may be thrown away without `void`: `array.push()`, `map.set()` and Solid's setters give back a value nobody needs. TypeScript has no plugins and no rule for this, so the check asks its type checker through the API TypeScript 7 ships as `typescript/unstable/sync`. Only our build depends on it, and its test pins down what it relies on, so a TypeScript update that changes the API fails there first.
+Everything else may be thrown away without `void`: `array.push()`, `map.set()` and Solid's setters give back a value nobody needs. TypeScript has no plugins and no rule for this, so the check asks its type checker through TypeScript's API (`typescript/sync`). Only our build depends on it, and its test pins down what it relies on, so a TypeScript update that changes the API fails there first.
 
 ## Discriminated unions
 
@@ -180,7 +180,7 @@ The lint rule `week-budget-planner/prefer-using` fails on every `finally`. Where
 **Our own checks come in two kinds, and each rule says which and why.** TypeScript 7 has no plugins, and oxlint's type-aware rules are written in Go inside `oxlint-tsgolint`, so a check of our own is one of these:
 
 - **A rule in [`oxlint-plugins/`](../../oxlint-plugins/)**, the default. It runs in the editor and on save, can fix what it finds, and is fast. But oxlint gives its JavaScript plugins no type information, so the rule sees only the shape of the code. That's enough where the shape says it all (`no-else`, `blank-line-after-scope`), and where a wrong guess can't go unnoticed, because the code its fix writes doesn't compile (`no-intermediate-array`).
-- **A script that asks TypeScript's checker**, through the API TypeScript 7 ships as `typescript/unstable/sync`, like [`scripts/check-must-use.ts`](../../scripts/check-must-use.ts). It knows every type, so it doesn't guess. But it runs only with `pnpm typecheck` and in CI, fixes nothing unless it's written to, and the API may change with any TypeScript release, so its tests pin down what it relies on. Use it where the types decide and a wrong guess would pass silently: whether a value is a `Result` can't be seen from the shape.
+- **A script that asks TypeScript's checker**, through TypeScript's API (`typescript/sync`, with the syntax tree in `typescript/ast`), like [`scripts/check-must-use.ts`](../../scripts/check-must-use.ts). It knows every type, so it doesn't guess. But it runs only with `pnpm typecheck` and in CI, fixes nothing unless it's written to, and TypeScript doesn't promise to keep the API as it is between releases, so its tests pin down what it relies on. Use it where the types decide and a wrong guess would pass silently: whether a value is a `Result` can't be seen from the shape.
 
 A rule that goes by shape says in its doc comment where it can guess wrong. When it does more often than a disabled line now and then, or a case it misses turns out to matter, it moves to a script, and the rule's section here says so.
 
