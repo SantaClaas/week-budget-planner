@@ -6,8 +6,9 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { check } from "./check-must-use.ts";
 
-// A small project of its own, so each case sits on a known line. The check asks TypeScript's
-// unstable API, so these cases are also what has to keep working when TypeScript is updated.
+// A small project of its own, so each case sits on a known line. The check asks TypeScript's API,
+// which may change between releases, so these cases are also what has to keep working when
+// TypeScript is updated.
 const CODE = `import * as other from "./other.ts";
 import { start } from "./other.ts";
 type Result<Value, Problem> = Value | Problem;

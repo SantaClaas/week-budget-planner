@@ -16,12 +16,48 @@ minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 # Fails on a package whose release date the registry doesn't report, instead of skipping the check.
 minimumReleaseAgeIgnoreMissingTime: false
-# Versions that were already in the lockfile, installed and tested, when this policy came in. Each
-# one is exempt only at that exact version, and pnpm drops its entry once the lockfile no longer
-# uses it. The newest turns a week old on 2026-10-21, after which the list can go.
+# Versions let in before their week is up. Each one is exempt only at that exact version, says why,
+# and pnpm drops its entry once the lockfile no longer uses it.
 minimumReleaseAgeExclude:
+  # Versions that were already in the lockfile, installed and tested, when this policy came in. The
+  # newest turns a week old on 2026-10-21, after which they can go.
   - "caniuse-lite@1.0.30001816"
   - "electron-to-chromium@1.5.454"
+  # TypeScript 7.1 and the oxlint-tsgolint built on it, both published on 2026-12-17, with the
+  # binary for each platform that they install. 7.1 is the release that makes the checker API
+  # stable (typescript/sync instead of typescript/unstable/sync), which scripts/check-must-use.ts
+  # and the metrics ask, and it's faster and lighter on memory. The whole build, the unit and the
+  # browser tests passed on these versions before they were let in. They turn a week old on
+  # 2026-12-24, after which these entries can go.
+  - "typescript@7.1.2"
+  - "@typescript/typescript-aix-ppc64@7.1.2"
+  - "@typescript/typescript-android-arm64@7.1.2"
+  - "@typescript/typescript-darwin-arm64@7.1.2"
+  - "@typescript/typescript-darwin-x64@7.1.2"
+  - "@typescript/typescript-freebsd-arm64@7.1.2"
+  - "@typescript/typescript-freebsd-x64@7.1.2"
+  - "@typescript/typescript-linux-arm@7.1.2"
+  - "@typescript/typescript-linux-arm64@7.1.2"
+  - "@typescript/typescript-linux-loong64@7.1.2"
+  - "@typescript/typescript-linux-mips64el@7.1.2"
+  - "@typescript/typescript-linux-ppc64@7.1.2"
+  - "@typescript/typescript-linux-riscv64@7.1.2"
+  - "@typescript/typescript-linux-s390x@7.1.2"
+  - "@typescript/typescript-linux-x64@7.1.2"
+  - "@typescript/typescript-netbsd-arm64@7.1.2"
+  - "@typescript/typescript-netbsd-x64@7.1.2"
+  - "@typescript/typescript-openbsd-arm64@7.1.2"
+  - "@typescript/typescript-openbsd-x64@7.1.2"
+  - "@typescript/typescript-sunos-x64@7.1.2"
+  - "@typescript/typescript-win32-arm64@7.1.2"
+  - "@typescript/typescript-win32-x64@7.1.2"
+  - "oxlint-tsgolint@7.1.2000"
+  - "@oxlint-tsgolint/darwin-arm64@7.1.2000"
+  - "@oxlint-tsgolint/darwin-x64@7.1.2000"
+  - "@oxlint-tsgolint/linux-arm64@7.1.2000"
+  - "@oxlint-tsgolint/linux-x64@7.1.2000"
+  - "@oxlint-tsgolint/win32-arm64@7.1.2000"
+  - "@oxlint-tsgolint/win32-x64@7.1.2000"
 minimumReleaseAgeExcludePrune: true
 
 # Fails when a version has weaker trust evidence (trusted publishing, provenance) than an earlier
