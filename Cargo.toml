@@ -81,6 +81,9 @@ panic = "abort"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+# A `Result` or other `#[must_use]` value thrown away is an error in every build, not only in CI's
+# Clippy (see Errors in docs/guidelines/rust.md).
+unused_must_use = "deny"
 # `pub` only on a crate's interface (see Modules and visibility in docs/guidelines/rust.md).
 unreachable_pub = "warn"
 
