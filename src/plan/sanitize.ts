@@ -89,10 +89,10 @@ function sanitizeBlocks(
     if (!isRecord(raw)) continue;
 
     const activityId = activityIdsByStoredId.get(readString(raw["activityId"]));
-    if (!activityId) continue;
+    if (activityId === undefined) continue;
 
     const storedId = sanitizeBlockId(readString(raw["id"]));
-    const id = storedId && !taken.has(storedId) ? storedId : ids.createBlockId();
+    const id = storedId !== undefined && !taken.has(storedId) ? storedId : ids.createBlockId();
     taken.add(id);
     blocks.push({
       id,
