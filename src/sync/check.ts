@@ -156,8 +156,10 @@ async function runCheck(): Promise<Outcome> {
   if (typeof second === "string") return second;
 
   const name = parseDeviceName("Sync check");
-  const firstRow = name && createDeviceRow(first.key, name);
-  const secondRow = name && createDeviceRow(second.key, name);
+  if (name === undefined) return "invalid-key";
+
+  const firstRow = createDeviceRow(first.key, name);
+  const secondRow = createDeviceRow(second.key, name);
   if (typeof firstRow !== "object" || typeof secondRow !== "object") return "invalid-key";
 
   const devices = [firstRow, secondRow];
