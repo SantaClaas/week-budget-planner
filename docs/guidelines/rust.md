@@ -12,6 +12,10 @@ paths:
 
 How the Rust in this project is named, split, checked and kept safe to depend on. It adds to [`docs/guidelines/principles.md`](principles.md), which always applies: much of it already cites Rust (modules and visibility, `Result` and panics, `unsafe` and its `// SAFETY:` comment, routers that nest like modules), and this file only adds what's specific to Rust here. The server's design is in [`docs/spec/network.md`](../spec/network.md).
 
+## Why Rust
+
+**Rust wherever it can do the job, for its type system and its strictness.** Much of what TypeScript needs its types, the lint and checks of our own for, Rust's compiler does by itself: a value with a rule is a type that can't be made without it, a `Result` thrown away is a warning, a `match` has to cover every case, and code the compiler can't prove safe has to say so in an `unsafe` block. JavaScript stays the better tool for apps that are mostly frontend, so the app is TypeScript and the server is Rust. Where Rust goes in this project is in [Decided](../spec/network.md#decided) in [`docs/spec/network.md`](../spec/network.md).
+
 ## Layout
 
 - **One Cargo workspace at the repository's root**, with each crate in [`crates/`](../../crates/), named for what it is: [`crates/server/`](../../crates/server/), the browser's side of the transport, [`crates/transport/`](../../crates/transport/), and the sync protocol's messages and wire format, [`crates/protocol/`](../../crates/protocol/), which the transport builds on and the server will. `crates/` is a folder name Rust people and tools expect, like `docs/` (see Modules in [`principles.md`](principles.md)).
