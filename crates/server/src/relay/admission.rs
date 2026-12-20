@@ -50,6 +50,13 @@ impl AccessControl for Admission {
 /// # Returns
 ///
 /// The access control for the relay, and the sender that changes who it admits.
+#[cfg_attr(
+    claas_dev_lint,
+    expect(
+        claas_dev::dyn_trait,
+        reason = "iroh-relay takes its access control as an Arc<dyn DynAccessControl>."
+    )
+)]
 pub(super) fn create() -> (Arc<dyn DynAccessControl>, watch::Sender<Admitted>) {
     let (admitted, admission) = watch::channel(Admitted::Everyone);
     (Arc::new(Admission(admission)), admitted)

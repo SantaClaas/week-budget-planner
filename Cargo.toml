@@ -86,6 +86,9 @@ unsafe_code = "forbid"
 unused_must_use = "deny"
 # `pub` only on a crate's interface (see Modules and visibility in docs/guidelines/rust.md).
 unreachable_pub = "warn"
+# The condition claas-dev-lint's expectations sit behind, which nothing sets, so rustc knows it
+# (see Lints and formatting in docs/guidelines/rust.md).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(claas_dev_lint)"] }
 
 # Cargo's own lints (Rust 1.100): a dependency no code uses fails, as knip does for npm.
 [workspace.lints.cargo]

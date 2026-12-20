@@ -40,6 +40,13 @@ const KEY_CACHE_CAPACITY: usize = 1024;
 const MAX_FRAME_SIZE: usize = 1024 * 1024;
 
 /// The relay: the nodes connected to it, and what it needs to admit more.
+#[cfg_attr(
+    claas_dev_lint,
+    expect(
+        claas_dev::dyn_trait,
+        reason = "iroh-relay takes its access control as an Arc<dyn DynAccessControl>."
+    )
+)]
 #[derive(Debug, Clone)]
 pub(crate) struct Relay {
     clients: Clients,

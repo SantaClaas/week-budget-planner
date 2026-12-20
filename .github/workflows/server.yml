@@ -15,9 +15,20 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The Rust checks and the supply chain are claas.dev's shared workflows, at a commit on its main
+# branch (claas.dev has no tags for them yet, so a newer commit is a change by hand). Each called
+# workflow keeps or narrows the permissions its job grants.
 jobs:
   rust:
-    name: Format, lint and test the Rust
+    permissions:
+      contents: read # Reads the repository to check it.
+    uses: SantaClaas/claas.dev/.github/workflows/check-rust.yml@f26404205971a93a3f33ee48f0a76ce793baed0a # main, 2026-12-20
+    with:
+      # The rules Clippy has no lint for (see docs/guidelines/rust.md), from the same commit.
+      claas-dev-lint-revision: f26404205971a93a3f33ee48f0a76ce793baed0a
+
+  browser-lint:
+    name: Lint the transport for the browser
     runs-on: ubuntu-latest
     # Stops a job that hangs. It takes a few minutes, most of them compiling.
     timeout-minutes: 20
@@ -27,43 +38,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets --locked -- --deny warnings
-      # The transport's code for the browser, which the native lint above doesn't compile.
+      # The transport's code for the browser, which the native lint in the shared job doesn't
+      # compile.
       - run: cargo clippy --locked --package week-budget-planner-transport --target wasm32-unknown-unknown -- --deny warnings
-      - run: cargo test --locked
-      # The rules Clippy has no lint for, from claas.dev, at a commit on its main branch (see
-      # docs/guidelines/rust.md). Installed from inside the repository, so rust-toolchain.toml's
-      # Rust builds it, with claas.dev's own lockfile.
-      - run: cargo install --locked --git https://github.com/SantaClaas/claas.dev --rev bd737ec8673ee8171cd42748b5f4bd23136c7080 claas-dev-lint
-      - run: claas-dev-lint .
 
   supply-chain:
-    name: Check the Rust dependencies
-    runs-on: ubuntu-latest
-    # Stops a job that hangs. Building cargo-deny, when it isn't cached, takes most of its few
-    # minutes.
-    timeout-minutes: 20
     permissions:
       contents: read # Reads the repository to check its dependencies.
+    uses: SantaClaas/claas.dev/.github/workflows/check-rust-dependencies.yml@f26404205971a93a3f33ee48f0a76ce793baed0a # main, 2026-12-20
+
+  crate-age:
+    name: Check the crates' age
+    runs-on: ubuntu-latest
+    # Stops a job that hangs. It only reads Cargo.lock and asks crates.io.
+    timeout-minutes: 10
+    permissions:
+      contents: read # Reads the repository to check its lockfile.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # cargo-deny as the next step builds it, kept between runs. It only changes with the version in
-      # the key, and a pull request's cache never reaches main.
-      - id: cargo-deny
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cargo/bin/cargo-deny
-          key: cargo-deny-0.20.2-${{ runner.os }}
-      # Built from crates.io, whose checksums Cargo checks, at a version more than a week old, rather
-      # than a downloaded binary. Outside the workspace, so it doesn't take the pinned toolchain.
-      - name: Install cargo-deny 0.20.2
-        if: steps.cargo-deny.outputs.cache-hit != 'true'
-        working-directory: ${{ runner.temp }}
-        run: cargo install --locked cargo-deny@0.20.2
-      - run: cargo deny --locked check
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
