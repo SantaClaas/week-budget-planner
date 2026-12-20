@@ -6,7 +6,7 @@ A timeline of lines of code, comment lines, bundle size, function length, comple
 
 **These numbers are observations, not targets.** As [`docs/guidelines/tests.md`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [`docs/guidelines/principles.md`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
-Latest recorded commit: `b684a3b` (2026-12-20) — Shorten record 0008 to adopting claas.dev's records (556 commits tracked).
+Latest recorded commit: `2df995c` (2026-12-20) — Pin claas.dev's shared workflows at their 0.1.0 tag (557 commits tracked).
 
 ## Current snapshot
 
@@ -35,13 +35,13 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Bucket | Scope | Uncompressed | Gzip |
 | --- | --- | ---: | ---: |
-| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 395.2 KB | 130.1 KB (-3 B) |
-| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.29 MB | 438.7 KB (-3 B) |
-| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 1.02 MB | 285.1 KB (-3 B) |
+| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 395.2 KB | 130.1 KB (+2 B) |
+| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.29 MB | 438.7 KB (+2 B) |
+| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 1.02 MB | 285.1 KB (+4 B) |
 | **CSS** | Stylesheets (`assets/*.css`) | 137.9 KB | 30.7 KB |
 | **Fonts** | Web fonts (`assets/*.woff2`) | 120.9 KB | 120.9 KB |
 | **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB | 3.95 MB |
-| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.90 MB | 4.39 MB (-3 B) |
+| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.90 MB | 4.39 MB (+2 B) |
 
 ## Timelines
 
@@ -63,6 +63,7 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Commit | Date | Lines (shipped) | Comments | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Initial bundle (raw / gzip) | Subject |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `2df995c` | 2026-12-20 | 36595 (16204) | 6004 | 3166 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 395.2 KB / 130.1 KB | Pin claas.dev's shared workflows at their 0.1.0 tag |
 | `b684a3b` | 2026-12-20 | 36595 (16204) | 6004 | 3166 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 395.2 KB / 130.1 KB | Shorten record 0008 to adopting claas.dev's records |
 | `5dda060` | 2026-12-20 | 36595 (16204) | 6004 | 3166 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 395.2 KB / 130.1 KB | Share the principles, Rust and workflow guidelines through @claas.dev/g… |
 | `2a8157f` | 2026-12-20 | 36595 (16204) | 6004 | 3166 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 395.2 KB / 130.1 KB | Mark the claas.dev workflow pins as exceptions to zizmor's version check |
@@ -77,7 +78,6 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 | `5975421` | 2026-12-20 | 38027 (16186) | 6361 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Fix pyproject.toml formatting and install uv Python before offline lock… |
 | `387c766` | 2026-12-20 | 38027 (16186) | 6361 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Use uv with a locked dependency graph for CI pull request reviews |
 | `9d7d306` | 2026-12-20 | 38027 (16186) | 6361 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Add automated pull request review workflow in CI |
-| `39fe16a` | 2026-12-20 | 38027 (16186) | 6361 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 394.8 KB / 130.0 KB | Report removed status only after turning syncing off |
 
 ## How each metric is counted
 
