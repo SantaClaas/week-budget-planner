@@ -32,8 +32,11 @@ jobs:
       # The transport's code for the browser, which the native lint above doesn't compile.
       - run: cargo clippy --locked --package week-budget-planner-transport --target wasm32-unknown-unknown -- --deny warnings
       - run: cargo test --locked
-      # The rules Clippy has no lint for (see crates/lint/README.md).
-      - run: cargo run --locked --package week-budget-planner-lint -- .
+      # The rules Clippy has no lint for, from claas.dev, at a commit on its main branch (see
+      # docs/guidelines/rust.md). Installed from inside the repository, so rust-toolchain.toml's
+      # Rust builds it, with claas.dev's own lockfile.
+      - run: cargo install --locked --git https://github.com/SantaClaas/claas.dev --rev bd737ec8673ee8171cd42748b5f4bd23136c7080 claas-dev-lint
+      - run: claas-dev-lint .
 
   supply-chain:
     name: Check the Rust dependencies
