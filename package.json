@@ -20,6 +20,8 @@
     "knip": "knip",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
+    "guidelines": "claas-dev-guidelines sync",
+    "guidelines:check": "claas-dev-guidelines sync --check",
     "icons:fetch": "node scripts/build-iconset.ts --fetch",
     "icons": "node scripts/build-iconset.ts",
     "colors": "node scripts/build-colors.ts",
@@ -52,6 +54,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
     "@claas.dev/configuration": "0.2.0",
+    "@claas.dev/guidelines": "0.1.0",
     "@material/material-color-utilities": "0.3.0",
     "@playwright/test": "1.65.2",
     "@solidjs/vite-plugin": "3.0.1",

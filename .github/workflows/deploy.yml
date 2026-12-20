@@ -46,6 +46,8 @@ jobs:
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
+      # The shared guidelines and clippy.toml, as claas.dev's package writes them.
+      - run: pnpm guidelines:check
       - run: pnpm lint
       - run: pnpm knip
       - uses: crate-ci/typos@276087d9a4f06398b3e04825487805e2d7375888 # v1.52.2

@@ -30,6 +30,7 @@ Where a reason is already written down, the row links to it instead of repeating
 | `oxfmt` | The formatter. |
 | `oxlint` | The linter. |
 | `oxlint-tsgolint` | oxlint's type-aware rules, which run on TypeScript's checker. |
+| `@claas.dev/guidelines` | The principles, Rust and workflow guidelines and `clippy.toml` shared with the author's other projects, copied in by `pnpm guidelines` and checked in CI by `pnpm guidelines:check`, with this project's own part in each `docs/guidelines/<topic>.in-this-project.md`. |
 | `@claas.dev/configuration` | The lint and format settings and lint rules shared with the author's other projects, which [`oxlint.config.ts`](../oxlint.config.ts) and [`oxfmt.config.ts`](../oxfmt.config.ts) build on. |
 | `knip` | Finds unused files, exports and dependencies. |
 | `drizzle-kit` | Generates the database's migrations from the schema (see [`docs/guidelines/database.md`](guidelines/database.md)). |

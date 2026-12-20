@@ -207,6 +207,9 @@ importers:
       '@claas.dev/configuration':
         specifier: 0.2.0
         version: 0.2.0(oxfmt@0.82.0)(oxlint-tsgolint@7.1.2000)(oxlint@1.97.0(oxlint-tsgolint@7.1.2000))
+      '@claas.dev/guidelines':
+        specifier: 0.1.0
+        version: 0.1.0
       '@material/material-color-utilities':
         specifier: 0.3.0
         version: 0.3.0
@@ -505,6 +508,10 @@ packages:
         optional: true
       oxlint-tsgolint:
         optional: true
+
+  '@claas.dev/guidelines@0.1.0':
+    resolution: {integrity: sha512-Wt+sKnaLgJNzi4nmL5KtTeET+jgTlialOBUByqfI8BoOZZ0OtSEFvUvrmI+66QEanblJgpYvs11DD/S1EQdq/w==}
+    hasBin: true
 
   '@claas.dev/oxlint-plugin@0.2.0':
     resolution: {integrity: sha512-JrWVgbd9YubZWuil1FXS7Dsloy//mRczviOVnFPYqslOKelXhwpr+PJ8FpRlfxRgCRBIW80dnrR33mQzRPNm/Q==}
@@ -2971,6 +2978,8 @@ snapshots:
       oxfmt: 0.82.0
       oxlint: 1.97.0(oxlint-tsgolint@7.1.2000)
       oxlint-tsgolint: 7.1.2000
+
+  '@claas.dev/guidelines@0.1.0': {}
 
   '@claas.dev/oxlint-plugin@0.2.0':
     dependencies:
