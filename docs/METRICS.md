@@ -6,7 +6,7 @@ A timeline of lines of code, comment lines, bundle size, function length, comple
 
 **These numbers are observations, not targets.** As [`docs/guidelines/tests.md`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [`docs/guidelines/principles.md`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
-Latest recorded commit: `359e659` (2026-12-20) — Bump: Bump the production group across 1 directory with 4 updates (548 commits tracked).
+Latest recorded commit: `4caf4df` (2026-12-20) — Format Cargo.toml with oxfmt (550 commits tracked).
 
 ## Current snapshot
 
@@ -16,32 +16,32 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Rollup | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All code** | All TypeScript + Rust segments | 371 | 38021 | 6362 | 3273 | 7 / 22 / 453 | 0 / 3 / 119 | 1 / 4 / 59 | 62.7% (5833/9302) | 55.6% (1580/2843) |
-| **Shipped** | App (`src/`, service worker) + Rust crates | 173 | 16186 | 4367 | 1464 | 6 / 22 / 296 | 1 / 4 / 44 | 2 / 5 / 30 | 58.4% (4107/7034) | 49.1% (1119/2277) |
+| **All code** | All TypeScript + Rust segments | 374 | 38282 | 6385 | 3291 | 7 / 22 / 453 | 0 / 3 / 119 | 1 / 4 / 59 | 62.7% (5917/9442) | 55.7% (+0.1%) (1595/2866) |
+| **Shipped** | App (`src/`, service worker) + Rust crates | 175 | 16384 | 4390 | 1475 | 6 / 22 / 296 | 1 / 4 / 44 | 2 / 5 / 30 | 58.4% (4191/7174) | 49.3% (+0.2%) (1134/2300) |
 | **TypeScript** | App + Tooling + TS tests | 310 | 32926 | 5712 | 2949 | 6 / 22 / 453 | 0 / 3 / 119 | 1 / 4 / 59 | 59.6% (4350/7299) | 57.8% (1244/2153) |
-| **Rust** | Rust crates + Rust tests | 61 | 5095 | 650 | 324 | 8 / 25.7 / 100 | 0 / 2.7 / 44 | 1 / 5 / 30 | 74.0% (1483/2003) | 48.7% (336/690) |
+| **Rust** | Rust crates + Rust tests | 64 | 5356 | 673 | 342 | 8 / 25.9 / 100 | 0 / 3 / 44 | 1 / 5.9 / 30 | 73.1% (-0.9%) (1567/2143) | 49.2% (+0.5%) (351/713) |
 
 ### By segment
 
 | Segment | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 139 | 12777 | 3749 | 1250 | 5 / 22 / 296 | 1 / 4 / 15 | 2 / 5 / 13 | 52.2% (2624/5031) | 49.3% (783/1587) |
-| **Rust crates (shipped)** | `crates/` non-test functions | 34 | 3409 | 618 | 214 | 8 / 24.7 / 100 | 0 / 3 / 44 | 2 / 6 / 30 | 74.0% (1483/2003) | 48.7% (336/690) |
+| **Rust crates (shipped)** | `crates/` non-test functions | 36 | 3607 | 641 | 225 | 8 / 25 / 100 | 0 / 3.6 / 44 | 2 / 7 / 30 | 73.1% (-0.9%) (1567/2143) | 49.2% (+0.5%) (351/713) |
 | **Tooling** | `scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs | 50 | 5411 | 962 | 396 | 8 / 27.5 / 155 | 1 / 6.5 / 56 | 2 / 7 / 37 | 76.1% (1726/2268) | 81.4% (461/566) |
 | **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 121 | 14738 | 1001 | 1303 | 7 / 21 / 453 | 0 / 1 / 119 | 1 / 2 / 59 | — | — |
-| **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 27 | 1686 | 32 | 110 | 9 / 27.4 / 96 | 0 / 1 / 3 | 1 / 2 / 11 | — | — |
+| **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 28 | 1749 | 32 | 117 | 9 / 26.4 / 96 | 0 / 1 / 3 | 1 / 2 / 11 | — | — |
 
 ### Bundle size
 
 | Bucket | Scope | Uncompressed | Gzip |
 | --- | --- | ---: | ---: |
-| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 395.2 KB (+361 B) | 130.1 KB (+128 B) |
-| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.29 MB (+620 B) | 438.7 KB (+236 B) |
-| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 1.02 MB (+620 B) | 285.1 KB (+238 B) |
+| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 395.2 KB | 130.1 KB (-1 B) |
+| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.29 MB | 438.7 KB (-1 B) |
+| **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 1.02 MB | 285.1 KB (-1 B) |
 | **CSS** | Stylesheets (`assets/*.css`) | 137.9 KB | 30.7 KB |
 | **Fonts** | Web fonts (`assets/*.woff2`) | 120.9 KB | 120.9 KB |
 | **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB | 3.95 MB |
-| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.90 MB (+620 B) | 4.39 MB (+236 B) |
+| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.90 MB | 4.39 MB (-1 B) |
 
 ## Timelines
 
@@ -63,6 +63,8 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Commit | Date | Lines (shipped) | Comments | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Initial bundle (raw / gzip) | Subject |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `4caf4df` | 2026-12-20 | 38282 (16384) | 6385 | 3291 (1475) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 395.2 KB / 130.1 KB | Format Cargo.toml with oxfmt |
+| `f9a4d38` | 2026-12-20 | 38282 (16384) | 6385 | 3291 (1475) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Fail on a type's own function that should be a TryFrom or FromStr |
 | `359e659` | 2026-12-20 | 38021 (16186) | 6362 | 3273 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 395.2 KB / 130.1 KB | Bump: Bump the production group across 1 directory with 4 updates |
 | `e0498a3` | 2026-12-20 | 38021 (16186) | 6362 | 3273 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 394.8 KB / 130.0 KB | Update TypeScript to 7.1 and use its public checker API |
 | `b368e44` | 2026-12-20 | 38027 (16186) | 6361 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 394.8 KB / 130.0 KB | Address PR #200 review findings |
@@ -76,8 +78,6 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 | `07b9bb5` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Shorten the broadcast channel's mention in record 0008 |
 | `6b0bf5a` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Record that the typed broadcast channel started in meal |
 | `31b1f84` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Correct where the typed broadcast channel started |
-| `a03346d` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Record the claas.dev monorepo and what a Claude Code plugin can't ship |
-| `605d772` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Fold the author's answers into decision record 0008 |
 
 ## How each metric is counted
 
