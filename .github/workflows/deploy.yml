@@ -21,7 +21,9 @@ jobs:
   workflows:
     permissions:
       contents: read # Reads the repository to lint its workflows.
-    uses: SantaClaas/claas.dev/.github/workflows/check-workflows.yml@f26404205971a93a3f33ee48f0a76ce793baed0a # main, 2026-12-20
+    # claas.dev's workflows have no version tags: the commit's only tag is a package's, so
+    # the comment names the branch and the date instead.
+    uses: SantaClaas/claas.dev/.github/workflows/check-workflows.yml@f26404205971a93a3f33ee48f0a76ce793baed0a # main, 2026-12-20 # zizmor: ignore[ref-version-mismatch]
 
   check:
     name: Check
