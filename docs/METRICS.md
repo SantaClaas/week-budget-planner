@@ -6,7 +6,7 @@ A timeline of lines of code, comment lines, bundle size, function length, comple
 
 **These numbers are observations, not targets.** As [`docs/guidelines/tests.md`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [`docs/guidelines/principles.md`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
-Latest recorded commit: `c0df93e` (2026-12-20) — Run the Rust lint from claas.dev (552 commits tracked).
+Latest recorded commit: `2a8157f` (2026-12-20) — Mark the claas.dev workflow pins as exceptions to zizmor's version check (554 commits tracked).
 
 ## Current snapshot
 
@@ -16,32 +16,32 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Rollup | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All code** | All TypeScript + Rust segments | 344 | 36581 (-258) | 6004 (-23) | 3166 (-18) | 7 / 22 / 453 | 0 / 3 / 119 | 1 / 4 / 59 | 61.2% (5474/8942) | 54.2% (-0.1%) (1496/2759) |
-| **Shipped** | App (`src/`, service worker) + Rust crates | 173 | 16190 (-194) | 4367 (-23) | 1464 (-11) | 6 / 22 / 296 | 1 / 4 / 44 | 2 / 5 / 30 | 58.4% (4107/7034) | 49.1% (-0.2%) (1119/2277) |
+| **All code** | All TypeScript + Rust segments | 344 | 36595 | 6004 | 3166 | 7 / 22 / 453 | 0 / 3 / 119 | 1 / 4 / 59 | 61.2% (5474/8942) | 54.2% (1496/2759) |
+| **Shipped** | App (`src/`, service worker) + Rust crates | 173 | 16204 | 4367 | 1464 | 6 / 22 / 296 | 1 / 4 / 44 | 2 / 5 / 30 | 58.4% (4107/7034) | 49.1% (1119/2277) |
 | **TypeScript** | App + Tooling + TS tests | 283 | 31483 | 5354 | 2842 | 6 / 22 / 453 | 0 / 3 / 119 | 1 / 4 / 59 | 57.5% (3991/6939) | 56.1% (1160/2069) |
-| **Rust** | Rust crates + Rust tests | 61 | 5098 (-258) | 650 (-23) | 324 (-18) | 8 / 25.7 (-0.2) / 100 | 0 / 2.7 (-0.3) / 44 | 1 / 5 (-0.9) / 30 | 74.0% (+0.9%) (1483/2003) | 48.7% (-0.5%) (336/690) |
+| **Rust** | Rust crates + Rust tests | 61 | 5112 | 650 | 324 | 8 / 25.7 / 100 | 0 / 2.7 / 44 | 1 / 5 / 30 | 74.0% (1483/2003) | 48.7% (336/690) |
 
 ### By segment
 
 | Segment | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 139 | 12777 | 3749 | 1250 | 5 / 22 / 296 | 1 / 4 / 15 | 2 / 5 / 13 | 52.2% (2624/5031) | 49.3% (783/1587) |
-| **Rust crates (shipped)** | `crates/` non-test functions | 34 | 3413 (-194) | 618 (-23) | 214 (-11) | 8 / 24.7 (-0.3) / 100 | 0 / 3 (-0.6) / 44 | 2 / 6 (-1) / 30 | 74.0% (+0.9%) (1483/2003) | 48.7% (-0.5%) (336/690) |
+| **Rust crates (shipped)** | `crates/` non-test functions | 34 | 3427 | 618 | 214 | 8 / 24.7 / 100 | 0 / 3 / 44 | 2 / 6 / 30 | 74.0% (1483/2003) | 48.7% (336/690) |
 | **Tooling** | `scripts/`, `vite-plugins/`, configs | 36 | 4613 | 715 | 317 | 8 / 27 / 155 | 1 / 6 / 56 | 2 / 7 / 37 | 71.6% (1367/1908) | 78.2% (377/482) |
 | **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 108 | 14093 | 890 | 1275 | 7 / 21 / 453 | 0 / 1 / 119 | 1 / 2 / 59 | — | — |
-| **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 27 | 1685 (-64) | 32 | 110 (-7) | 9 / 27.4 (+1) / 96 | 0 / 1 / 3 | 1 / 2 / 11 | — | — |
+| **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 27 | 1685 | 32 | 110 | 9 / 27.4 / 96 | 0 / 1 / 3 | 1 / 2 / 11 | — | — |
 
 ### Bundle size
 
 | Bucket | Scope | Uncompressed | Gzip |
 | --- | --- | ---: | ---: |
-| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 395.2 KB | 130.1 KB (+1 B) |
-| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.29 MB | 438.7 KB (+1 B) |
+| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 395.2 KB | 130.1 KB |
+| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.29 MB | 438.7 KB |
 | **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 1.02 MB | 285.1 KB (+1 B) |
 | **CSS** | Stylesheets (`assets/*.css`) | 137.9 KB | 30.7 KB |
 | **Fonts** | Web fonts (`assets/*.woff2`) | 120.9 KB | 120.9 KB |
 | **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB | 3.95 MB |
-| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.90 MB | 4.39 MB (+1 B) |
+| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.90 MB | 4.39 MB |
 
 ## Timelines
 
@@ -63,6 +63,8 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Commit | Date | Lines (shipped) | Comments | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Initial bundle (raw / gzip) | Subject |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `2a8157f` | 2026-12-20 | 36595 (16204) | 6004 | 3166 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 395.2 KB / 130.1 KB | Mark the claas.dev workflow pins as exceptions to zizmor's version check |
+| `cce500e` | 2026-12-20 | 36595 (16204) | 6004 | 3166 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Use claas.dev's newer lint tool and its shared Rust workflows |
 | `c0df93e` | 2026-12-20 | 36581 (16190) | 6004 | 3166 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 395.2 KB / 130.1 KB | Run the Rust lint from claas.dev |
 | `adf9af4` | 2026-12-20 | 36839 (16384) | 6027 | 3184 (1475) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 395.2 KB / 130.1 KB | Use the shared lint and format settings from @claas.dev |
 | `4caf4df` | 2026-12-20 | 38282 (16384) | 6385 | 3291 (1475) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 395.2 KB / 130.1 KB | Format Cargo.toml with oxfmt |
@@ -76,8 +78,6 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 | `39fe16a` | 2026-12-20 | 38027 (16186) | 6361 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 394.8 KB / 130.0 KB | Report removed status only after turning syncing off |
 | `441c093` | 2026-12-20 | 38025 (16184) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 394.8 KB / 130.0 KB | Compare branded ids to undefined instead of testing their truth |
 | `c60438d` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 394.8 KB / 130.0 KB | Deny unused_must_use in the workspace lints |
-| `a3a0891` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Say why Rust in the Rust guideline |
-| `07b9bb5` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Shorten the broadcast channel's mention in record 0008 |
 
 ## How each metric is counted
 
