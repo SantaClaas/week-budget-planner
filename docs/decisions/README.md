@@ -33,4 +33,4 @@ A decision record keeps a decision that is expensive to reverse: what was decide
 | [0005 GitHub Pages, with a service worker for cross-origin isolation](0005-github-pages-with-a-service-worker.md) | Accepted, 2026-10-15; to be replaced once the server serves the app |
 | [0006 Node runs our TypeScript through type stripping](0006-node-type-stripping.md) | Accepted, 2026-10-17 |
 | [0007 Solid 2.0, released](0007-solid-2.md) | Accepted, 2026-12-12 |
-| [0008 Shared rules and tools, published as `@claas.dev` packages](0008-shared-standards.md) | Proposed |
+| [0008 Shared rules and tools, from `@claas.dev` packages](0008-shared-standards.md) | Accepted, 2026-12-20 |
