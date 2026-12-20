@@ -26,6 +26,7 @@ type Brand = { name: string; repository: string; commit: string; path: string; p
 
 type Manifest = {
   source: { repository: string; commit: string; style: string };
+  // oxlint-disable-next-line claas.dev/boolean-starts-with-auxiliary-verb -- named after Material Symbols' FILL axis, as icons/icons.json writes it.
   icons: { name: string; fill: boolean }[];
   brands: Brand[];
 };

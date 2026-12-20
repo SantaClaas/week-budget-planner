@@ -15,11 +15,11 @@ class MemoryStorage implements Storage {
   clear() {
     this.#items.clear();
   }
-  // oxlint-disable-next-line week-budget-planner/no-shared-noun -- getItem, setItem and removeItem are the Storage interface's own methods, which this class stands in for.
+  // oxlint-disable-next-line claas.dev/no-shared-noun -- getItem, setItem and removeItem are the Storage interface's own methods, which this class stands in for.
   getItem(key: string) {
     return this.#items.get(key) ?? null;
   }
-  // oxlint-disable-next-line week-budget-planner/function-starts-with-verb -- the Storage interface's own method, which this class stands in for.
+  // oxlint-disable-next-line claas.dev/function-starts-with-verb -- the Storage interface's own method, which this class stands in for.
   key(index: number) {
     return this.#items.keys().toArray()[index] ?? null;
   }

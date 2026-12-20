@@ -378,8 +378,8 @@ test("gives up on a leader tab that stops answering", async ({ page, context }) 
   await page.evaluate(() => {
     BroadcastChannel.prototype.postMessage = (): void => {};
   });
-  const started = Date.now();
+  const started = performance.now();
   const outcome = await tryLoading(other);
   expect(outcome).toBe("gave up");
-  expect(Date.now() - started).toBeLessThan(15_000);
+  expect(performance.now() - started).toBeLessThan(15_000);
 });

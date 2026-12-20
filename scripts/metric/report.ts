@@ -25,7 +25,7 @@ const SEGMENT_LABELS: Readonly<Record<Segment, { label: string; scope: string }>
   "rust-crates": { label: "Rust crates (shipped)", scope: "`crates/` non-test functions" },
   tooling: {
     label: "Tooling",
-    scope: "`scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs",
+    scope: "`scripts/`, `vite-plugins/`, configs",
   },
   "typescript-tests": { label: "TypeScript tests", scope: "`*.test.ts(x)`, `e2e/`" },
   "rust-tests": { label: "Rust tests", scope: "`#[cfg(test)]` modules and `*_test.rs`" },
@@ -316,7 +316,7 @@ ${recentCommits.join("\n")}
 - **Segments:** Shipped code is separated from tooling and tests, while every segment stays tracked. Combined rollups aggregate raw per-function measurements and raw covered/total counts directly rather than averaging segment summaries.
   - **App (shipped):** \`src/**/*.{ts,tsx}\` (excluding tests and \`.d.ts\` declarations) and \`public/service-worker.js\`.
   - **Rust crates (shipped):** \`crates/**/*.rs\` outside \`#[cfg(test)]\` modules and test functions.
-  - **Tooling:** \`scripts/\`, \`oxlint-plugins/\`, \`vite-plugins/\` (excluding tests) and root config files.
+  - **Tooling:** \`scripts/\`, \`vite-plugins/\` (excluding tests) and root config files.
   - **TypeScript tests:** \`*.test.ts\`, \`*.test.tsx\` and \`e2e/\`.
   - **Rust tests:** \`#[cfg(test)]\` modules, \`#[test]\` functions and \`*_test.rs\` files in \`crates/\`.
 - **Lines of code:** Non-blank, non-comment source lines per segment (standard SLOC), measured from TypeScript 7's parsed AST trivia for TS/TSX/JS and rust-analyzer's \`ra_ap_syntax\` (via \`crates/code-metrics\`) for \`.rs\`. Excludes blank/whitespace-only lines, line/block/doc comments, \`.d.ts\` declarations, generated \`drizzle/\` migrations, \`dist/\`, \`node_modules/\` and the archived \`prototype/\`.
@@ -325,6 +325,6 @@ ${recentCommits.join("\n")}
 - **Function length:** Non-blank, non-comment code lines per function, measured from TypeScript 7's parsed AST and trivia for TS/TSX/JS and \`ra_ap_syntax\` + \`cargo metadata\` for \`.rs\`. Comments and docstrings never inflate a function's length. Anonymous one-expression callbacks (such as \`.map((x) => x + 1)\`) and \`describe(...)\` suite wrappers are not counted as standalone functions; inline expression callbacks contribute their branches to the enclosing function.
 - **Cyclomatic complexity:** Starts at 1 and adds 1 for each decision point (\`if\`, loops, \`case\` / additional \`match\` branches, \`catch\`, \`let ... else\`, ternary \`?:\`, \`&&\`, \`||\`, \`??\`, and Rust's \`?\`).
 - **Cognitive complexity:** Starts at 0 and weights control-flow nesting (\`+1 + nesting\` for \`if\`, \`switch\`/\`match\`, loops, \`catch\`, ternary \`?:\`; flat \`+1\` for \`else if\`, \`else\`, labeled \`break\`/\`continue\`, and each change of logical operator in a chain).
-- **Code coverage:** TypeScript line and function coverage comes from Vitest's V8 provider across \`src/\`, \`scripts/\`, \`oxlint-plugins/\` and \`vite-plugins/\`. Rust coverage comes from \`rustc -C instrument-coverage\` and \`llvm-cov\` on native \`cargo test\`, with \`#[cfg(test)]\` line ranges excluded so test code never inflates shipped Rust coverage.
+- **Code coverage:** TypeScript line and function coverage comes from Vitest's V8 provider across \`src/\`, \`scripts/\` and \`vite-plugins/\`. Rust coverage comes from \`rustc -C instrument-coverage\` and \`llvm-cov\` on native \`cargo test\`, with \`#[cfg(test)]\` line ranges excluded so test code never inflates shipped Rust coverage.
 `;
 }

@@ -241,7 +241,7 @@ function stopSyncing(state: ProtocolState, prefix: readonly ProtocolEffect[] = [
 function updatePeers(
   state: ProtocolState,
   prefix: readonly ProtocolEffect[],
-  shouldPushRows: boolean,
+  isPushNeeded: boolean,
 ): StepResult {
   const peers = new Map(state.peers);
   const effects: ProtocolEffect[] = [...prefix];
@@ -256,7 +256,7 @@ function updatePeers(
       continue;
     }
 
-    if (!shouldPushRows || connection.phase !== "ready") continue;
+    if (!isPushNeeded || connection.phase !== "ready") continue;
 
     // Rows go when something is owed, and also, empty, when only the counter moved, as after a
     // merge of the peer's own rows: its `Have` then confirms this device's counter, which dropping
@@ -358,8 +358,8 @@ function handleHello(
     effects.push({ type: "persist-progress", peer, progress: nextProgress });
   }
 
-  const shouldSendSnapshot = isPeerOutlivingUs || isPeerRolledBack || since === NO_CHANGE;
-  const change = shouldSendSnapshot
+  const isSnapshotNeeded = isPeerOutlivingUs || isPeerRolledBack || since === NO_CHANGE;
+  const change = isSnapshotNeeded
     ? takeSnapshot(state.rows)
     : collectSince(state.rows, state.origins, since, peer);
   // Empty rows go too while the peer hasn't confirmed this device's counter, so that its `Have`

@@ -30,7 +30,7 @@ Where a reason is already written down, the row links to it instead of repeating
 | `oxfmt` | The formatter. |
 | `oxlint` | The linter. |
 | `oxlint-tsgolint` | oxlint's type-aware rules, which run on TypeScript's checker. |
-| `@oxlint/plugins` | Writes our own lint rules in [`oxlint-plugins/`](../oxlint-plugins/). |
+| `@claas.dev/configuration` | The lint and format settings and lint rules shared with the author's other projects, which [`oxlint.config.ts`](../oxlint.config.ts) and [`oxfmt.config.ts`](../oxfmt.config.ts) build on. |
 | `knip` | Finds unused files, exports and dependencies. |
 | `drizzle-kit` | Generates the database's migrations from the schema (see [`docs/guidelines/database.md`](guidelines/database.md)). |
 | `@material/material-color-utilities` | Google's color math, which writes the color tokens (see [Design](spec/design.md)). |

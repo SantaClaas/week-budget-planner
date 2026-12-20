@@ -38,7 +38,7 @@ const SKIPPED_PREFIXES = [
   "reports/",
 ];
 
-const TOOLING_FOLDERS = ["scripts/", "oxlint-plugins/", "vite-plugins/"];
+const TOOLING_FOLDERS = ["scripts/", "vite-plugins/"];
 
 const TEST_FILE = /\.test\.tsx?$/u;
 const TYPESCRIPT_OR_JAVASCRIPT = /\.(?:ts|tsx|js|mjs)$/u;

@@ -6,7 +6,7 @@
 
 The lint rules, guidelines, checks and settings that started in this project have been copied into [SantaClaas/ebe](https://github.com/SantaClaas/ebe) and [SantaClaas/bunny-and-slyde](https://github.com/SantaClaas/bunny-and-slyde), and more projects will follow. A copy that's improved in one project doesn't reach the others, and the copies have already drifted apart:
 
-- **The oxlint rules** in [`oxlint-plugins/`](../../oxlint-plugins/) run the same code in all three. Only the plugin's name (`week-budget-planner/no-else`, `ebe/no-else`), the examples in the doc comments and a few verbs in `words.json` differ.
+- **The oxlint rules** in `oxlint-plugins/` run the same code in all three. Only the plugin's name (`week-budget-planner/no-else`, `ebe/no-else`), the examples in the doc comments and a few verbs in `words.json` differ.
 - **The checks** have started to drift: `check-must-use.ts` is 36 to 41 lines different between the copies. `check-crate-age.ts` matches except for one line. The checks only this project has so far (links, dependencies, glossary, module graph, metrics) would work in any repository once their paths become options.
 - **The guidelines** in [`docs/guidelines/`](../guidelines/) state the same rules everywhere, but each copy took its examples from its own code: the planner's blocks and activities here, GTFS stops and journeys in ebe. Each file differs by up to about 120 lines.
 - **The settings** (`.oxlintrc.json`, `.oxfmtrc.json`, `typos.toml`, `pnpm-workspace.yaml`, `deny.toml`) differ by 5 to 65 lines. `clippy.toml` and `rust-toolchain.toml` still match.

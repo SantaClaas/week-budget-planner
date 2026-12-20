@@ -56,18 +56,18 @@ export type QueryService = {
 
 /** The subset of the Turso database API this app uses. Both the wasm and the Node package fit it. */
 export interface TursoConnection {
-  // oxlint-disable-next-line week-budget-planner/function-starts-with-verb -- Turso's own method, which this interface describes.
+  // oxlint-disable-next-line claas.dev/function-starts-with-verb -- Turso's own method, which this interface describes.
   exec(sql: string): Promise<void>;
   prepare(sql: string): Promise<TursoStatement>;
   close(): Promise<void>;
 }
 
 interface TursoStatement {
-  // oxlint-disable-next-line week-budget-planner/function-starts-with-verb -- Turso's own method, which this interface describes.
-  raw(raw?: boolean): this;
+  // oxlint-disable-next-line claas.dev/function-starts-with-verb -- Turso's own method, which this interface describes.
+  raw(isRaw?: boolean): this;
   run(...parameters: SqlValue[]): Promise<unknown>;
   get(...parameters: SqlValue[]): Promise<unknown>;
-  // oxlint-disable-next-line week-budget-planner/function-starts-with-verb -- Turso's own method, which this interface describes.
+  // oxlint-disable-next-line claas.dev/function-starts-with-verb -- Turso's own method, which this interface describes.
   all(...parameters: SqlValue[]): Promise<unknown[]>;
 }
 

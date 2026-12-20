@@ -33,7 +33,6 @@
     "vitest.mutation.config.ts",
     "drizzle.config.ts",
     "vite-plugins",
-    "scripts",
-    "oxlint-plugins"
+    "scripts"
   ]
 }
