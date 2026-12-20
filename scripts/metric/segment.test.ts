@@ -9,7 +9,6 @@ describe("segment classification", () => {
     expect(findTypeScriptSegment("public/service-worker.js")).toBe("app");
 
     expect(findTypeScriptSegment("scripts/build-metrics.ts")).toBe("tooling");
-    expect(findTypeScriptSegment("oxlint-plugins/no-else.ts")).toBe("tooling");
     expect(findTypeScriptSegment("vite-plugins/app-version.ts")).toBe("tooling");
     expect(findTypeScriptSegment("vite.config.ts")).toBe("tooling");
     expect(findTypeScriptSegment("stryker.config.mjs")).toBe("tooling");
@@ -18,7 +17,6 @@ describe("segment classification", () => {
     expect(findTypeScriptSegment("src/plan/week.test.ts")).toBe("typescript-tests");
     expect(findTypeScriptSegment("src/App.test.tsx")).toBe("typescript-tests");
     expect(findTypeScriptSegment("scripts/check-links.test.ts")).toBe("typescript-tests");
-    expect(findTypeScriptSegment("oxlint-plugins/no-else.test.ts")).toBe("typescript-tests");
     expect(findTypeScriptSegment("vite-plugins/app-version.test.ts")).toBe("typescript-tests");
     expect(findTypeScriptSegment("e2e/week.spec.ts")).toBe("typescript-tests");
   });

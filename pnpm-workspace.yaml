@@ -16,8 +16,9 @@ minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 # Fails on a package whose release date the registry doesn't report, instead of skipping the check.
 minimumReleaseAgeIgnoreMissingTime: false
-# Versions let in before their week is up. Each one is exempt only at that exact version, says why,
-# and pnpm drops its entry once the lockfile no longer uses it.
+# Versions let in before their week is up. Each one says why, and is exempt only at that exact
+# version, except the author's own packages at the end; pnpm drops an entry once the lockfile no
+# longer uses it.
 minimumReleaseAgeExclude:
   # Versions that were already in the lockfile, installed and tested, when this policy came in. The
   # newest turns a week old on 2026-10-21, after which they can go.
@@ -58,6 +59,10 @@ minimumReleaseAgeExclude:
   - "@oxlint-tsgolint/linux-x64@7.1.2000"
   - "@oxlint-tsgolint/win32-arm64@7.1.2000"
   - "@oxlint-tsgolint/win32-x64@7.1.2000"
+  # The author's own lint and format settings, from SantaClaas/claas.dev. They're published only
+  # through its release workflow, with provenance and an approval on npm, and trustPolicy still
+  # checks them, so the week's wait would only delay a change made for this project.
+  - "@claas.dev/*"
 minimumReleaseAgeExcludePrune: true
 
 # Fails when a version has weaker trust evidence (trusted publishing, provenance) than an earlier

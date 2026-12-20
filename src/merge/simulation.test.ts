@@ -584,7 +584,7 @@ function runSimulation(seed: number): void {
     const due = run.deliveries.filter((delivery) => delivery.dueAt <= event);
     const delivery = random.isChance(shape.delivery) ? random.pick(due) : undefined;
     if (delivery === undefined) performAction(run, event, now);
-    // oxlint-disable-next-line week-budget-planner/no-else -- each event is one of two things, side by side.
+    // oxlint-disable-next-line claas.dev/no-else -- each event is one of two things, side by side.
     else deliver(run, delivery);
   }
 

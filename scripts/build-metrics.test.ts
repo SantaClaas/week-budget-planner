@@ -9,17 +9,17 @@ describe("metrics script CLI and history", () => {
   it("parses record, render and backfill flags", () => {
     expect(parseArguments([])).toEqual({
       type: "record",
-      coverage: true,
-      bundle: true,
-      catchUp: false,
+      isCoverageMeasured: true,
+      isBundleMeasured: true,
+      isCatchingUp: false,
     });
     expect(
       parseArguments(["--no-coverage", "--no-bundle", "--catch-up", "--write-new", "out.jsonl"]),
     ).toEqual({
       type: "record",
-      coverage: false,
-      bundle: false,
-      catchUp: true,
+      isCoverageMeasured: false,
+      isBundleMeasured: false,
+      isCatchingUp: true,
       writeNewPath: "out.jsonl",
     });
     expect(parseArguments(["--render"])).toEqual({ type: "render" });

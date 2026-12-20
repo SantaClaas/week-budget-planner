@@ -72,11 +72,11 @@ Why it's worth it:
 
 **Put the shorter branch in the `if`.** When a function ends in two branches, the short one goes inside the `if` and returns, and the long one follows unindented. Turn the condition around if that's what it takes: the broadcast service's silence check asks whether the provider is still within the limit, queries and returns, and only then handles the silence.
 
-The lint rule `week-budget-planner/shorter-branch-first` fails on an `if` whose block ends the scope (with `return`, `throw`, `continue` or `break`) and holds more lines of code than the statements after it. It counts lines, not statements, since one statement can span many and the cost is the indented code a reader has to scan; oxfmt decides every line break, so the same code always counts the same. Comments and the statement that ends the block don't count, so a guard whose only statement is a long `throw` passes.
+The lint rule `claas.dev/shorter-branch-first` fails on an `if` whose block ends the scope (with `return`, `throw`, `continue` or `break`) and holds more lines of code than the statements after it. It counts lines, not statements, since one statement can span many and the cost is the indented code a reader has to scan; oxfmt decides every line break, so the same code always counts the same. Comments and the statement that ends the block don't count, so a guard whose only statement is a long `throw` passes.
 
 **Choosing between two values is a ternary**, not an `if` with an `else`: `const mode = raw["mode"] === "day" ? "day" : "week"`. A choice between three values isn't a ternary inside a ternary, which is hard to follow: give it a function that returns early for the first case and ends in a ternary for the other two, as `readLeftState` in [`src/activity/row.ts`](../../src/activity/row.ts) does. The lint rule `no-nested-ternary` fails on a nested one.
 
-The lint rule `week-budget-planner/no-else` (in [`oxlint-plugins/`](../../oxlint-plugins/)) fails on every `else`. Where one really is the clearest way to write it, disable the rule on that line and say why.
+The lint rule `claas.dev/no-else` (from [`@claas.dev/oxlint-plugin`](https://github.com/SantaClaas/claas.dev/tree/main/packages/oxlint-plugin)) fails on every `else`. Where one really is the clearest way to write it, disable the rule on that line and say why.
 
 ### Declare before use
 
@@ -110,7 +110,7 @@ The lint rule `no-use-before-define` checks it, with functions, classes, variabl
 - A `try` works like an `if`: a branch, and nesting when it grows. So the same rules apply as for `else` above.
 - **A cleanup that has to run however a scope ends is tied to the scope**, not to a `try` around the code that uses the resource. In TypeScript that's a `using` declaration (see "Clean up with `using`" in [`docs/guidelines/typescript.md`](typescript.md)).
 
-The lint rule `week-budget-planner/one-operation-per-try` fails on a `try` block with more than one statement, or with one that branches or loops. When several statements belong together because they commit or roll back as one, like a transaction's, that's usually a resource: make it a disposable (see "Clean up with `using`" in [`docs/guidelines/typescript.md`](typescript.md)) instead of widening the `try`. Where that doesn't fit, disable the rule on that line and say why.
+The lint rule `claas.dev/one-operation-per-try` fails on a `try` block with more than one statement, or with one that branches or loops. When several statements belong together because they commit or roll back as one, like a transaction's, that's usually a resource: make it a disposable (see "Clean up with `using`" in [`docs/guidelines/typescript.md`](typescript.md)) instead of widening the `try`. Where that doesn't fit, disable the rule on that line and say why.
 
 ## Modules
 
@@ -118,7 +118,7 @@ The lint rule `week-budget-planner/one-operation-per-try` fails on a `try` block
 
 **A module belongs to one noun.** Names like `types`, `defaults`, `constants` or `helpers` group code by what kind of code it is, across every noun, which is a horizontal layer in small (see "Vertical first" below). A default only ever applies to one noun, and so does a type: each lives with the noun it's about. The `Activity` type is in [`src/plan/activity/index.ts`](../../src/plan/activity/index.ts), an activity's default color and shape in [`src/plan/activity/look.ts`](../../src/plan/activity/look.ts), and a new block's default length in [`src/plan/block/length.ts`](../../src/plan/block/length.ts).
 
-**Name a module in the singular**: `slot`, `lane`, `migration`, `polyfill`. A module is one concept, and its functions drop its noun, so a namespace import reads as that concept: `slot.findFirstFree()` is the slot module's function, where `slots.findFirstFree()` reads like a list of slots. Plural names stay only where they belong to a convention at the edge: the repository's folders that people and tools expect (`docs/`, `scripts/`, `examples/`, `e2e/`, and `crates/` for Rust), the plugin folders named after their tools (`vite-plugins/`, `oxlint-plugins/`), and folders that hold assets rather than code, such as `src/icons/`.
+**Name a module in the singular**: `slot`, `lane`, `migration`, `polyfill`. A module is one concept, and its functions drop its noun, so a namespace import reads as that concept: `slot.findFirstFree()` is the slot module's function, where `slots.findFirstFree()` reads like a list of slots. Plural names stay only where they belong to a convention at the edge: the repository's folders that people and tools expect (`docs/`, `scripts/`, `examples/`, `e2e/`, and `crates/` for Rust), the plugin folder named after its tool (`vite-plugins/`), and folders that hold assets rather than code, such as `src/icons/`.
 
 **Split by meaning when a file grows.** A file becomes a folder of the same name, with an `index.ts` and submodules beside it: `broadcast.ts` becomes `broadcast/index.ts` and `broadcast/service.ts`. If `broadcast/logger.ts` grows too, it becomes `broadcast/logger/index.ts` with its own submodules. `broadcast.ts` and `broadcast/index.ts` mean the same module.
 

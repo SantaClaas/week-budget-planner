@@ -44,7 +44,7 @@ function insertIntoGap(count: number): { keys: OrderKey[]; low: OrderKey; high: 
     const key = createBetween(low, high);
     keys.push(key);
     if (index % 2 === 0) high = key;
-    // oxlint-disable-next-line week-budget-planner/no-else -- two equal branches that take turns read best side by side.
+    // oxlint-disable-next-line claas.dev/no-else -- two equal branches that take turns read best side by side.
     else low = key;
   }
 

@@ -60,9 +60,9 @@ type ParsedArguments =
   | { type: "render" }
   | {
       type: "record";
-      coverage: boolean;
-      bundle: boolean;
-      catchUp: boolean;
+      isCoverageMeasured: boolean;
+      isBundleMeasured: boolean;
+      isCatchingUp: boolean;
       writeNewPath?: string;
     }
   | {
@@ -96,9 +96,9 @@ function readRequiredOptionValue(value: string | undefined, flag: string, label:
 /** Parses CLI flags into the requested metrics action. */
 export function parseArguments(argv: readonly string[]): ParsedArguments {
   let isRenderOnly = false;
-  let coverage = true;
-  let bundle = true;
-  let catchUp = false;
+  let isCoverageMeasured = true;
+  let isBundleMeasured = true;
+  let isCatchingUp = false;
   let writeNewPath: string | undefined;
   let backfillCount: number | "all" | undefined;
   let revision = "HEAD";
@@ -113,17 +113,17 @@ export function parseArguments(argv: readonly string[]): ParsedArguments {
     }
 
     if (argument === "--no-coverage") {
-      coverage = false;
+      isCoverageMeasured = false;
       continue;
     }
 
     if (argument === "--no-bundle") {
-      bundle = false;
+      isBundleMeasured = false;
       continue;
     }
 
     if (argument === "--catch-up") {
-      catchUp = true;
+      isCatchingUp = true;
       continue;
     }
 
@@ -163,7 +163,12 @@ export function parseArguments(argv: readonly string[]): ParsedArguments {
     return { type: "backfill", count: backfillCount, revision, coverageEvery, bundleEvery };
   }
 
-  const recordAction: ParsedArguments = { type: "record", coverage, bundle, catchUp };
+  const recordAction: ParsedArguments = {
+    type: "record",
+    isCoverageMeasured,
+    isBundleMeasured,
+    isCatchingUp,
+  };
   if (writeNewPath !== undefined) recordAction.writeNewPath = writeNewPath;
 
   return recordAction;
@@ -356,16 +361,16 @@ function collectOptionalBundle(folder: string, commit: string): BundleMetrics | 
 function measureFolder(
   folder: string,
   metadata: CommitMetadata,
-  includeCoverage: boolean,
-  includeBundle: boolean,
+  isCoverageIncluded: boolean,
+  isBundleIncluded: boolean,
   rustTargetDirectory: string,
 ): Snapshot {
   const typescript = measureTypeScript(folder);
   const rust = measureRust(folder);
-  const coverageBySegment = includeCoverage
+  const coverageBySegment = isCoverageIncluded
     ? collectOptionalCoverage(folder, metadata.commit, rust, rustTargetDirectory)
     : {};
-  const bundle = includeBundle ? collectOptionalBundle(folder, metadata.commit) : undefined;
+  const bundle = isBundleIncluded ? collectOptionalBundle(folder, metadata.commit) : undefined;
 
   return createSnapshot({
     commit: metadata.commit,
@@ -439,11 +444,11 @@ function measureCommitList(
       previousCommit === undefined
         ? undefined
         : listChangedFiles(root, previousCommit, metadata.commit);
-    const shouldMeasureTypeScript =
+    const isTypeScriptMeasured =
       cachedTypeScript === undefined ||
       changedFiles === undefined ||
       changedFiles.some((file) => isTypeScriptRelevantPath(file));
-    const shouldMeasureRust =
+    const isRustMeasured =
       cachedRust === undefined ||
       changedFiles === undefined ||
       changedFiles.some((file) => isRustRelevantPath(file));
@@ -451,18 +456,18 @@ function measureCommitList(
     const isLast = index === commits.length - 1;
     const preservedCoverage = preserved.coverage.get(metadata.commit);
     const preservedBundle = preserved.bundle.get(metadata.commit);
-    const shouldCover =
+    const isCoverageMeasured =
       preservedCoverage === undefined &&
       coverageEvery > 0 &&
       (index === 0 || isLast || index % coverageEvery === 0);
-    const shouldMeasureBundle =
+    const isBundleMeasured =
       preservedBundle === undefined &&
       bundleEvery > 0 &&
       (index === 0 || isLast || index % bundleEvery === 0);
 
     if (
       index > 0 &&
-      (shouldMeasureTypeScript || shouldMeasureRust || shouldCover || shouldMeasureBundle)
+      (isTypeScriptMeasured || isRustMeasured || isCoverageMeasured || isBundleMeasured)
     ) {
       execFileSync("git", ["checkout", "--detach", "--force", metadata.commit], {
         cwd: worktree,
@@ -476,16 +481,16 @@ function measureCommitList(
     }
 
     const typescript =
-      cachedTypeScript === undefined || shouldMeasureTypeScript
+      cachedTypeScript === undefined || isTypeScriptMeasured
         ? measureTypeScript(worktree)
         : cachedTypeScript;
     cachedTypeScript = typescript;
 
-    const rust = cachedRust === undefined || shouldMeasureRust ? measureRust(worktree) : cachedRust;
+    const rust = cachedRust === undefined || isRustMeasured ? measureRust(worktree) : cachedRust;
     cachedRust = rust;
 
     let coverageBySegment: Partial<Record<Segment, CoverageTotals>> = preservedCoverage ?? {};
-    if (shouldCover) {
+    if (isCoverageMeasured) {
       rmSync(join(worktree, "node_modules/.vite"), { recursive: true, force: true });
       coverageBySegment = collectOptionalCoverage(
         worktree,
@@ -496,7 +501,7 @@ function measureCommitList(
     }
 
     let bundle: BundleMetrics | undefined = preservedBundle;
-    if (shouldMeasureBundle) {
+    if (isBundleMeasured) {
       rmSync(join(worktree, "node_modules/.vite"), { recursive: true, force: true });
       bundle = collectOptionalBundle(worktree, metadata.commit);
     }
@@ -516,7 +521,7 @@ function measureCommitList(
     );
 
     previousCommit = metadata.commit;
-    if (shouldCover || shouldMeasureBundle || index === 0 || isLast || (index + 1) % 50 === 0) {
+    if (isCoverageMeasured || isBundleMeasured || index === 0 || isLast || (index + 1) % 50 === 0) {
       const tags: string[] = [];
       if (Object.keys(coverageBySegment).length > 0) tags.push("coverage");
 
@@ -562,7 +567,7 @@ function runMain(argv: readonly string[]): void {
 
   const existing = readHistoryFile(historyPath);
   const metadata = readCommitMetadata(root);
-  const skippedSnapshots = action.catchUp
+  const skippedSnapshots = action.isCatchingUp
     ? measureCommitList(
         listSkippedCommits(root, existing, metadata.commit),
         0,
@@ -574,8 +579,8 @@ function runMain(argv: readonly string[]): void {
   const headSnapshot = measureFolder(
     root,
     metadata,
-    action.coverage,
-    action.bundle,
+    action.isCoverageMeasured,
+    action.isBundleMeasured,
     rustTargetDirectory,
   );
   const incoming = [...skippedSnapshots, headSnapshot];

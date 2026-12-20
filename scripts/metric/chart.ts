@@ -205,8 +205,8 @@ export function renderLineChart(spec: ChartSpec): string {
     }
 
     // Draw markers when points are sparse, and always mark the newest point.
-    const markAll = points.length <= 12;
-    const markedPoints = markAll ? points : points.slice(-1);
+    const isEveryPointMarked = points.length <= 12;
+    const markedPoints = isEveryPointMarked ? points : points.slice(-1);
     for (const point of markedPoints) {
       paths.push(
         `  <circle class="d${seriesIndex.toString()}" cx="${formatPoint(point.x)}" cy="${formatPoint(point.y)}" r="3.2" />`,

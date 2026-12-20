@@ -197,7 +197,6 @@ export function collectTypeScriptCoverage(
       `--coverage.reportsDirectory=${reportDirectory}`,
       "--coverage.include=src/**/*.{ts,tsx}",
       "--coverage.include=scripts/**/*.ts",
-      "--coverage.include=oxlint-plugins/**/*.ts",
       "--coverage.include=vite-plugins/**/*.ts",
       "--coverage.exclude=**/*.test.*",
       "--coverage.exclude=**/*.d.ts",
