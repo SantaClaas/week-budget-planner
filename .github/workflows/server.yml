@@ -22,7 +22,9 @@ jobs:
   rust:
     permissions:
       contents: read # Reads the repository to check it.
-    uses: SantaClaas/claas.dev/.github/workflows/check-rust.yml@f26404205971a93a3f33ee48f0a76ce793baed0a # main, 2026-12-20
+    # claas.dev's workflows have no version tags: the commit's only tag is a package's, so
+    # the comment names the branch and the date instead.
+    uses: SantaClaas/claas.dev/.github/workflows/check-rust.yml@f26404205971a93a3f33ee48f0a76ce793baed0a # main, 2026-12-20 # zizmor: ignore[ref-version-mismatch]
     with:
       # The rules Clippy has no lint for (see docs/guidelines/rust.md), from the same commit.
       claas-dev-lint-revision: f26404205971a93a3f33ee48f0a76ce793baed0a
@@ -45,7 +47,9 @@ jobs:
   supply-chain:
     permissions:
       contents: read # Reads the repository to check its dependencies.
-    uses: SantaClaas/claas.dev/.github/workflows/check-rust-dependencies.yml@f26404205971a93a3f33ee48f0a76ce793baed0a # main, 2026-12-20
+    # claas.dev's workflows have no version tags: the commit's only tag is a package's, so
+    # the comment names the branch and the date instead.
+    uses: SantaClaas/claas.dev/.github/workflows/check-rust-dependencies.yml@f26404205971a93a3f33ee48f0a76ce793baed0a # main, 2026-12-20 # zizmor: ignore[ref-version-mismatch]
 
   crate-age:
     name: Check the crates' age
