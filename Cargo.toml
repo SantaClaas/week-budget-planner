@@ -2,13 +2,7 @@
 # built with pnpm and doesn't depend on any of this.
 [workspace]
 resolver = "3"
-members = [
-  "crates/code-metrics",
-  "crates/lint",
-  "crates/protocol",
-  "crates/server",
-  "crates/transport",
-]
+members = ["crates/code-metrics", "crates/protocol", "crates/server", "crates/transport"]
 
 [workspace.package]
 edition = "2024"
@@ -41,8 +35,7 @@ n0-future = "=0.3.2"
 # The sync protocol's wire format (see The envelope in docs/spec/sync.md): postcard's 1.0 wire
 # format, which iroh-relay already uses, at the version it uses.
 postcard = { version = "=1.2.0", default-features = false, features = ["alloc"] }
-# rust-analyzer's lossless parser, which keeps comments, for the code metrics (crates/code-metrics)
-# and the checks Clippy has no lint for (crates/lint).
+# rust-analyzer's lossless parser, which keeps comments, for the code metrics (crates/code-metrics).
 ra_ap_syntax = "=0.0.364"
 # Serialization: the sync messages as Rust types and the JSON the app hands the codec
 # (crates/protocol), and the code metrics' output (crates/code-metrics).

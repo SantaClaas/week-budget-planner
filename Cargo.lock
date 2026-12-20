@@ -4111,14 +4111,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "week-budget-planner-lint"
-version = "0.1.0"
-dependencies = [
- "ra_ap_syntax",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "week-budget-planner-protocol"
 version = "0.1.0"
 dependencies = [
