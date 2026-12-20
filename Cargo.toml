@@ -2,7 +2,13 @@
 # built with pnpm and doesn't depend on any of this.
 [workspace]
 resolver = "3"
-members = ["crates/code-metrics", "crates/lint", "crates/protocol", "crates/server", "crates/transport"]
+members = [
+  "crates/code-metrics",
+  "crates/lint",
+  "crates/protocol",
+  "crates/server",
+  "crates/transport",
+]
 
 [workspace.package]
 edition = "2024"
