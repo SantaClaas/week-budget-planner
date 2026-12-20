@@ -6,7 +6,7 @@ A timeline of lines of code, comment lines, bundle size, function length, comple
 
 **These numbers are observations, not targets.** As [`docs/guidelines/tests.md`](guidelines/tests.md) notes (Goodhart's law), turning a measure into a threshold encourages gaming the number rather than writing clear code and useful tests. Modules and functions here are split by meaning, not by line count (see [`docs/guidelines/principles.md`](guidelines/principles.md)), so this dashboard has no pass/fail gates.
 
-Latest recorded commit: `4caf4df` (2026-12-20) — Format Cargo.toml with oxfmt (550 commits tracked).
+Latest recorded commit: `adf9af4` (2026-12-20) — Use the shared lint and format settings from @claas.dev (551 commits tracked).
 
 ## Current snapshot
 
@@ -16,32 +16,32 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Rollup | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All code** | All TypeScript + Rust segments | 374 | 38282 | 6385 | 3291 | 7 / 22 / 453 | 0 / 3 / 119 | 1 / 4 / 59 | 62.7% (5917/9442) | 55.7% (+0.1%) (1595/2866) |
-| **Shipped** | App (`src/`, service worker) + Rust crates | 175 | 16384 | 4390 | 1475 | 6 / 22 / 296 | 1 / 4 / 44 | 2 / 5 / 30 | 58.4% (4191/7174) | 49.3% (+0.2%) (1134/2300) |
-| **TypeScript** | App + Tooling + TS tests | 310 | 32926 | 5712 | 2949 | 6 / 22 / 453 | 0 / 3 / 119 | 1 / 4 / 59 | 59.6% (4350/7299) | 57.8% (1244/2153) |
-| **Rust** | Rust crates + Rust tests | 64 | 5356 | 673 | 342 | 8 / 25.9 / 100 | 0 / 3 / 44 | 1 / 5.9 / 30 | 73.1% (-0.9%) (1567/2143) | 49.2% (+0.5%) (351/713) |
+| **All code** | All TypeScript + Rust segments | 347 | 36839 (-1443) | 6027 (-358) | 3184 (-107) | 7 / 22 / 453 | 0 / 3 / 119 | 1 / 4 / 59 | 61.2% (-1.5%) (5558/9082) | 54.3% (-1.4%) (1511/2782) |
+| **Shipped** | App (`src/`, service worker) + Rust crates | 175 | 16384 | 4390 | 1475 | 6 / 22 / 296 | 1 / 4 / 44 | 2 / 5 / 30 | 58.4% (4191/7174) | 49.3% (1134/2300) |
+| **TypeScript** | App + Tooling + TS tests | 283 | 31483 (-1443) | 5354 (-358) | 2842 (-107) | 6 / 22 / 453 | 0 / 3 / 119 | 1 / 4 / 59 | 57.5% (-2.1%) (3991/6939) | 56.1% (-1.7%) (1160/2069) |
+| **Rust** | Rust crates + Rust tests | 64 | 5356 | 673 | 342 | 8 / 25.9 / 100 | 0 / 3 / 44 | 1 / 5.9 / 30 | 73.1% (1567/2143) | 49.2% (351/713) |
 
 ### By segment
 
 | Segment | Scope | Files | Lines | Comments | Functions | Length (lines) | Cognitive | Cyclomatic | Line coverage | Function coverage |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | **App (shipped)** | `src/` (excluding tests), `public/service-worker.js` | 139 | 12777 | 3749 | 1250 | 5 / 22 / 296 | 1 / 4 / 15 | 2 / 5 / 13 | 52.2% (2624/5031) | 49.3% (783/1587) |
-| **Rust crates (shipped)** | `crates/` non-test functions | 36 | 3607 | 641 | 225 | 8 / 25 / 100 | 0 / 3.6 / 44 | 2 / 7 / 30 | 73.1% (-0.9%) (1567/2143) | 49.2% (+0.5%) (351/713) |
-| **Tooling** | `scripts/`, `oxlint-plugins/`, `vite-plugins/`, configs | 50 | 5411 | 962 | 396 | 8 / 27.5 / 155 | 1 / 6.5 / 56 | 2 / 7 / 37 | 76.1% (1726/2268) | 81.4% (461/566) |
-| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 121 | 14738 | 1001 | 1303 | 7 / 21 / 453 | 0 / 1 / 119 | 1 / 2 / 59 | — | — |
+| **Rust crates (shipped)** | `crates/` non-test functions | 36 | 3607 | 641 | 225 | 8 / 25 / 100 | 0 / 3.6 / 44 | 2 / 7 / 30 | 73.1% (1567/2143) | 49.2% (351/713) |
+| **Tooling** | `scripts/`, `vite-plugins/`, configs | 36 | 4613 (-798) | 715 (-247) | 317 (-79) | 8 / 27 (-0.5) / 155 | 1 / 6 (-0.5) / 56 | 2 / 7 / 37 | 71.6% (-4.5%) (1367/1908) | 78.2% (-3.2%) (377/482) |
+| **TypeScript tests** | `*.test.ts(x)`, `e2e/` | 108 | 14093 (-645) | 890 (-111) | 1275 (-28) | 7 / 21 / 453 | 0 / 1 / 119 | 1 / 2 / 59 | — | — |
 | **Rust tests** | `#[cfg(test)]` modules and `*_test.rs` | 28 | 1749 | 32 | 117 | 9 / 26.4 / 96 | 0 / 1 / 3 | 1 / 2 / 11 | — | — |
 
 ### Bundle size
 
 | Bucket | Scope | Uncompressed | Gzip |
 | --- | --- | ---: | ---: |
-| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 395.2 KB | 130.1 KB (-1 B) |
-| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.29 MB | 438.7 KB (-1 B) |
+| **Initial load** | `index.html`, entry JS/CSS, `modulepreload` chunks, preloaded font | 395.2 KB | 130.1 KB (+1 B) |
+| **App bundle (excl. WASM)** | All shipped JS, CSS, HTML and fonts | 1.29 MB | 438.7 KB (+1 B) |
 | **JavaScript** | All `.js` chunks, workers, polyfills and service worker | 1.02 MB | 285.1 KB (-1 B) |
 | **CSS** | Stylesheets (`assets/*.css`) | 137.9 KB | 30.7 KB |
 | **Fonts** | Web fonts (`assets/*.woff2`) | 120.9 KB | 120.9 KB |
 | **WebAssembly** | SQLite/Turso and transport `.wasm` modules | 11.61 MB | 3.95 MB |
-| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.90 MB | 4.39 MB (-1 B) |
+| **Total (with WASM)** | Everything shipped to the browser (excl. `404.html`, `_headers`) | 12.90 MB | 4.39 MB (+1 B) |
 
 ## Timelines
 
@@ -63,6 +63,7 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 
 | Commit | Date | Lines (shipped) | Comments | Functions (shipped) | Shipped length (med / p90) | Shipped cognitive (med / p90) | Shipped cyclomatic (med / p90) | Shipped line coverage | Initial bundle (raw / gzip) | Subject |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `adf9af4` | 2026-12-20 | 36839 (16384) | 6027 | 3184 (1475) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 395.2 KB / 130.1 KB | Use the shared lint and format settings from @claas.dev |
 | `4caf4df` | 2026-12-20 | 38282 (16384) | 6385 | 3291 (1475) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 395.2 KB / 130.1 KB | Format Cargo.toml with oxfmt |
 | `f9a4d38` | 2026-12-20 | 38282 (16384) | 6385 | 3291 (1475) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Fail on a type's own function that should be a TryFrom or FromStr |
 | `359e659` | 2026-12-20 | 38021 (16186) | 6362 | 3273 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | 58.4% | 395.2 KB / 130.1 KB | Bump: Bump the production group across 1 directory with 4 updates |
@@ -77,14 +78,13 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 | `a3a0891` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Say why Rust in the Rust guideline |
 | `07b9bb5` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Shorten the broadcast channel's mention in record 0008 |
 | `6b0bf5a` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Record that the typed broadcast channel started in meal |
-| `31b1f84` | 2026-12-19 | 38024 (16183) | 6358 | 3275 (1464) | 6 / 22 | 1 / 4 | 2 / 5 | — | — | Correct where the typed broadcast channel started |
 
 ## How each metric is counted
 
 - **Segments:** Shipped code is separated from tooling and tests, while every segment stays tracked. Combined rollups aggregate raw per-function measurements and raw covered/total counts directly rather than averaging segment summaries.
   - **App (shipped):** `src/**/*.{ts,tsx}` (excluding tests and `.d.ts` declarations) and `public/service-worker.js`.
   - **Rust crates (shipped):** `crates/**/*.rs` outside `#[cfg(test)]` modules and test functions.
-  - **Tooling:** `scripts/`, `oxlint-plugins/`, `vite-plugins/` (excluding tests) and root config files.
+  - **Tooling:** `scripts/`, `vite-plugins/` (excluding tests) and root config files.
   - **TypeScript tests:** `*.test.ts`, `*.test.tsx` and `e2e/`.
   - **Rust tests:** `#[cfg(test)]` modules, `#[test]` functions and `*_test.rs` files in `crates/`.
 - **Lines of code:** Non-blank, non-comment source lines per segment (standard SLOC), measured from TypeScript 7's parsed AST trivia for TS/TSX/JS and rust-analyzer's `ra_ap_syntax` (via `crates/code-metrics`) for `.rs`. Excludes blank/whitespace-only lines, line/block/doc comments, `.d.ts` declarations, generated `drizzle/` migrations, `dist/`, `node_modules/` and the archived `prototype/`.
@@ -93,4 +93,4 @@ Distributions show **median / p90 / max** (deltas compare p90 and counts against
 - **Function length:** Non-blank, non-comment code lines per function, measured from TypeScript 7's parsed AST and trivia for TS/TSX/JS and `ra_ap_syntax` + `cargo metadata` for `.rs`. Comments and docstrings never inflate a function's length. Anonymous one-expression callbacks (such as `.map((x) => x + 1)`) and `describe(...)` suite wrappers are not counted as standalone functions; inline expression callbacks contribute their branches to the enclosing function.
 - **Cyclomatic complexity:** Starts at 1 and adds 1 for each decision point (`if`, loops, `case` / additional `match` branches, `catch`, `let ... else`, ternary `?:`, `&&`, `||`, `??`, and Rust's `?`).
 - **Cognitive complexity:** Starts at 0 and weights control-flow nesting (`+1 + nesting` for `if`, `switch`/`match`, loops, `catch`, ternary `?:`; flat `+1` for `else if`, `else`, labeled `break`/`continue`, and each change of logical operator in a chain).
-- **Code coverage:** TypeScript line and function coverage comes from Vitest's V8 provider across `src/`, `scripts/`, `oxlint-plugins/` and `vite-plugins/`. Rust coverage comes from `rustc -C instrument-coverage` and `llvm-cov` on native `cargo test`, with `#[cfg(test)]` line ranges excluded so test code never inflates shipped Rust coverage.
+- **Code coverage:** TypeScript line and function coverage comes from Vitest's V8 provider across `src/`, `scripts/` and `vite-plugins/`. Rust coverage comes from `rustc -C instrument-coverage` and `llvm-cov` on native `cargo test`, with `#[cfg(test)]` line ranges excluded so test code never inflates shipped Rust coverage.
