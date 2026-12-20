@@ -16,4 +16,6 @@ How code in this project is named, split, styled and checked. The guidelines liv
 
 Start with the principles; they hold everywhere. Before working on a kind of code, read its file too. Coding agents load them by themselves: [`.claude/rules/`](../.claude/rules/) links to each file for Claude Code (using each file's `paths` front matter, or always-on when there is none), and [`.agents/rules/`](../.agents/rules/) mirrors the same triggers for Antigravity.
 
+**`principles.md`, `rust.md` and `workflows.md` are shared** with the author's other projects through [`@claas.dev/guidelines`](https://github.com/SantaClaas/claas.dev/tree/main/packages/guidelines), with neutral examples. `pnpm guidelines` copies them in and appends this project's own part from [`principles.in-this-project.md`](guidelines/principles.in-this-project.md), [`rust.in-this-project.md`](guidelines/rust.in-this-project.md) and [`workflows.in-this-project.md`](guidelines/workflows.in-this-project.md), and writes [`clippy.toml`](../clippy.toml); CI fails when a copy is out of date or edited by hand (`pnpm guidelines:check`). The other guidelines are this project's own.
+
 **These are idealistic documents.** They describe the code we strive for, not code we expect to reach perfectly, and if one guideline turns out wrong, the others still apply (see the start of `principles.md`).
