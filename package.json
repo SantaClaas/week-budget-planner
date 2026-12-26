@@ -44,7 +44,7 @@
     "@oddbird/popover-polyfill": "0.7.3",
     "@solidjs/web": "2.0.5",
     "@tursodatabase/database-wasm": "0.8.4",
-    "core-js": "3.51.0",
+    "core-js": "3.52.0",
     "drizzle-orm": "1.0.0-rc.6",
     "invokers-polyfill": "1.0.5",
     "nanoid": "6.0.2",
